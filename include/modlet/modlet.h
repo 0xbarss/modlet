@@ -18,6 +18,8 @@
 #define MODLET_FC_READ_INPUT_REGISTERS 0x04u
 #define MODLET_FC_WRITE_SINGLE_COIL 0x05u
 #define MODLET_FC_WRITE_SINGLE_REGISTER 0x06u
+#define MODLET_FC_WRITE_MULTIPLE_COILS 0x0Fu
+#define MODLET_FC_WRITE_MULTIPLE_REGISTERS 0x10u
 
 #define MODLET_COIL_OFF 0x0000u
 #define MODLET_COIL_ON 0xFF00u
@@ -126,6 +128,51 @@ modlet_err_t modlet_write_single_response_encode(const modlet_write_single_respo
                                                  u8 *buf, usize cap, usize *len);
 modlet_err_t modlet_write_single_response_decode(const u8 *buf, usize len,
                                                  modlet_write_single_response_t *response);
+
+/* FC 0F request PDU: function, starting address, quantity, packed coil
+   values. The values pointer is caller-owned and is not retained. Each byte
+   holds eight coils with the first coil in the least significant bit.
+   Padding bits beyond quantity are cleared. */
+typedef struct modlet_write_multiple_coils_request {
+    u8 function;
+    u16 start;
+    u16 quantity;
+    const u8 *values;
+} modlet_write_multiple_coils_request_t;
+
+/* FC 10 request PDU: function, starting address, quantity, register values.
+   The values pointer is caller-owned and is not retained. */
+typedef struct modlet_write_multiple_registers_request {
+    u8 function;
+    u16 start;
+    u16 quantity;
+    const u16 *values;
+} modlet_write_multiple_registers_request_t;
+
+/* FC 0F and FC 10 response PDU: function, starting address, quantity. */
+typedef struct modlet_write_multiple_response {
+    u8 function;
+    u16 start;
+    u16 quantity;
+} modlet_write_multiple_response_t;
+
+modlet_err_t
+modlet_write_multiple_coils_request_encode(const modlet_write_multiple_coils_request_t *request,
+                                           u8 *buf, usize cap, usize *len);
+modlet_err_t
+modlet_write_multiple_coils_request_decode(const u8 *buf, usize len,
+                                           modlet_write_multiple_coils_request_t *request,
+                                           u8 *values, usize cap);
+modlet_err_t modlet_write_multiple_registers_request_encode(
+    const modlet_write_multiple_registers_request_t *request, u8 *buf, usize cap, usize *len);
+modlet_err_t
+modlet_write_multiple_registers_request_decode(const u8 *buf, usize len,
+                                               modlet_write_multiple_registers_request_t *request,
+                                               u16 *values, usize cap);
+modlet_err_t modlet_write_multiple_response_encode(const modlet_write_multiple_response_t *response,
+                                                   u8 *buf, usize cap, usize *len);
+modlet_err_t modlet_write_multiple_response_decode(const u8 *buf, usize len,
+                                                   modlet_write_multiple_response_t *response);
 
 /* Non-blocking transport. write may write fewer than len bytes; read may
    return zero bytes. For RTU framing, a successful read returns at most one

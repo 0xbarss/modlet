@@ -24,6 +24,7 @@ add_library(modlet STATIC
   src/pdu_read_registers.c
   src/pdu_read_bits.c
   src/pdu_write_single.c
+  src/pdu_write_multiple.c
 )
 target_include_directories(modlet PUBLIC include)
 target_link_libraries(modlet PRIVATE modlet_build_options)
@@ -62,4 +63,8 @@ if(BUILD_TESTING)
   add_executable(modlet_test_pdu_write_single tests/test_pdu_write_single.c)
   target_link_libraries(modlet_test_pdu_write_single PRIVATE unity modlet modlet_build_options)
   add_test(NAME pdu_write_single COMMAND modlet_test_pdu_write_single)
+
+  add_executable(modlet_test_pdu_write_multiple tests/test_pdu_write_multiple.c)
+  target_link_libraries(modlet_test_pdu_write_multiple PRIVATE unity modlet modlet_build_options)
+  add_test(NAME pdu_write_multiple COMMAND modlet_test_pdu_write_multiple)
 endif()
