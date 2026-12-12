@@ -1,19 +1,23 @@
-CC = gcc
-CFLAGS = -Wall -Wextra -Wpedantic -g -Iinclude
+BUILD_DIR ?= build
+CMAKE ?= cmake
+CTEST ?= ctest
+CMAKE_ARGS ?=
 
-BUILD_DIR = build
-TARGET = build/modlet
+.PHONY: all configure build test run clean
 
-MAIN_SRC = src/main.c
+all: build
 
-$(BUILD_DIR):
-	mkdir -p $(BUILD_DIR)
+configure:
+	$(CMAKE) -S . -B $(BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug $(CMAKE_ARGS)
 
-$(TARGET): $(MAIN_SRC) | $(BUILD_DIR)
-	$(CC) $(CFLAGS) $(MAIN_SRC) -o $(TARGET)
+build: configure
+	$(CMAKE) --build $(BUILD_DIR)
 
-run: $(TARGET)
-	./$(TARGET)
+test: build
+	$(CTEST) --test-dir $(BUILD_DIR) --output-on-failure
 
-clear:
-	rm -rf $(BUILD_DIR)
+run: build
+	./$(BUILD_DIR)/modlet_hello
+
+clean:
+	$(CMAKE) -E rm -rf $(BUILD_DIR)
