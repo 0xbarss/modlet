@@ -12,6 +12,8 @@
 #define MODLET_MAX_WRITE_COILS 1968u
 #define MODLET_MAX_WRITE_REGISTERS 123u
 
+#define MODLET_FC_READ_COILS 0x01u
+#define MODLET_FC_READ_DISCRETE_INPUTS 0x02u
 #define MODLET_FC_READ_HOLDING_REGISTERS 0x03u
 #define MODLET_FC_READ_INPUT_REGISTERS 0x04u
 
@@ -67,6 +69,33 @@ modlet_err_t modlet_read_registers_response_encode(const modlet_read_registers_r
 modlet_err_t modlet_read_registers_response_decode(const u8 *buf, usize len,
                                                    modlet_read_registers_response_t *response,
                                                    u16 *registers, usize cap);
+
+/* FC 01 and FC 02 request PDU: function, starting address, quantity. */
+typedef struct modlet_read_bits_request {
+    u8 function;
+    u16 start;
+    u16 quantity;
+} modlet_read_bits_request_t;
+
+/* FC 01 and FC 02 response PDU: function, quantity, packed bit values. The
+   bits pointer is caller-owned and is not retained. Each byte holds eight
+   values with the first value in the least significant bit. Padding bits
+   beyond quantity are cleared. */
+typedef struct modlet_read_bits_response {
+    u8 function;
+    u16 quantity;
+    const u8 *bits;
+} modlet_read_bits_response_t;
+
+modlet_err_t modlet_read_bits_request_encode(const modlet_read_bits_request_t *request, u8 *buf,
+                                             usize cap, usize *len);
+modlet_err_t modlet_read_bits_request_decode(const u8 *buf, usize len,
+                                             modlet_read_bits_request_t *request);
+modlet_err_t modlet_read_bits_response_encode(const modlet_read_bits_response_t *response, u8 *buf,
+                                              usize cap, usize *len);
+modlet_err_t modlet_read_bits_response_decode(const u8 *buf, usize len,
+                                              modlet_read_bits_response_t *response, u16 quantity,
+                                              u8 *bits, usize cap);
 
 /* Non-blocking transport. write may write fewer than len bytes; read may
    return zero bytes. For RTU framing, a successful read returns at most one
