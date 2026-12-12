@@ -1,3 +1,5 @@
+#include "types.h"
+
 #include "modlet/modlet.h"
 
 /* CRC-16/MODBUS: reflected polynomial 0xA001, initial value 0xFFFF, no final
