@@ -1,0 +1,61 @@
+#ifndef MODLET_MODLET_H
+#define MODLET_MODLET_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#define MODLET_MAX_PDU 253u
+#define MODLET_MAX_RTU_ADU 256u
+#define MODLET_MAX_TCP_ADU 260u
+
+#define MODLET_MAX_READ_COILS 2000u
+#define MODLET_MAX_READ_REGISTERS 125u
+#define MODLET_MAX_WRITE_COILS 1968u
+#define MODLET_MAX_WRITE_REGISTERS 123u
+
+/* Library status. Zero is success; negative values are errors. */
+typedef enum modlet_err {
+    MODLET_OK = 0,
+    MODLET_ERR_INVALID_ARGUMENT = -1,
+    MODLET_ERR_NULL_POINTER = -2,
+    MODLET_ERR_BUFFER_TOO_SMALL = -3,
+    MODLET_ERR_TRUNCATED = -4,
+    MODLET_ERR_MALFORMED = -5,
+    MODLET_ERR_CRC = -6,
+    MODLET_ERR_UNSUPPORTED_FUNCTION = -7,
+    MODLET_ERR_QUANTITY = -8,
+    MODLET_ERR_ADDRESS = -9,
+    MODLET_ERR_VALUE = -10,
+    MODLET_ERR_PROTOCOL_ID = -11,
+    MODLET_ERR_TRANSACTION_ID = -12,
+    MODLET_ERR_UNIT_ID = -13,
+    MODLET_ERR_EXCEPTION = -14,
+    MODLET_ERR_TIMEOUT = -15,
+    MODLET_ERR_TRANSPORT = -16,
+    MODLET_ERR_STATE = -17
+} modlet_err_t;
+
+/* Non-owning view of a PDU. The caller retains ownership of the bytes. */
+typedef struct modlet_pdu {
+    const uint8_t *data;
+    size_t len;
+} modlet_pdu_t;
+
+/* Non-blocking transport. write may write fewer than len bytes; read may
+   return zero bytes. For RTU framing, a successful read returns at most one
+   complete ADU. For TCP framing, a read may return any stream fragment. */
+typedef modlet_err_t (*modlet_transport_write_fn)(void *ctx, const uint8_t *data, size_t len,
+                                                  size_t *written);
+typedef modlet_err_t (*modlet_transport_read_fn)(void *ctx, uint8_t *data, size_t cap,
+                                                 size_t *received);
+
+typedef struct modlet_transport {
+    void *ctx;
+    modlet_transport_write_fn write;
+    modlet_transport_read_fn read;
+} modlet_transport_t;
+
+/* Monotonic millisecond clock. Wrap-around is handled with unsigned arithmetic. */
+typedef uint32_t (*modlet_clock_fn)(void *ctx);
+
+#endif /* MODLET_MODLET_H */
