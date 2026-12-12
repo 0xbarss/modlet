@@ -12,6 +12,9 @@
 #define MODLET_MAX_WRITE_COILS 1968u
 #define MODLET_MAX_WRITE_REGISTERS 123u
 
+#define MODLET_FC_READ_HOLDING_REGISTERS 0x03u
+#define MODLET_FC_READ_INPUT_REGISTERS 0x04u
+
 /* Library status. Zero is success; negative values are errors. */
 typedef enum modlet_err {
     MODLET_OK = 0,
@@ -39,6 +42,31 @@ typedef struct modlet_pdu {
     const u8 *data;
     usize len;
 } modlet_pdu_t;
+
+/* FC 03 and FC 04 request PDU: function, starting address, quantity. */
+typedef struct modlet_read_registers_request {
+    u8 function;
+    u16 start;
+    u16 quantity;
+} modlet_read_registers_request_t;
+
+/* FC 03 and FC 04 response PDU: function, quantity, register values. The
+   registers pointer is caller-owned and is not retained. */
+typedef struct modlet_read_registers_response {
+    u8 function;
+    u16 quantity;
+    const u16 *registers;
+} modlet_read_registers_response_t;
+
+modlet_err_t modlet_read_registers_request_encode(const modlet_read_registers_request_t *request,
+                                                  u8 *buf, usize cap, usize *len);
+modlet_err_t modlet_read_registers_request_decode(const u8 *buf, usize len,
+                                                  modlet_read_registers_request_t *request);
+modlet_err_t modlet_read_registers_response_encode(const modlet_read_registers_response_t *response,
+                                                   u8 *buf, usize cap, usize *len);
+modlet_err_t modlet_read_registers_response_decode(const u8 *buf, usize len,
+                                                   modlet_read_registers_response_t *response,
+                                                   u16 *registers, usize cap);
 
 /* Non-blocking transport. write may write fewer than len bytes; read may
    return zero bytes. For RTU framing, a successful read returns at most one
