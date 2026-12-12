@@ -1,8 +1,7 @@
 #ifndef MODLET_MODLET_H
 #define MODLET_MODLET_H
 
-#include <stddef.h>
-#include <stdint.h>
+#include "types.h"
 
 #define MODLET_MAX_PDU 253u
 #define MODLET_MAX_RTU_ADU 256u
@@ -37,17 +36,16 @@ typedef enum modlet_err {
 
 /* Non-owning view of a PDU. The caller retains ownership of the bytes. */
 typedef struct modlet_pdu {
-    const uint8_t *data;
-    size_t len;
+    const u8 *data;
+    usize len;
 } modlet_pdu_t;
 
 /* Non-blocking transport. write may write fewer than len bytes; read may
    return zero bytes. For RTU framing, a successful read returns at most one
    complete ADU. For TCP framing, a read may return any stream fragment. */
-typedef modlet_err_t (*modlet_transport_write_fn)(void *ctx, const uint8_t *data, size_t len,
-                                                  size_t *written);
-typedef modlet_err_t (*modlet_transport_read_fn)(void *ctx, uint8_t *data, size_t cap,
-                                                 size_t *received);
+typedef modlet_err_t (*modlet_transport_write_fn)(void *ctx, const u8 *data, usize len,
+                                                  usize *written);
+typedef modlet_err_t (*modlet_transport_read_fn)(void *ctx, u8 *data, usize cap, usize *received);
 
 typedef struct modlet_transport {
     void *ctx;
@@ -56,6 +54,9 @@ typedef struct modlet_transport {
 } modlet_transport_t;
 
 /* Monotonic millisecond clock. Wrap-around is handled with unsigned arithmetic. */
-typedef uint32_t (*modlet_clock_fn)(void *ctx);
+typedef u32 (*modlet_clock_fn)(void *ctx);
+
+/* CRC-16/MODBUS over data. The CRC is sent low byte first on the wire. */
+u16 modlet_crc16(const u8 *data, usize len);
 
 #endif /* MODLET_MODLET_H */

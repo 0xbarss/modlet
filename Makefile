@@ -3,7 +3,7 @@ CMAKE ?= cmake
 CTEST ?= ctest
 CMAKE_ARGS ?=
 
-.PHONY: all configure build test run clean
+.PHONY: all configure build test clean
 
 all: build
 
@@ -15,9 +15,6 @@ build: configure
 
 test: build
 	$(CTEST) --test-dir $(BUILD_DIR) --output-on-failure
-
-run: build
-	./$(BUILD_DIR)/modlet_hello
 
 clean:
 	$(CMAKE) -E rm -rf $(BUILD_DIR)
