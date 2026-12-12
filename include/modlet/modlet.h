@@ -16,6 +16,11 @@
 #define MODLET_FC_READ_DISCRETE_INPUTS 0x02u
 #define MODLET_FC_READ_HOLDING_REGISTERS 0x03u
 #define MODLET_FC_READ_INPUT_REGISTERS 0x04u
+#define MODLET_FC_WRITE_SINGLE_COIL 0x05u
+#define MODLET_FC_WRITE_SINGLE_REGISTER 0x06u
+
+#define MODLET_COIL_OFF 0x0000u
+#define MODLET_COIL_ON 0xFF00u
 
 /* Library status. Zero is success; negative values are errors. */
 typedef enum modlet_err {
@@ -96,6 +101,31 @@ modlet_err_t modlet_read_bits_response_encode(const modlet_read_bits_response_t 
 modlet_err_t modlet_read_bits_response_decode(const u8 *buf, usize len,
                                               modlet_read_bits_response_t *response, u16 quantity,
                                               u8 *bits, usize cap);
+
+/* FC 05 and FC 06 request PDU: function, address, value. For FC 05 the value
+   must be MODLET_COIL_OFF or MODLET_COIL_ON; for FC 06 any 16-bit value is
+   valid. */
+typedef struct modlet_write_single_request {
+    u8 function;
+    u16 address;
+    u16 value;
+} modlet_write_single_request_t;
+
+/* FC 05 and FC 06 response PDU: the request fields echoed. */
+typedef struct modlet_write_single_response {
+    u8 function;
+    u16 address;
+    u16 value;
+} modlet_write_single_response_t;
+
+modlet_err_t modlet_write_single_request_encode(const modlet_write_single_request_t *request,
+                                                u8 *buf, usize cap, usize *len);
+modlet_err_t modlet_write_single_request_decode(const u8 *buf, usize len,
+                                                modlet_write_single_request_t *request);
+modlet_err_t modlet_write_single_response_encode(const modlet_write_single_response_t *response,
+                                                 u8 *buf, usize cap, usize *len);
+modlet_err_t modlet_write_single_response_decode(const u8 *buf, usize len,
+                                                 modlet_write_single_response_t *response);
 
 /* Non-blocking transport. write may write fewer than len bytes; read may
    return zero bytes. For RTU framing, a successful read returns at most one
