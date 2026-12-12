@@ -1,0 +1,45 @@
+#ifndef MODLET_CURSOR_H
+#define MODLET_CURSOR_H
+
+#include "modlet/modlet.h"
+
+/* Bounds-checked byte cursors. A cursor carries a position and a sticky error
+   state. After the first failure, later reads or writes do nothing and the
+   position stops advancing. All multi-byte wire values are big-endian.
+
+   A reader reports MODLET_ERR_TRUNCATED when a field extends past the input
+   and MODLET_ERR_NULL_POINTER when a non-empty view has no data. A writer
+   reports MODLET_ERR_BUFFER_TOO_SMALL when a field does not fit and
+   MODLET_ERR_NULL_POINTER for a null source. */
+
+typedef struct modlet_reader {
+    const u8 *data;
+    usize len;
+    usize pos;
+    modlet_err_t err;
+} modlet_reader_t;
+
+typedef struct modlet_writer {
+    u8 *data;
+    usize cap;
+    usize pos;
+    modlet_err_t err;
+} modlet_writer_t;
+
+void modlet_reader_init(modlet_reader_t *r, const u8 *data, usize len);
+modlet_err_t modlet_reader_status(const modlet_reader_t *r);
+usize modlet_reader_remaining(const modlet_reader_t *r);
+void modlet_reader_fail(modlet_reader_t *r, modlet_err_t err);
+u8 modlet_reader_get_u8(modlet_reader_t *r);
+u16 modlet_reader_get_u16(modlet_reader_t *r);
+const u8 *modlet_reader_take(modlet_reader_t *r, usize n);
+
+void modlet_writer_init(modlet_writer_t *w, u8 *data, usize cap);
+modlet_err_t modlet_writer_status(const modlet_writer_t *w);
+usize modlet_writer_size(const modlet_writer_t *w);
+void modlet_writer_fail(modlet_writer_t *w, modlet_err_t err);
+void modlet_writer_put_u8(modlet_writer_t *w, u8 value);
+void modlet_writer_put_u16(modlet_writer_t *w, u16 value);
+void modlet_writer_put(modlet_writer_t *w, const u8 *data, usize n);
+
+#endif /* MODLET_CURSOR_H */

@@ -18,7 +18,7 @@ if(MODLET_SANITIZE)
   target_link_options(modlet_build_options INTERFACE -fsanitize=address,undefined)
 endif()
 
-add_library(modlet STATIC src/crc16.c)
+add_library(modlet STATIC src/crc16.c src/cursor.c)
 target_include_directories(modlet PUBLIC include)
 target_link_libraries(modlet PRIVATE modlet_build_options)
 
@@ -39,4 +39,9 @@ if(BUILD_TESTING)
   add_executable(modlet_test_crc16 tests/test_crc16.c)
   target_link_libraries(modlet_test_crc16 PRIVATE unity modlet modlet_build_options)
   add_test(NAME crc16 COMMAND modlet_test_crc16)
+
+  add_executable(modlet_test_cursor tests/test_cursor.c)
+  target_include_directories(modlet_test_cursor PRIVATE src)
+  target_link_libraries(modlet_test_cursor PRIVATE unity modlet modlet_build_options)
+  add_test(NAME cursor COMMAND modlet_test_cursor)
 endif()
