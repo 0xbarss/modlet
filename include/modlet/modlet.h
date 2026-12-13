@@ -244,6 +244,23 @@ modlet_err_t modlet_server_init(modlet_server_t *server,
 modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *request, u8 *buf,
                                    usize cap, usize *len);
 
+/* RTU ADU. The wire layout is unit address, PDU, CRC low byte, CRC high byte.
+   The CRC covers the address and PDU bytes. The decoder consumes exactly one
+   complete ADU: it rejects frames shorter than 4 bytes, frames longer than 256
+   bytes, and frames with a bad CRC, then exposes the unit address and a
+   non-owning view of the PDU inside the frame. It does not filter frames by
+   unit address; that belongs to the server. Encode accepts the broadcast
+   address 0 and individual addresses 1 to 247, and rejects reserved addresses
+   248 to 255. */
+typedef struct modlet_rtu_adu {
+    u8 unit;
+    modlet_pdu_t pdu;
+} modlet_rtu_adu_t;
+
+modlet_err_t modlet_rtu_adu_encode(u8 unit, const modlet_pdu_t *pdu, u8 *buf, usize cap,
+                                   usize *len);
+modlet_err_t modlet_rtu_adu_decode(const u8 *buf, usize len, modlet_rtu_adu_t *adu);
+
 /* Non-blocking transport. write may write fewer than len bytes; read may
    return zero bytes. For RTU framing, a successful read returns at most one
    complete ADU. For TCP framing, a read may return any stream fragment. */
