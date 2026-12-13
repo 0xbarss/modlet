@@ -29,6 +29,7 @@ add_library(modlet STATIC
   src/pdu_exception.c
   src/server.c
   src/rtu.c
+  src/tcp.c
 )
 target_include_directories(modlet PUBLIC include)
 target_link_libraries(modlet PRIVATE modlet_build_options)
@@ -83,4 +84,8 @@ if(BUILD_TESTING)
   add_executable(modlet_test_rtu tests/test_rtu.c)
   target_link_libraries(modlet_test_rtu PRIVATE unity modlet modlet_build_options)
   add_test(NAME rtu COMMAND modlet_test_rtu)
+
+  add_executable(modlet_test_tcp tests/test_tcp.c)
+  target_link_libraries(modlet_test_tcp PRIVATE unity modlet modlet_build_options)
+  add_test(NAME tcp COMMAND modlet_test_tcp)
 endif()

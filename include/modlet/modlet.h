@@ -261,6 +261,42 @@ modlet_err_t modlet_rtu_adu_encode(u8 unit, const modlet_pdu_t *pdu, u8 *buf, us
                                    usize *len);
 modlet_err_t modlet_rtu_adu_decode(const u8 *buf, usize len, modlet_rtu_adu_t *adu);
 
+/* TCP ADU. The MBAP header is transaction ID, protocol ID, length, and unit ID,
+   all big-endian. The protocol ID is zero. The length field counts the unit ID
+   and PDU, so it ranges from 2 to 254 and a complete ADU from 8 to 260 bytes.
+   The decoder consumes exactly one complete ADU and exposes a non-owning view of
+   the PDU inside the frame. It rejects a non-zero protocol ID, a length that
+   leaves no PDU or exceeds the ADU limit, and a buffer that does not match the
+   declared length. */
+typedef struct modlet_tcp_adu {
+    u16 transaction_id;
+    u8 unit;
+    modlet_pdu_t pdu;
+} modlet_tcp_adu_t;
+
+modlet_err_t modlet_tcp_adu_encode(u16 transaction_id, u8 unit, const modlet_pdu_t *pdu, u8 *buf,
+                                   usize cap, usize *len);
+modlet_err_t modlet_tcp_adu_decode(const u8 *buf, usize len, modlet_tcp_adu_t *adu);
+
+/* Streaming TCP parser. The caller owns the context, which buffers at most one
+   maximum-size ADU. feed copies as many bytes as fit and reports the count in
+   *consumed; when fewer than len bytes are consumed, drain complete frames with
+   next and feed the remaining bytes. next extracts one complete ADU and returns
+   MODLET_ERR_TRUNCATED until the buffered bytes form one. The returned PDU view
+   points into the parser buffer and remains valid until the next feed, next, or
+   init call. Reinitialize after a framing error. */
+typedef struct modlet_tcp_parser {
+    /* Internal parser storage. Callers must not access these fields. */
+    u8 buffer[MODLET_MAX_TCP_ADU];
+    usize start;
+    usize end;
+} modlet_tcp_parser_t;
+
+void modlet_tcp_parser_init(modlet_tcp_parser_t *parser);
+modlet_err_t modlet_tcp_parser_feed(modlet_tcp_parser_t *parser, const u8 *data, usize len,
+                                    usize *consumed);
+modlet_err_t modlet_tcp_parser_next(modlet_tcp_parser_t *parser, modlet_tcp_adu_t *adu);
+
 /* Non-blocking transport. write may write fewer than len bytes; read may
    return zero bytes. For RTU framing, a successful read returns at most one
    complete ADU. For TCP framing, a read may return any stream fragment. */
