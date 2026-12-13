@@ -3,8 +3,6 @@
 #include "cursor.h"
 #include "modlet/modlet.h"
 
-#define MODLET_RTU_MAX_UNIT 247u
-
 modlet_err_t modlet_rtu_adu_encode(u8 unit, const modlet_pdu_t *pdu, u8 *buf, usize cap,
                                    usize *len) {
     modlet_writer_t writer;
@@ -16,7 +14,7 @@ modlet_err_t modlet_rtu_adu_encode(u8 unit, const modlet_pdu_t *pdu, u8 *buf, us
     if (pdu->data == NULL && pdu->len != 0u) {
         return MODLET_ERR_NULL_POINTER;
     }
-    if (unit > MODLET_RTU_MAX_UNIT) {
+    if (unit > MODLET_MAX_RTU_UNIT) {
         return MODLET_ERR_INVALID_ARGUMENT;
     }
     if (pdu->len == 0u) {

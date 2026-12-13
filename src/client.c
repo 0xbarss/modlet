@@ -1,0 +1,246 @@
+#include "types.h"
+
+#include "modlet/modlet.h"
+
+#define MODLET_CLIENT_READ_CHUNK 32u
+
+static modlet_err_t fail(modlet_client_t *client, modlet_err_t status) {
+    client->state = MODLET_CLIENT_FAILED;
+    client->response.data = NULL;
+    client->response.len = 0;
+    return status;
+}
+
+static modlet_err_t complete(modlet_client_t *client, const modlet_pdu_t *pdu) {
+    client->response = *pdu;
+    client->state = MODLET_CLIENT_COMPLETE;
+    if (pdu->len != 0u && (pdu->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
+        return MODLET_ERR_EXCEPTION;
+    }
+    return MODLET_OK;
+}
+
+static modlet_err_t poll_tcp(modlet_client_t *client) {
+    u8 chunk[MODLET_CLIENT_READ_CHUNK];
+    usize received;
+    usize offset;
+    usize consumed;
+    modlet_tcp_adu_t adu;
+    modlet_err_t status;
+
+    for (;;) {
+        received = 0;
+        status = client->transport.read(client->transport.ctx, chunk, sizeof(chunk), &received);
+        if (status != MODLET_OK) {
+            return fail(client, status);
+        }
+        if (received > sizeof(chunk)) {
+            return fail(client, MODLET_ERR_TRANSPORT);
+        }
+        if (received == 0u) {
+            return MODLET_OK;
+        }
+
+        offset = 0;
+        while (offset < received) {
+            consumed = 0;
+            status = modlet_tcp_parser_feed(&client->rx.tcp, chunk + offset, received - offset,
+                                            &consumed);
+            if (status != MODLET_OK) {
+                return fail(client, status);
+            }
+            offset += consumed;
+
+            for (;;) {
+                status = modlet_tcp_parser_next(&client->rx.tcp, &adu);
+                if (status == MODLET_ERR_TRUNCATED) {
+                    break;
+                }
+                if (status != MODLET_OK) {
+                    return fail(client, status);
+                }
+                if (adu.transaction_id == client->transaction_id) {
+                    return complete(client, &adu.pdu);
+                }
+            }
+
+            if (consumed == 0u) {
+                return fail(client, MODLET_ERR_MALFORMED);
+            }
+        }
+    }
+}
+
+static modlet_err_t poll_rtu(modlet_client_t *client) {
+    modlet_rtu_adu_t adu;
+    usize available = sizeof(client->rx.rtu) - client->rx_len;
+    usize received = 0;
+    modlet_err_t status;
+
+    if (available == 0u) {
+        return fail(client, MODLET_ERR_MALFORMED);
+    }
+
+    status = client->transport.read(client->transport.ctx, client->rx.rtu + client->rx_len,
+                                    available, &received);
+    if (status != MODLET_OK) {
+        return fail(client, status);
+    }
+    if (received > available) {
+        return fail(client, MODLET_ERR_TRANSPORT);
+    }
+    client->rx_len += received;
+    if (client->rx_len == 0u) {
+        return MODLET_OK;
+    }
+
+    status = modlet_rtu_adu_decode(client->rx.rtu, client->rx_len, &adu);
+    if (status == MODLET_ERR_TRUNCATED) {
+        return MODLET_OK;
+    }
+    if (status != MODLET_OK) {
+        return fail(client, status);
+    }
+    if (adu.unit != client->unit) {
+        client->rx_len = 0;
+        return MODLET_OK;
+    }
+    return complete(client, &adu.pdu);
+}
+
+modlet_err_t modlet_client_init(modlet_client_t *client, const modlet_client_config_t *config) {
+    if (client == NULL || config == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (config->transport.write == NULL || config->transport.read == NULL ||
+        config->clock == NULL) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    if (config->framing != MODLET_CLIENT_RTU && config->framing != MODLET_CLIENT_TCP) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    if (config->framing == MODLET_CLIENT_RTU && config->unit > MODLET_MAX_RTU_UNIT) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+
+    client->transport = config->transport;
+    client->clock = config->clock;
+    client->clock_ctx = config->clock_ctx;
+    client->framing = config->framing;
+    client->unit = config->unit;
+    client->timeout_ms = config->timeout_ms;
+    client->started_ms = 0;
+    client->transaction_id = 0;
+    client->state = MODLET_CLIENT_IDLE;
+    client->response.data = NULL;
+    client->response.len = 0;
+    client->tx_len = 0;
+    client->tx_off = 0;
+    client->rx_len = 0;
+    modlet_tcp_parser_init(&client->rx.tcp);
+    return MODLET_OK;
+}
+
+modlet_err_t modlet_client_start(modlet_client_t *client, u16 transaction_id,
+                                 const modlet_pdu_t *request) {
+    modlet_err_t status;
+
+    if (client == NULL || request == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (client->state == MODLET_CLIENT_SENDING || client->state == MODLET_CLIENT_WAITING) {
+        return MODLET_ERR_STATE;
+    }
+    if (request->data == NULL && request->len != 0u) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (request->len == 0u) {
+        return MODLET_ERR_TRUNCATED;
+    }
+    if (request->len > MODLET_MAX_PDU) {
+        return MODLET_ERR_MALFORMED;
+    }
+
+    if (client->framing == MODLET_CLIENT_TCP) {
+        status = modlet_tcp_adu_encode(transaction_id, client->unit, request, client->tx,
+                                       sizeof(client->tx), &client->tx_len);
+    } else {
+        status = modlet_rtu_adu_encode(client->unit, request, client->tx, sizeof(client->tx),
+                                       &client->tx_len);
+    }
+    if (status != MODLET_OK) {
+        return status;
+    }
+
+    client->transaction_id = transaction_id;
+    client->tx_off = 0;
+    client->rx_len = 0;
+    client->response.data = NULL;
+    client->response.len = 0;
+    modlet_tcp_parser_init(&client->rx.tcp);
+    client->started_ms = client->clock(client->clock_ctx);
+    client->state = MODLET_CLIENT_SENDING;
+    return MODLET_OK;
+}
+
+modlet_err_t modlet_client_poll(modlet_client_t *client) {
+    usize written;
+    usize remaining;
+    modlet_err_t status;
+
+    if (client == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (client->state != MODLET_CLIENT_SENDING && client->state != MODLET_CLIENT_WAITING) {
+        return MODLET_ERR_STATE;
+    }
+
+    if (client->timeout_ms != 0u) {
+        u32 now = client->clock(client->clock_ctx);
+        if ((u32)(now - client->started_ms) >= client->timeout_ms) {
+            return fail(client, MODLET_ERR_TIMEOUT);
+        }
+    }
+
+    if (client->state == MODLET_CLIENT_SENDING) {
+        remaining = client->tx_len - client->tx_off;
+        written = 0;
+        status = client->transport.write(client->transport.ctx, client->tx + client->tx_off,
+                                         remaining, &written);
+        if (status != MODLET_OK) {
+            return fail(client, status);
+        }
+        if (written > remaining) {
+            return fail(client, MODLET_ERR_TRANSPORT);
+        }
+        client->tx_off += written;
+        if (client->tx_off < client->tx_len) {
+            return MODLET_OK;
+        }
+        client->state = MODLET_CLIENT_WAITING;
+    }
+
+    if (client->framing == MODLET_CLIENT_TCP) {
+        return poll_tcp(client);
+    }
+    return poll_rtu(client);
+}
+
+modlet_client_state_t modlet_client_state(const modlet_client_t *client) {
+    if (client == NULL) {
+        return MODLET_CLIENT_IDLE;
+    }
+    return client->state;
+}
+
+modlet_err_t modlet_client_response(const modlet_client_t *client, modlet_pdu_t *response) {
+    if (client == NULL || response == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (client->state != MODLET_CLIENT_COMPLETE) {
+        return MODLET_ERR_STATE;
+    }
+
+    *response = client->response;
+    return MODLET_OK;
+}

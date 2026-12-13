@@ -30,6 +30,7 @@ add_library(modlet STATIC
   src/server.c
   src/rtu.c
   src/tcp.c
+  src/client.c
 )
 target_include_directories(modlet PUBLIC include)
 target_link_libraries(modlet PRIVATE modlet_build_options)
@@ -88,4 +89,8 @@ if(BUILD_TESTING)
   add_executable(modlet_test_tcp tests/test_tcp.c)
   target_link_libraries(modlet_test_tcp PRIVATE unity modlet modlet_build_options)
   add_test(NAME tcp COMMAND modlet_test_tcp)
+
+  add_executable(modlet_test_client tests/test_client.c)
+  target_link_libraries(modlet_test_client PRIVATE unity modlet modlet_build_options)
+  add_test(NAME client COMMAND modlet_test_client)
 endif()

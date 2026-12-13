@@ -6,6 +6,7 @@
 #define MODLET_MAX_PDU 253u
 #define MODLET_MAX_RTU_ADU 256u
 #define MODLET_MAX_TCP_ADU 260u
+#define MODLET_MAX_RTU_UNIT 247u
 
 #define MODLET_MAX_READ_COILS 2000u
 #define MODLET_MAX_READ_REGISTERS 125u
@@ -315,5 +316,76 @@ typedef u32 (*modlet_clock_fn)(void *ctx);
 
 /* CRC-16/MODBUS over data. The CRC is sent low byte first on the wire. */
 u16 modlet_crc16(const u8 *data, usize len);
+
+/* Non-blocking client framing. TCP matches responses by transaction ID; RTU
+   matches responses by unit address. */
+typedef enum modlet_client_framing {
+    MODLET_CLIENT_RTU = 0,
+    MODLET_CLIENT_TCP = 1
+} modlet_client_framing_t;
+
+typedef enum modlet_client_state {
+    MODLET_CLIENT_IDLE = 0,
+    MODLET_CLIENT_SENDING,
+    MODLET_CLIENT_WAITING,
+    MODLET_CLIENT_COMPLETE,
+    MODLET_CLIENT_FAILED
+} modlet_client_state_t;
+
+typedef struct modlet_client_config {
+    modlet_transport_t transport;
+    modlet_clock_fn clock;
+    void *clock_ctx;
+    modlet_client_framing_t framing;
+    u8 unit;
+    u32 timeout_ms;
+} modlet_client_config_t;
+
+typedef struct modlet_client {
+    /* Internal client storage. Callers must not access these fields. */
+    modlet_transport_t transport;
+    modlet_clock_fn clock;
+    void *clock_ctx;
+    modlet_client_framing_t framing;
+    u8 unit;
+    u32 timeout_ms;
+    u32 started_ms;
+    u16 transaction_id;
+    modlet_client_state_t state;
+    modlet_pdu_t response;
+    u8 tx[MODLET_MAX_TCP_ADU];
+    usize tx_len;
+    usize tx_off;
+    union {
+        modlet_tcp_parser_t tcp;
+        u8 rtu[MODLET_MAX_RTU_ADU];
+    } rx;
+    usize rx_len;
+} modlet_client_t;
+
+/* Initialize a client. The transport read and write callbacks, the clock, and
+   a valid framing mode are required. RTU unit addresses above 247 are rejected.
+   A zero timeout disables the deadline. */
+modlet_err_t modlet_client_init(modlet_client_t *client, const modlet_client_config_t *config);
+
+/* Encode a request PDU and begin a transaction. start is accepted from IDLE,
+   COMPLETE, and FAILED. The transaction ID is used only for TCP framing. */
+modlet_err_t modlet_client_start(modlet_client_t *client, u16 transaction_id,
+                                 const modlet_pdu_t *request);
+
+/* Advance the transaction without blocking. Returns MODLET_OK while pending or
+   after a normal response, MODLET_ERR_EXCEPTION after an exception response,
+   and another negative status after a transport, framing, or deadline failure.
+   The state is COMPLETE after a normal or exception response and FAILED after
+   an error. This call returns MODLET_ERR_STATE when no transaction is active. */
+modlet_err_t modlet_client_poll(modlet_client_t *client);
+
+modlet_client_state_t modlet_client_state(const modlet_client_t *client);
+
+/* Copy the completed response view. The bytes remain owned by the client and
+   are valid until the next start or init. An exception response is returned as
+   a PDU with MODLET_EXCEPTION_FLAG set in its function byte. Returns
+   MODLET_ERR_STATE unless the client is COMPLETE. */
+modlet_err_t modlet_client_response(const modlet_client_t *client, modlet_pdu_t *response);
 
 #endif /* MODLET_MODLET_H */
