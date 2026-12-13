@@ -1,0 +1,373 @@
+#include "modlet/modlet.h"
+#include "unity.h"
+
+void setUp(void) {}
+void tearDown(void) {}
+
+typedef struct app {
+    modlet_err_t status;
+    u16 registers[2];
+    u8 bits[2];
+    u16 seen_start;
+    u16 seen_quantity;
+    u16 seen_address;
+    u16 seen_value;
+    u16 seen_registers[2];
+    u8 seen_bits[2];
+} app_t;
+
+static modlet_err_t read_registers_cb(void *ctx, u16 start, u16 quantity, u16 *registers) {
+    app_t *app = (app_t *)ctx;
+    u16 i;
+
+    if (app->status != MODLET_OK) {
+        return app->status;
+    }
+    app->seen_start = start;
+    app->seen_quantity = quantity;
+    for (i = 0; i < quantity; i++) {
+        registers[i] = app->registers[i];
+    }
+    return MODLET_OK;
+}
+
+static modlet_err_t read_bits_cb(void *ctx, u16 start, u16 quantity, u8 *bits) {
+    app_t *app = (app_t *)ctx;
+    usize bytes = ((usize)quantity + 7u) / 8u;
+    usize i;
+
+    if (app->status != MODLET_OK) {
+        return app->status;
+    }
+    app->seen_start = start;
+    app->seen_quantity = quantity;
+    for (i = 0; i < bytes; i++) {
+        bits[i] = app->bits[i];
+    }
+    return MODLET_OK;
+}
+
+static modlet_err_t write_single_cb(void *ctx, u16 address, u16 value) {
+    app_t *app = (app_t *)ctx;
+
+    if (app->status != MODLET_OK) {
+        return app->status;
+    }
+    app->seen_address = address;
+    app->seen_value = value;
+    return MODLET_OK;
+}
+
+static modlet_err_t write_coils_cb(void *ctx, u16 start, u16 quantity, const u8 *values) {
+    app_t *app = (app_t *)ctx;
+    usize bytes = ((usize)quantity + 7u) / 8u;
+    usize i;
+
+    if (app->status != MODLET_OK) {
+        return app->status;
+    }
+    app->seen_start = start;
+    app->seen_quantity = quantity;
+    for (i = 0; i < bytes; i++) {
+        app->seen_bits[i] = values[i];
+    }
+    return MODLET_OK;
+}
+
+static modlet_err_t write_registers_cb(void *ctx, u16 start, u16 quantity, const u16 *values) {
+    app_t *app = (app_t *)ctx;
+    u16 i;
+
+    if (app->status != MODLET_OK) {
+        return app->status;
+    }
+    app->seen_start = start;
+    app->seen_quantity = quantity;
+    for (i = 0; i < quantity; i++) {
+        app->seen_registers[i] = values[i];
+    }
+    return MODLET_OK;
+}
+
+static modlet_err_t fill_bits_cb(void *ctx, u16 start, u16 quantity, u8 *bits) {
+    usize i;
+
+    (void)ctx;
+    (void)start;
+    (void)quantity;
+    for (i = 0; i < MODLET_MAX_READ_COILS / 8u; i++) {
+        bits[i] = (u8)i;
+    }
+    return MODLET_OK;
+}
+
+static void expect_response(modlet_server_t *server, const u8 *pdu, usize pdu_len,
+                            const u8 *expected, usize expected_len) {
+    modlet_pdu_t request;
+    u8 output[MODLET_MAX_PDU];
+    usize len = 0;
+
+    request.data = pdu;
+    request.len = pdu_len;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_server_process(server, &request, output, sizeof(output), &len));
+    TEST_ASSERT_EQUAL_INT((int)expected_len, (int)len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(expected, output, expected_len);
+}
+
+static void test_read_dispatch(void) {
+    app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 read_holding[] = {0x03, 0x00, 0x00, 0x00, 0x02};
+    const u8 read_input[] = {0x04, 0x00, 0x00, 0x00, 0x02};
+    const u8 read_coils[] = {0x01, 0x00, 0x00, 0x00, 0x0A};
+    const u8 read_discrete[] = {0x02, 0x00, 0x00, 0x00, 0x0A};
+    const u8 holding_response[] = {0x03, 0x04, 0x12, 0x34, 0xAB, 0xCD};
+    const u8 input_response[] = {0x04, 0x04, 0x12, 0x34, 0xAB, 0xCD};
+    const u8 bits_response[] = {0x01, 0x02, 0x05, 0x03};
+    const u8 discrete_response[] = {0x02, 0x02, 0x05, 0x03};
+
+    app.registers[0] = 0x1234;
+    app.registers[1] = 0xABCD;
+    app.bits[0] = 0x05;
+    app.bits[1] = 0x03;
+    callbacks.ctx = &app;
+    callbacks.read_coils = read_bits_cb;
+    callbacks.read_discrete_inputs = read_bits_cb;
+    callbacks.read_holding_registers = read_registers_cb;
+    callbacks.read_input_registers = read_registers_cb;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    expect_response(&server, read_holding, sizeof(read_holding), holding_response,
+                    sizeof(holding_response));
+    TEST_ASSERT_EQUAL_HEX16(0x0000, app.seen_start);
+    TEST_ASSERT_EQUAL_HEX16(2, app.seen_quantity);
+    expect_response(&server, read_input, sizeof(read_input), input_response,
+                    sizeof(input_response));
+    expect_response(&server, read_coils, sizeof(read_coils), bits_response, sizeof(bits_response));
+    expect_response(&server, read_discrete, sizeof(read_discrete), discrete_response,
+                    sizeof(discrete_response));
+}
+
+static void test_write_single_dispatch(void) {
+    app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 coil[] = {0x05, 0x00, 0x10, 0xFF, 0x00};
+    const u8 coil_response[] = {0x05, 0x00, 0x10, 0xFF, 0x00};
+    const u8 reg[] = {0x06, 0x00, 0x20, 0x12, 0x34};
+    const u8 reg_response[] = {0x06, 0x00, 0x20, 0x12, 0x34};
+
+    callbacks.ctx = &app;
+    callbacks.write_single_coil = write_single_cb;
+    callbacks.write_single_register = write_single_cb;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    expect_response(&server, coil, sizeof(coil), coil_response, sizeof(coil_response));
+    TEST_ASSERT_EQUAL_HEX16(0x0010, app.seen_address);
+    TEST_ASSERT_EQUAL_HEX16(MODLET_COIL_ON, app.seen_value);
+    expect_response(&server, reg, sizeof(reg), reg_response, sizeof(reg_response));
+    TEST_ASSERT_EQUAL_HEX16(0x0020, app.seen_address);
+    TEST_ASSERT_EQUAL_HEX16(0x1234, app.seen_value);
+}
+
+static void test_write_multiple_dispatch(void) {
+    app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 coils[] = {0x0F, 0x00, 0x13, 0x00, 0x0A, 0x02, 0xCD, 0x01};
+    const u8 coils_response[] = {0x0F, 0x00, 0x13, 0x00, 0x0A};
+    const u8 registers[] = {0x10, 0x00, 0x00, 0x00, 0x02, 0x04, 0x12, 0x34, 0xAB, 0xCD};
+    const u8 registers_response[] = {0x10, 0x00, 0x00, 0x00, 0x02};
+
+    callbacks.ctx = &app;
+    callbacks.write_multiple_coils = write_coils_cb;
+    callbacks.write_multiple_registers = write_registers_cb;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    expect_response(&server, coils, sizeof(coils), coils_response, sizeof(coils_response));
+    TEST_ASSERT_EQUAL_HEX16(0x0013, app.seen_start);
+    TEST_ASSERT_EQUAL_HEX16(10, app.seen_quantity);
+    TEST_ASSERT_EQUAL_HEX8(0xCD, app.seen_bits[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x01, app.seen_bits[1]);
+    expect_response(&server, registers, sizeof(registers), registers_response,
+                    sizeof(registers_response));
+    TEST_ASSERT_EQUAL_HEX16(2, app.seen_quantity);
+    TEST_ASSERT_EQUAL_HEX16(0x1234, app.seen_registers[0]);
+    TEST_ASSERT_EQUAL_HEX16(0xABCD, app.seen_registers[1]);
+}
+
+static void test_missing_callback_is_illegal_function(void) {
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 read_holding[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const u8 read_holding_response[] = {0x83, MODLET_EXC_ILLEGAL_FUNCTION};
+    const u8 unsupported[] = {0x11};
+    const u8 unsupported_response[] = {0x91, MODLET_EXC_ILLEGAL_FUNCTION};
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    expect_response(&server, read_holding, sizeof(read_holding), read_holding_response,
+                    sizeof(read_holding_response));
+    expect_response(&server, unsupported, sizeof(unsupported), unsupported_response,
+                    sizeof(unsupported_response));
+}
+
+static void test_request_errors_map_to_exceptions(void) {
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 quantity[] = {0x03, 0x00, 0x00, 0x00, 0x00};
+    const u8 quantity_response[] = {0x83, MODLET_EXC_ILLEGAL_DATA_VALUE};
+    const u8 range[] = {0x03, 0xFF, 0xFF, 0x00, 0x02};
+    const u8 range_response[] = {0x83, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    const u8 coil_value[] = {0x05, 0x00, 0x00, 0x12, 0x34};
+    const u8 coil_value_response[] = {0x85, MODLET_EXC_ILLEGAL_DATA_VALUE};
+    const u8 truncated[] = {0x03, 0x00};
+    const u8 truncated_response[] = {0x83, MODLET_EXC_ILLEGAL_DATA_VALUE};
+    const u8 trailing[] = {0x03, 0x00, 0x00, 0x00, 0x01, 0x00};
+    const u8 trailing_response[] = {0x83, MODLET_EXC_ILLEGAL_DATA_VALUE};
+    const u8 byte_count[] = {0x0F, 0x00, 0x00, 0x00, 0x0A, 0x03, 0x00, 0x00, 0x00};
+    const u8 byte_count_response[] = {0x8F, MODLET_EXC_ILLEGAL_DATA_VALUE};
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    expect_response(&server, quantity, sizeof(quantity), quantity_response,
+                    sizeof(quantity_response));
+    expect_response(&server, range, sizeof(range), range_response, sizeof(range_response));
+    expect_response(&server, coil_value, sizeof(coil_value), coil_value_response,
+                    sizeof(coil_value_response));
+    expect_response(&server, truncated, sizeof(truncated), truncated_response,
+                    sizeof(truncated_response));
+    expect_response(&server, trailing, sizeof(trailing), trailing_response,
+                    sizeof(trailing_response));
+    expect_response(&server, byte_count, sizeof(byte_count), byte_count_response,
+                    sizeof(byte_count_response));
+}
+
+static void test_callback_errors_map_to_exceptions(void) {
+    app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 request[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const u8 address_response[] = {0x83, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    const u8 value_response[] = {0x83, MODLET_EXC_ILLEGAL_DATA_VALUE};
+    const u8 failure_response[] = {0x83, MODLET_EXC_SERVER_DEVICE_FAILURE};
+
+    callbacks.ctx = &app;
+    callbacks.read_holding_registers = read_registers_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+
+    app.status = MODLET_ERR_ADDRESS;
+    expect_response(&server, request, sizeof(request), address_response, sizeof(address_response));
+    app.status = MODLET_ERR_VALUE;
+    expect_response(&server, request, sizeof(request), value_response, sizeof(value_response));
+    app.status = MODLET_ERR_TRANSPORT;
+    expect_response(&server, request, sizeof(request), failure_response, sizeof(failure_response));
+}
+
+static void test_instance_isolation(void) {
+    app_t first = {0};
+    app_t second = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t first_server;
+    modlet_server_t second_server;
+    const u8 first_request[] = {0x03, 0x00, 0x00, 0x00, 0x02};
+    const u8 second_request[] = {0x03, 0x01, 0x00, 0x00, 0x02};
+    const u8 first_response[] = {0x03, 0x04, 0x11, 0x11, 0x22, 0x22};
+    const u8 second_response[] = {0x03, 0x04, 0x33, 0x33, 0x44, 0x44};
+
+    first.registers[0] = 0x1111;
+    first.registers[1] = 0x2222;
+    second.registers[0] = 0x3333;
+    second.registers[1] = 0x4444;
+    callbacks.read_holding_registers = read_registers_cb;
+    callbacks.ctx = &first;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&first_server, &callbacks));
+    callbacks.ctx = &second;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&second_server, &callbacks));
+
+    expect_response(&first_server, first_request, sizeof(first_request), first_response,
+                    sizeof(first_response));
+    expect_response(&second_server, second_request, sizeof(second_request), second_response,
+                    sizeof(second_response));
+    TEST_ASSERT_EQUAL_HEX16(0x0000, first.seen_start);
+    TEST_ASSERT_EQUAL_HEX16(0x0100, second.seen_start);
+}
+
+static void test_max_read_coils_response(void) {
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    modlet_pdu_t request;
+    const u8 pdu[] = {0x01, 0x00, 0x00, 0x07, 0xD0};
+    u8 output[MODLET_MAX_PDU];
+    usize len = 0;
+
+    callbacks.read_coils = fill_bits_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    request.data = pdu;
+    request.len = sizeof(pdu);
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_server_process(&server, &request, output, sizeof(output), &len));
+    TEST_ASSERT_EQUAL_INT(252, (int)len);
+    TEST_ASSERT_EQUAL_HEX8(0xFA, output[1]);
+    TEST_ASSERT_EQUAL_HEX8(0x00, output[2]);
+    TEST_ASSERT_EQUAL_HEX8(0xF9, output[251]);
+}
+
+static void test_guards(void) {
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    modlet_pdu_t request = {0};
+    const u8 flagged[] = {0x83, 0x02};
+    const u8 valid[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    u8 output[8] = {0};
+    u8 oversized[MODLET_MAX_PDU + 1u] = {0};
+    usize len = 0;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER, modlet_server_init(NULL, &callbacks));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER, modlet_server_init(&server, NULL));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_server_process(NULL, &request, output, sizeof(output), &len));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_server_process(&server, NULL, output, sizeof(output), &len));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_server_process(&server, &request, NULL, sizeof(output), &len));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_server_process(&server, &request, output, sizeof(output), NULL));
+
+    request.data = NULL;
+    request.len = 1;
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_server_process(&server, &request, output, sizeof(output), &len));
+    request.data = valid;
+    request.len = 0;
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRUNCATED,
+                          modlet_server_process(&server, &request, output, sizeof(output), &len));
+    request.data = flagged;
+    request.len = sizeof(flagged);
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_MALFORMED,
+                          modlet_server_process(&server, &request, output, sizeof(output), &len));
+    request.data = valid;
+    request.len = sizeof(valid);
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_BUFFER_TOO_SMALL,
+                          modlet_server_process(&server, &request, output, 1, &len));
+    request.data = oversized;
+    request.len = sizeof(oversized);
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_MALFORMED,
+                          modlet_server_process(&server, &request, output, sizeof(output), &len));
+}
+
+int main(void) {
+    UNITY_BEGIN();
+    RUN_TEST(test_read_dispatch);
+    RUN_TEST(test_write_single_dispatch);
+    RUN_TEST(test_write_multiple_dispatch);
+    RUN_TEST(test_missing_callback_is_illegal_function);
+    RUN_TEST(test_request_errors_map_to_exceptions);
+    RUN_TEST(test_callback_errors_map_to_exceptions);
+    RUN_TEST(test_instance_isolation);
+    RUN_TEST(test_max_read_coils_response);
+    RUN_TEST(test_guards);
+    return UNITY_END();
+}

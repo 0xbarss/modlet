@@ -27,6 +27,7 @@ add_library(modlet STATIC
   src/pdu_write_single.c
   src/pdu_write_multiple.c
   src/pdu_exception.c
+  src/server.c
 )
 target_include_directories(modlet PUBLIC include)
 target_link_libraries(modlet PRIVATE modlet_build_options)
@@ -73,4 +74,8 @@ if(BUILD_TESTING)
   add_executable(modlet_test_validation tests/test_validation.c)
   target_link_libraries(modlet_test_validation PRIVATE unity modlet modlet_build_options)
   add_test(NAME validation COMMAND modlet_test_validation)
+
+  add_executable(modlet_test_server tests/test_server.c)
+  target_link_libraries(modlet_test_server PRIVATE unity modlet modlet_build_options)
+  add_test(NAME server COMMAND modlet_test_server)
 endif()

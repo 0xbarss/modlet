@@ -197,6 +197,53 @@ modlet_err_t modlet_exception_response_encode(const modlet_exception_response_t 
 modlet_err_t modlet_exception_response_decode(const u8 *buf, usize len,
                                               modlet_exception_response_t *response);
 
+/* Server callbacks. Return MODLET_OK on success. MODLET_ERR_ADDRESS produces
+   exception 02, MODLET_ERR_VALUE produces exception 03, and any other error
+   produces exception 04. The buffers passed to callbacks belong to the server
+   and must not be retained. read_bits fills packed values with the first value
+   in the least significant bit; padding bits are ignored. */
+typedef modlet_err_t (*modlet_server_read_registers_fn)(void *ctx, u16 start, u16 quantity,
+                                                        u16 *registers);
+typedef modlet_err_t (*modlet_server_read_bits_fn)(void *ctx, u16 start, u16 quantity, u8 *bits);
+typedef modlet_err_t (*modlet_server_write_single_fn)(void *ctx, u16 address, u16 value);
+typedef modlet_err_t (*modlet_server_write_multiple_coils_fn)(void *ctx, u16 start, u16 quantity,
+                                                              const u8 *values);
+typedef modlet_err_t (*modlet_server_write_multiple_registers_fn)(void *ctx, u16 start,
+                                                                  u16 quantity, const u16 *values);
+
+typedef struct modlet_server_callbacks {
+    void *ctx;
+    modlet_server_read_bits_fn read_coils;
+    modlet_server_read_bits_fn read_discrete_inputs;
+    modlet_server_read_registers_fn read_holding_registers;
+    modlet_server_read_registers_fn read_input_registers;
+    modlet_server_write_single_fn write_single_coil;
+    modlet_server_write_single_fn write_single_register;
+    modlet_server_write_multiple_coils_fn write_multiple_coils;
+    modlet_server_write_multiple_registers_fn write_multiple_registers;
+} modlet_server_callbacks_t;
+
+/* Internal server scratch. Callers must not access these fields. */
+typedef union modlet_server_scratch {
+    u16 registers[MODLET_MAX_READ_REGISTERS];
+    u16 write_registers[MODLET_MAX_WRITE_REGISTERS];
+    u8 bits[(MODLET_MAX_READ_COILS + 7u) / 8u];
+} modlet_server_scratch_t;
+
+typedef struct modlet_server {
+    modlet_server_callbacks_t callbacks;
+    modlet_server_scratch_t scratch;
+} modlet_server_t;
+
+modlet_err_t modlet_server_init(modlet_server_t *server,
+                                const modlet_server_callbacks_t *callbacks);
+
+/* Process one request PDU into a response PDU. A normal or exception response
+   is reported as MODLET_OK. A negative status means no response was written;
+   the request could not be identified or the response buffer is too small. */
+modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *request, u8 *buf,
+                                   usize cap, usize *len);
+
 /* Non-blocking transport. write may write fewer than len bytes; read may
    return zero bytes. For RTU framing, a successful read returns at most one
    complete ADU. For TCP framing, a read may return any stream fragment. */
