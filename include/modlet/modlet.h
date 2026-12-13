@@ -24,6 +24,15 @@
 #define MODLET_COIL_OFF 0x0000u
 #define MODLET_COIL_ON 0xFF00u
 
+#define MODLET_EXCEPTION_FLAG 0x80u
+
+#define MODLET_EXC_ILLEGAL_FUNCTION 0x01u
+#define MODLET_EXC_ILLEGAL_DATA_ADDRESS 0x02u
+#define MODLET_EXC_ILLEGAL_DATA_VALUE 0x03u
+#define MODLET_EXC_SERVER_DEVICE_FAILURE 0x04u
+#define MODLET_EXC_GATEWAY_PATH_UNAVAILABLE 0x0Au
+#define MODLET_EXC_GATEWAY_TARGET_FAILED_TO_RESPOND 0x0Bu
+
 /* Library status. Zero is success; negative values are errors. */
 typedef enum modlet_err {
     MODLET_OK = 0,
@@ -173,6 +182,20 @@ modlet_err_t modlet_write_multiple_response_encode(const modlet_write_multiple_r
                                                    u8 *buf, usize cap, usize *len);
 modlet_err_t modlet_write_multiple_response_decode(const u8 *buf, usize len,
                                                    modlet_write_multiple_response_t *response);
+
+/* Exception response PDU: the request function code with
+   MODLET_EXCEPTION_FLAG, and one exception code. The function field stores
+   the original function code without the flag. Encode produces only the four
+   device exception codes; decode also accepts the gateway codes. */
+typedef struct modlet_exception_response {
+    u8 function;
+    u8 code;
+} modlet_exception_response_t;
+
+modlet_err_t modlet_exception_response_encode(const modlet_exception_response_t *response, u8 *buf,
+                                              usize cap, usize *len);
+modlet_err_t modlet_exception_response_decode(const u8 *buf, usize len,
+                                              modlet_exception_response_t *response);
 
 /* Non-blocking transport. write may write fewer than len bytes; read may
    return zero bytes. For RTU framing, a successful read returns at most one

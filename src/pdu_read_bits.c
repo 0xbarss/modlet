@@ -2,21 +2,10 @@
 
 #include "cursor.h"
 #include "modlet/modlet.h"
+#include "validate.h"
 
 static int is_read_bits_function(u8 function) {
     return function == MODLET_FC_READ_COILS || function == MODLET_FC_READ_DISCRETE_INPUTS;
-}
-
-static usize bit_byte_count(u16 quantity) {
-    return ((usize)quantity + 7u) / 8u;
-}
-
-static void clear_padding_bits(u8 *bytes, usize byte_count, u16 quantity) {
-    u16 remainder = (u16)(quantity % 8u);
-
-    if (remainder != 0u) {
-        bytes[byte_count - 1u] &= (u8)((1u << remainder) - 1u);
-    }
 }
 
 modlet_err_t modlet_read_bits_request_encode(const modlet_read_bits_request_t *request, u8 *buf,
@@ -29,10 +18,10 @@ modlet_err_t modlet_read_bits_request_encode(const modlet_read_bits_request_t *r
     if (!is_read_bits_function(request->function)) {
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
-    if (request->quantity < 1u || request->quantity > MODLET_MAX_READ_COILS) {
+    if (!modlet_quantity_valid(request->function, request->quantity)) {
         return MODLET_ERR_QUANTITY;
     }
-    if ((u32)request->start + (u32)request->quantity > 0x10000u) {
+    if (!modlet_address_range_valid(request->start, request->quantity)) {
         return MODLET_ERR_ADDRESS;
     }
     if (cap < 5u) {
@@ -75,10 +64,10 @@ modlet_err_t modlet_read_bits_request_decode(const u8 *buf, usize len,
     if (!is_read_bits_function(function)) {
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
-    if (quantity < 1u || quantity > MODLET_MAX_READ_COILS) {
+    if (!modlet_quantity_valid(function, quantity)) {
         return MODLET_ERR_QUANTITY;
     }
-    if ((u32)start + (u32)quantity > 0x10000u) {
+    if (!modlet_address_range_valid(start, quantity)) {
         return MODLET_ERR_ADDRESS;
     }
 
@@ -100,14 +89,14 @@ modlet_err_t modlet_read_bits_response_encode(const modlet_read_bits_response_t 
     if (!is_read_bits_function(response->function)) {
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
-    if (response->quantity < 1u || response->quantity > MODLET_MAX_READ_COILS) {
+    if (!modlet_quantity_valid(response->function, response->quantity)) {
         return MODLET_ERR_QUANTITY;
     }
     if (response->bits == NULL) {
         return MODLET_ERR_NULL_POINTER;
     }
 
-    byte_count = bit_byte_count(response->quantity);
+    byte_count = modlet_bit_byte_count(response->quantity);
     required = 2u + byte_count;
     if (cap < required) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
@@ -121,7 +110,7 @@ modlet_err_t modlet_read_bits_response_encode(const modlet_read_bits_response_t 
         return modlet_writer_status(&writer);
     }
 
-    clear_padding_bits(buf + 2u, byte_count, response->quantity);
+    modlet_clear_padding_bits(buf + 2u, byte_count, response->quantity);
     *len = modlet_writer_size(&writer);
     return MODLET_OK;
 }
@@ -139,7 +128,7 @@ modlet_err_t modlet_read_bits_response_decode(const u8 *buf, usize len,
     if (response == NULL) {
         return MODLET_ERR_NULL_POINTER;
     }
-    if (quantity < 1u || quantity > MODLET_MAX_READ_COILS) {
+    if (!modlet_quantity_valid(MODLET_FC_READ_COILS, quantity)) {
         return MODLET_ERR_QUANTITY;
     }
 
@@ -153,7 +142,7 @@ modlet_err_t modlet_read_bits_response_decode(const u8 *buf, usize len,
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
 
-    expected = bit_byte_count(quantity);
+    expected = modlet_bit_byte_count(quantity);
     if ((usize)byte_count != expected) {
         return MODLET_ERR_MALFORMED;
     }
@@ -175,7 +164,7 @@ modlet_err_t modlet_read_bits_response_decode(const u8 *buf, usize len,
     for (i = 0; i < expected; i++) {
         bits[i] = values[i];
     }
-    clear_padding_bits(bits, expected, quantity);
+    modlet_clear_padding_bits(bits, expected, quantity);
 
     response->function = function;
     response->quantity = quantity;

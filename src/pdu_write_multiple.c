@@ -3,6 +3,7 @@
 #include "bytes.h"
 #include "cursor.h"
 #include "modlet/modlet.h"
+#include "validate.h"
 
 static int is_write_multiple_coils_function(u8 function) {
     return function == MODLET_FC_WRITE_MULTIPLE_COILS;
@@ -15,25 +16,6 @@ static int is_write_multiple_registers_function(u8 function) {
 static int is_write_multiple_function(u8 function) {
     return is_write_multiple_coils_function(function) ||
            is_write_multiple_registers_function(function);
-}
-
-static int is_valid_quantity(u8 function, u16 quantity) {
-    if (function == MODLET_FC_WRITE_MULTIPLE_COILS) {
-        return quantity >= 1u && quantity <= MODLET_MAX_WRITE_COILS;
-    }
-    return quantity >= 1u && quantity <= MODLET_MAX_WRITE_REGISTERS;
-}
-
-static usize coil_byte_count(u16 quantity) {
-    return ((usize)quantity + 7u) / 8u;
-}
-
-static void clear_padding_bits(u8 *bytes, usize byte_count, u16 quantity) {
-    u16 remainder = (u16)(quantity % 8u);
-
-    if (remainder != 0u) {
-        bytes[byte_count - 1u] &= (u8)((1u << remainder) - 1u);
-    }
 }
 
 modlet_err_t
@@ -49,17 +31,17 @@ modlet_write_multiple_coils_request_encode(const modlet_write_multiple_coils_req
     if (!is_write_multiple_coils_function(request->function)) {
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
-    if (!is_valid_quantity(request->function, request->quantity)) {
+    if (!modlet_quantity_valid(request->function, request->quantity)) {
         return MODLET_ERR_QUANTITY;
     }
-    if ((u32)request->start + (u32)request->quantity > 0x10000u) {
+    if (!modlet_address_range_valid(request->start, request->quantity)) {
         return MODLET_ERR_ADDRESS;
     }
     if (request->values == NULL) {
         return MODLET_ERR_NULL_POINTER;
     }
 
-    byte_count = coil_byte_count(request->quantity);
+    byte_count = modlet_bit_byte_count(request->quantity);
     required = 6u + byte_count;
     if (cap < required) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
@@ -75,7 +57,7 @@ modlet_write_multiple_coils_request_encode(const modlet_write_multiple_coils_req
         return modlet_writer_status(&writer);
     }
 
-    clear_padding_bits(buf + 6u, byte_count, request->quantity);
+    modlet_clear_padding_bits(buf + 6u, byte_count, request->quantity);
     *len = modlet_writer_size(&writer);
     return MODLET_OK;
 }
@@ -108,11 +90,11 @@ modlet_write_multiple_coils_request_decode(const u8 *buf, usize len,
     if (!is_write_multiple_coils_function(function)) {
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
-    if (!is_valid_quantity(function, quantity)) {
+    if (!modlet_quantity_valid(function, quantity)) {
         return MODLET_ERR_QUANTITY;
     }
 
-    expected = coil_byte_count(quantity);
+    expected = modlet_bit_byte_count(quantity);
     if ((usize)byte_count != expected) {
         return MODLET_ERR_MALFORMED;
     }
@@ -124,7 +106,7 @@ modlet_write_multiple_coils_request_decode(const u8 *buf, usize len,
     if (modlet_reader_remaining(&reader) != 0u) {
         return MODLET_ERR_MALFORMED;
     }
-    if ((u32)start + (u32)quantity > 0x10000u) {
+    if (!modlet_address_range_valid(start, quantity)) {
         return MODLET_ERR_ADDRESS;
     }
     if (values == NULL) {
@@ -137,7 +119,7 @@ modlet_write_multiple_coils_request_decode(const u8 *buf, usize len,
     for (i = 0; i < expected; i++) {
         values[i] = input[i];
     }
-    clear_padding_bits(values, expected, quantity);
+    modlet_clear_padding_bits(values, expected, quantity);
 
     request->function = function;
     request->start = start;
@@ -158,10 +140,10 @@ modlet_err_t modlet_write_multiple_registers_request_encode(
     if (!is_write_multiple_registers_function(request->function)) {
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
-    if (!is_valid_quantity(request->function, request->quantity)) {
+    if (!modlet_quantity_valid(request->function, request->quantity)) {
         return MODLET_ERR_QUANTITY;
     }
-    if ((u32)request->start + (u32)request->quantity > 0x10000u) {
+    if (!modlet_address_range_valid(request->start, request->quantity)) {
         return MODLET_ERR_ADDRESS;
     }
     if (request->values == NULL) {
@@ -216,7 +198,7 @@ modlet_write_multiple_registers_request_decode(const u8 *buf, usize len,
     if (!is_write_multiple_registers_function(function)) {
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
-    if (!is_valid_quantity(function, quantity)) {
+    if (!modlet_quantity_valid(function, quantity)) {
         return MODLET_ERR_QUANTITY;
     }
     if ((usize)byte_count != (usize)quantity * 2u) {
@@ -230,7 +212,7 @@ modlet_write_multiple_registers_request_decode(const u8 *buf, usize len,
     if (modlet_reader_remaining(&reader) != 0u) {
         return MODLET_ERR_MALFORMED;
     }
-    if ((u32)start + (u32)quantity > 0x10000u) {
+    if (!modlet_address_range_valid(start, quantity)) {
         return MODLET_ERR_ADDRESS;
     }
     if (values == NULL) {
@@ -261,10 +243,10 @@ modlet_err_t modlet_write_multiple_response_encode(const modlet_write_multiple_r
     if (!is_write_multiple_function(response->function)) {
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
-    if (!is_valid_quantity(response->function, response->quantity)) {
+    if (!modlet_quantity_valid(response->function, response->quantity)) {
         return MODLET_ERR_QUANTITY;
     }
-    if ((u32)response->start + (u32)response->quantity > 0x10000u) {
+    if (!modlet_address_range_valid(response->start, response->quantity)) {
         return MODLET_ERR_ADDRESS;
     }
     if (cap < 5u) {
@@ -307,10 +289,10 @@ modlet_err_t modlet_write_multiple_response_decode(const u8 *buf, usize len,
     if (!is_write_multiple_function(function)) {
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
-    if (!is_valid_quantity(function, quantity)) {
+    if (!modlet_quantity_valid(function, quantity)) {
         return MODLET_ERR_QUANTITY;
     }
-    if ((u32)start + (u32)quantity > 0x10000u) {
+    if (!modlet_address_range_valid(start, quantity)) {
         return MODLET_ERR_ADDRESS;
     }
 

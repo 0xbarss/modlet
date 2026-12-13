@@ -3,6 +3,7 @@
 #include "bytes.h"
 #include "cursor.h"
 #include "modlet/modlet.h"
+#include "validate.h"
 
 static int is_read_registers_function(u8 function) {
     return function == MODLET_FC_READ_HOLDING_REGISTERS ||
@@ -19,10 +20,10 @@ modlet_err_t modlet_read_registers_request_encode(const modlet_read_registers_re
     if (!is_read_registers_function(request->function)) {
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
-    if (request->quantity < 1u || request->quantity > MODLET_MAX_READ_REGISTERS) {
+    if (!modlet_quantity_valid(request->function, request->quantity)) {
         return MODLET_ERR_QUANTITY;
     }
-    if ((u32)request->start + (u32)request->quantity > 0x10000u) {
+    if (!modlet_address_range_valid(request->start, request->quantity)) {
         return MODLET_ERR_ADDRESS;
     }
     if (cap < 5u) {
@@ -65,10 +66,10 @@ modlet_err_t modlet_read_registers_request_decode(const u8 *buf, usize len,
     if (!is_read_registers_function(function)) {
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
-    if (quantity < 1u || quantity > MODLET_MAX_READ_REGISTERS) {
+    if (!modlet_quantity_valid(function, quantity)) {
         return MODLET_ERR_QUANTITY;
     }
-    if ((u32)start + (u32)quantity > 0x10000u) {
+    if (!modlet_address_range_valid(start, quantity)) {
         return MODLET_ERR_ADDRESS;
     }
 
@@ -90,7 +91,7 @@ modlet_err_t modlet_read_registers_response_encode(const modlet_read_registers_r
     if (!is_read_registers_function(response->function)) {
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
-    if (response->quantity < 1u || response->quantity > MODLET_MAX_READ_REGISTERS) {
+    if (!modlet_quantity_valid(response->function, response->quantity)) {
         return MODLET_ERR_QUANTITY;
     }
     if (response->registers == NULL) {
@@ -144,7 +145,7 @@ modlet_err_t modlet_read_registers_response_decode(const u8 *buf, usize len,
     }
 
     quantity = (u16)(byte_count / 2u);
-    if (quantity < 1u || quantity > MODLET_MAX_READ_REGISTERS) {
+    if (!modlet_quantity_valid(function, quantity)) {
         return MODLET_ERR_QUANTITY;
     }
 
