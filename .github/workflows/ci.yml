@@ -51,10 +51,10 @@ jobs:
         run: |
           "$RUNNER_TEMP/clang-tools/bin/clang-format" --dry-run --Werror \
             src/*.c src/*.h include/modlet/modlet.h include/types.h tests/*.c \
-            interop/modlet_interop.c fuzz/*.c
+            interop/modlet_interop.c fuzz/*.c examples/*.c
       - name: Analyze sources
         run: |
-          for file in src/*.c fuzz/*.c; do
+          for file in src/*.c fuzz/*.c examples/*.c; do
             "$RUNNER_TEMP/clang-tools/bin/clang-tidy" \
               -checks='clang-analyzer-*' \
               -warnings-as-errors='clang-analyzer-*' \
@@ -149,12 +149,14 @@ jobs:
             -DCMAKE_C_COMPILER=arm-none-eabi-gcc \
             -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
             -DCMAKE_BUILD_TYPE=MinSizeRel \
-            -DBUILD_TESTING=OFF
+            -DBUILD_TESTING=OFF \
+            -DCMAKE_C_FLAGS="-mcpu=cortex-m0plus -mthumb"
       - name: Build core
         run: cmake --build build/arm --target modlet --parallel
       - name: Report footprint
         run: |
           arm-none-eabi-size -t build/arm/libmodlet.a | tee build/arm-size.txt
+          echo 'Target: cortex-m0plus, MinSizeRel, core library only'
           {
             echo '### ARM footprint'
             echo

@@ -66,6 +66,12 @@ add_library(modlet_posix STATIC
 target_link_libraries(modlet_posix PUBLIC modlet)
 target_link_libraries(modlet_posix PRIVATE modlet_build_options)
 
+add_executable(modlet_example_server examples/server.c)
+target_link_libraries(modlet_example_server PRIVATE modlet_posix modlet_build_options)
+
+add_executable(modlet_example_client examples/client.c)
+target_link_libraries(modlet_example_client PRIVATE modlet_posix modlet_build_options)
+
 include(CTest)
 if(BUILD_TESTING)
   include(FetchContent)

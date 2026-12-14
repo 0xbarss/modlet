@@ -1,0 +1,309 @@
+#define _POSIX_C_SOURCE 200809L
+
+#include "modlet/modlet.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define DEMO_UNIT 1u
+#define DEMO_TIMEOUT_MS 2000u
+
+static void sleep_ms(long ms) {
+    struct timespec ts;
+
+    ts.tv_sec = ms / 1000;
+    ts.tv_nsec = (ms % 1000) * 1000000L;
+    nanosleep(&ts, NULL);
+}
+
+static int fail(const char *message) {
+    fprintf(stderr, "client: %s\n", message);
+    return 1;
+}
+
+static modlet_err_t transact(modlet_client_t *client, const modlet_pdu_t *request,
+                             modlet_pdu_t *response) {
+    modlet_err_t err = modlet_client_start(client, 0x1234u, request);
+
+    if (err != MODLET_OK) {
+        return err;
+    }
+    for (;;) {
+        modlet_client_state_t state;
+
+        err = modlet_client_poll(client);
+        state = modlet_client_state(client);
+        if (state == MODLET_CLIENT_COMPLETE) {
+            if (err != MODLET_OK) {
+                return err;
+            }
+            return modlet_client_response(client, response);
+        }
+        if (state == MODLET_CLIENT_FAILED) {
+            return err != MODLET_OK ? err : MODLET_ERR_STATE;
+        }
+        if (err != MODLET_OK) {
+            return err;
+        }
+        sleep_ms(1);
+    }
+}
+
+static int read_registers(modlet_client_t *client, u8 function, u16 start, u16 quantity) {
+    u8 req_buf[8];
+    u16 registers[MODLET_MAX_READ_REGISTERS];
+    usize req_len = 0;
+    usize i;
+    modlet_read_registers_request_t request = {function, start, quantity};
+    modlet_read_registers_response_t decoded;
+    modlet_pdu_t pdu;
+    modlet_pdu_t response;
+    modlet_err_t err;
+
+    err = modlet_read_registers_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode read registers request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &response);
+    if (err != MODLET_OK) {
+        return fail("read registers transaction");
+    }
+    err = modlet_read_registers_response_decode(response.data, response.len, &decoded, registers,
+                                                MODLET_MAX_READ_REGISTERS);
+    if (err != MODLET_OK || decoded.function != function || decoded.quantity != quantity) {
+        return fail("decode read registers response");
+    }
+    printf("client: fc%02x start=%u quantity=%u:", (unsigned)function, (unsigned)start,
+           (unsigned)quantity);
+    for (i = 0; i < quantity; i++) {
+        printf(" 0x%04x", (unsigned)registers[i]);
+    }
+    printf("\n");
+    return 0;
+}
+
+static int read_bits(modlet_client_t *client, u8 function, u16 start, u16 quantity) {
+    u8 req_buf[8];
+    u8 bits[(MODLET_MAX_READ_COILS + 7u) / 8u];
+    usize req_len = 0;
+    usize i;
+    modlet_read_bits_request_t request = {function, start, quantity};
+    modlet_read_bits_response_t decoded;
+    modlet_pdu_t pdu;
+    modlet_pdu_t response;
+    modlet_err_t err;
+
+    err = modlet_read_bits_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode read bits request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &response);
+    if (err != MODLET_OK) {
+        return fail("read bits transaction");
+    }
+    err = modlet_read_bits_response_decode(response.data, response.len, &decoded, quantity, bits,
+                                           sizeof(bits));
+    if (err != MODLET_OK || decoded.function != function || decoded.quantity != quantity) {
+        return fail("decode read bits response");
+    }
+    printf("client: fc%02x start=%u quantity=%u:", (unsigned)function, (unsigned)start,
+           (unsigned)quantity);
+    for (i = 0; i < quantity; i++) {
+        printf(" %u", (unsigned)((bits[i / 8u] >> (i % 8u)) & 1u));
+    }
+    printf("\n");
+    return 0;
+}
+
+static int write_single(modlet_client_t *client, u8 function, u16 address, u16 value) {
+    u8 req_buf[8];
+    usize req_len = 0;
+    modlet_write_single_request_t request = {function, address, value};
+    modlet_write_single_response_t decoded;
+    modlet_pdu_t pdu;
+    modlet_pdu_t response;
+    modlet_err_t err;
+
+    err = modlet_write_single_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode write single request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &response);
+    if (err != MODLET_OK) {
+        return fail("write single transaction");
+    }
+    err = modlet_write_single_response_decode(response.data, response.len, &decoded);
+    if (err != MODLET_OK || decoded.function != function || decoded.address != address ||
+        decoded.value != value) {
+        return fail("decode write single response");
+    }
+    printf("client: fc%02x address=%u value=0x%04x\n", (unsigned)function, (unsigned)address,
+           (unsigned)value);
+    return 0;
+}
+
+static int write_registers(modlet_client_t *client, u16 start, u16 quantity, const u16 *values) {
+    u8 req_buf[MODLET_MAX_PDU];
+    usize req_len = 0;
+    modlet_write_multiple_registers_request_t request;
+    modlet_write_multiple_response_t decoded;
+    modlet_pdu_t pdu;
+    modlet_pdu_t response;
+    modlet_err_t err;
+
+    request.function = MODLET_FC_WRITE_MULTIPLE_REGISTERS;
+    request.start = start;
+    request.quantity = quantity;
+    request.values = values;
+    err = modlet_write_multiple_registers_request_encode(&request, req_buf, sizeof(req_buf),
+                                                         &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode write registers request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &response);
+    if (err != MODLET_OK) {
+        return fail("write registers transaction");
+    }
+    err = modlet_write_multiple_response_decode(response.data, response.len, &decoded);
+    if (err != MODLET_OK || decoded.function != request.function || decoded.start != start ||
+        decoded.quantity != quantity) {
+        return fail("decode write registers response");
+    }
+    printf("client: fc10 start=%u quantity=%u\n", (unsigned)start, (unsigned)quantity);
+    return 0;
+}
+
+static int write_coils(modlet_client_t *client, u16 start, u16 quantity, const u8 *values) {
+    u8 req_buf[MODLET_MAX_PDU];
+    u8 packed[(MODLET_MAX_WRITE_COILS + 7u) / 8u];
+    usize req_len = 0;
+    usize i;
+    modlet_write_multiple_coils_request_t request;
+    modlet_write_multiple_response_t decoded;
+    modlet_pdu_t pdu;
+    modlet_pdu_t response;
+    modlet_err_t err;
+
+    memset(packed, 0, sizeof(packed));
+    for (i = 0; i < quantity; i++) {
+        if (values[i]) {
+            packed[i / 8u] |= (u8)(1u << (i % 8u));
+        }
+    }
+    request.function = MODLET_FC_WRITE_MULTIPLE_COILS;
+    request.start = start;
+    request.quantity = quantity;
+    request.values = packed;
+    err = modlet_write_multiple_coils_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode write coils request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &response);
+    if (err != MODLET_OK) {
+        return fail("write coils transaction");
+    }
+    err = modlet_write_multiple_response_decode(response.data, response.len, &decoded);
+    if (err != MODLET_OK || decoded.function != request.function || decoded.start != start ||
+        decoded.quantity != quantity) {
+        return fail("decode write coils response");
+    }
+    printf("client: fc0f start=%u quantity=%u\n", (unsigned)start, (unsigned)quantity);
+    return 0;
+}
+
+static int run_suite(modlet_client_t *client) {
+    static const u16 written_registers[3] = {0xAAAAu, 0xBBBBu, 0xCCCCu};
+    static const u8 written_coils[4] = {1u, 0u, 1u, 0u};
+
+    if (read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 4u) ||
+        read_registers(client, MODLET_FC_READ_INPUT_REGISTERS, 0u, 4u) ||
+        read_bits(client, MODLET_FC_READ_COILS, 0u, 8u) ||
+        read_bits(client, MODLET_FC_READ_DISCRETE_INPUTS, 0u, 8u)) {
+        return 1;
+    }
+    if (write_single(client, MODLET_FC_WRITE_SINGLE_REGISTER, 0u, 0x1234u) ||
+        write_single(client, MODLET_FC_WRITE_SINGLE_COIL, 0u, MODLET_COIL_ON) ||
+        write_registers(client, 2u, 3u, written_registers) ||
+        write_coils(client, 1u, 4u, written_coils)) {
+        return 1;
+    }
+    if (read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 5u) ||
+        read_bits(client, MODLET_FC_READ_COILS, 0u, 8u)) {
+        return 1;
+    }
+    printf("client: all transactions completed\n");
+    return 0;
+}
+
+static int run_tcp(const char *host, const char *port_text) {
+    modlet_posix_socket_t socket = {0};
+    modlet_client_config_t config;
+    modlet_client_t client;
+    u32 port = (u32)strtoul(port_text, NULL, 10);
+    int result;
+
+    if (modlet_posix_tcp_connect(&socket, host, (u16)port) != MODLET_OK) {
+        return fail("connect TCP socket");
+    }
+    config.transport = modlet_posix_socket_transport(&socket);
+    config.clock = modlet_posix_clock;
+    config.clock_ctx = NULL;
+    config.framing = MODLET_CLIENT_TCP;
+    config.unit = DEMO_UNIT;
+    config.timeout_ms = DEMO_TIMEOUT_MS;
+    if (modlet_client_init(&client, &config) != MODLET_OK) {
+        return fail("initialize TCP client");
+    }
+    printf("client: connected to %s:%u\n", host, (unsigned)port);
+    result = run_suite(&client);
+    modlet_posix_socket_close(&socket);
+    return result;
+}
+
+static int run_serial(const char *path, const char *baud_text) {
+    modlet_posix_serial_t serial = {0};
+    modlet_client_config_t config;
+    modlet_client_t client;
+    u32 baud = (u32)strtoul(baud_text, NULL, 10);
+    int result;
+
+    if (modlet_posix_serial_open(&serial, path, baud) != MODLET_OK) {
+        return fail("open serial port");
+    }
+    config.transport = modlet_posix_serial_transport(&serial);
+    config.clock = modlet_posix_clock;
+    config.clock_ctx = NULL;
+    config.framing = MODLET_CLIENT_RTU;
+    config.unit = DEMO_UNIT;
+    config.timeout_ms = DEMO_TIMEOUT_MS;
+    if (modlet_client_init(&client, &config) != MODLET_OK) {
+        return fail("initialize serial client");
+    }
+    printf("client: using %s at %u baud\n", path, (unsigned)baud);
+    result = run_suite(&client);
+    modlet_posix_serial_close(&serial);
+    return result;
+}
+
+int main(int argc, char **argv) {
+    if (argc == 4 && strcmp(argv[1], "tcp") == 0) {
+        return run_tcp(argv[2], argv[3]);
+    }
+    if (argc == 4 && strcmp(argv[1], "serial") == 0) {
+        return run_serial(argv[2], argv[3]);
+    }
+    fprintf(stderr, "usage: %s tcp HOST PORT\n       %s serial PATH BAUD\n", argv[0], argv[0]);
+    return 2;
+}
