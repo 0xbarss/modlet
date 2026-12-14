@@ -18,7 +18,7 @@ if(MODLET_SANITIZE)
   target_link_options(modlet_build_options INTERFACE -fsanitize=address,undefined)
 endif()
 
-add_library(modlet STATIC
+set(MODLET_SOURCES
   src/crc16.c
   src/cursor.c
   src/validate.c
@@ -32,8 +32,33 @@ add_library(modlet STATIC
   src/tcp.c
   src/client.c
 )
+
+add_library(modlet STATIC ${MODLET_SOURCES})
 target_include_directories(modlet PUBLIC include)
 target_link_libraries(modlet PRIVATE modlet_build_options)
+
+option(MODLET_FUZZ "Build Clang libFuzzer harnesses" OFF)
+if(MODLET_FUZZ)
+  if(NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
+    message(FATAL_ERROR "MODLET_FUZZ requires Clang")
+  endif()
+  set(MODLET_FUZZ_FLAGS
+    -fsanitize=fuzzer-no-link,address,undefined
+    -fno-omit-frame-pointer
+    -g
+  )
+  add_library(modlet_fuzz_support STATIC ${MODLET_SOURCES})
+  target_include_directories(modlet_fuzz_support PUBLIC include)
+  target_link_libraries(modlet_fuzz_support PRIVATE modlet_build_options)
+  target_compile_options(modlet_fuzz_support PRIVATE ${MODLET_FUZZ_FLAGS})
+
+  foreach(name IN ITEMS rtu tcp pdu)
+    add_executable(fuzz_${name} fuzz/fuzz_${name}.c)
+    target_link_libraries(fuzz_${name} PRIVATE modlet_fuzz_support modlet_build_options)
+    target_compile_options(fuzz_${name} PRIVATE ${MODLET_FUZZ_FLAGS})
+    target_link_options(fuzz_${name} PRIVATE -fsanitize=fuzzer,address,undefined)
+  endforeach()
+endif()
 
 add_library(modlet_posix STATIC
   src/port_posix.c

@@ -1,0 +1,235 @@
+#include "modlet/modlet.h"
+
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+#define BIT_POINTS 2000u
+#define REGISTER_POINTS 125u
+
+static u8 bit_data[(BIT_POINTS + 7u) / 8u];
+static u16 register_data[REGISTER_POINTS];
+static u8 bit_output[(BIT_POINTS + 7u) / 8u];
+static u16 register_output[REGISTER_POINTS];
+
+static modlet_err_t read_registers(void *ctx, u16 start, u16 quantity, u16 *registers) {
+    u16 i;
+
+    (void)ctx;
+    if (start > REGISTER_POINTS || quantity > REGISTER_POINTS - start) {
+        return MODLET_ERR_ADDRESS;
+    }
+    for (i = 0; i < quantity; i++) {
+        registers[i] = register_data[start + i];
+    }
+    return MODLET_OK;
+}
+
+static modlet_err_t read_bits(void *ctx, u16 start, u16 quantity, u8 *bits) {
+    u16 i;
+
+    (void)ctx;
+    if (start > BIT_POINTS || quantity > BIT_POINTS - start) {
+        return MODLET_ERR_ADDRESS;
+    }
+    memset(bits, 0, (quantity + 7u) / 8u);
+    for (i = 0; i < quantity; i++) {
+        if ((bit_data[(start + i) / 8u] >> ((start + i) % 8u)) & 1u) {
+            bits[i / 8u] |= (u8)(1u << (i % 8u));
+        }
+    }
+    return MODLET_OK;
+}
+
+static modlet_err_t write_single(void *ctx, u16 address, u16 value) {
+    (void)ctx;
+    (void)address;
+    (void)value;
+    return MODLET_OK;
+}
+
+static modlet_err_t write_coils(void *ctx, u16 start, u16 quantity, const u8 *values) {
+    u16 i;
+
+    (void)ctx;
+    if (start > BIT_POINTS || quantity > BIT_POINTS - start) {
+        return MODLET_ERR_ADDRESS;
+    }
+    for (i = 0; i < quantity; i++) {
+        bit_data[(start + i) / 8u] =
+            (u8)((bit_data[(start + i) / 8u] & ~(1u << ((start + i) % 8u))) |
+                 (((values[i / 8u] >> (i % 8u)) & 1u) << ((start + i) % 8u)));
+    }
+    return MODLET_OK;
+}
+
+static modlet_err_t write_registers(void *ctx, u16 start, u16 quantity, const u16 *values) {
+    u16 i;
+
+    (void)ctx;
+    if (start > REGISTER_POINTS || quantity > REGISTER_POINTS - start) {
+        return MODLET_ERR_ADDRESS;
+    }
+    for (i = 0; i < quantity; i++) {
+        register_data[start + i] = values[i];
+    }
+    return MODLET_OK;
+}
+
+static void fuzz_read_registers(const u8 *data, usize len, u8 function) {
+    modlet_read_registers_request_t request;
+    modlet_read_registers_response_t response;
+    u8 encoded[MODLET_MAX_PDU];
+    usize encoded_len = 0;
+
+    if (modlet_read_registers_request_decode(data, len, &request) != MODLET_OK ||
+        request.function != function || request.quantity == 0u ||
+        request.quantity > MODLET_MAX_READ_REGISTERS) {
+        return;
+    }
+    response.function = function;
+    response.quantity = request.quantity;
+    response.registers = register_data;
+    if (modlet_read_registers_response_encode(&response, encoded, sizeof(encoded), &encoded_len) ==
+        MODLET_OK) {
+        (void)modlet_read_registers_response_decode(encoded, encoded_len, &response,
+                                                    register_output, REGISTER_POINTS);
+    }
+}
+
+static void fuzz_read_bits(const u8 *data, usize len, u8 function) {
+    modlet_read_bits_request_t request;
+    modlet_read_bits_response_t response;
+    u8 encoded[MODLET_MAX_PDU];
+    usize encoded_len = 0;
+
+    if (modlet_read_bits_request_decode(data, len, &request) != MODLET_OK ||
+        request.function != function || request.quantity == 0u ||
+        request.quantity > MODLET_MAX_READ_COILS) {
+        return;
+    }
+    response.function = function;
+    response.quantity = request.quantity;
+    response.bits = bit_data;
+    if (modlet_read_bits_response_encode(&response, encoded, sizeof(encoded), &encoded_len) ==
+        MODLET_OK) {
+        (void)modlet_read_bits_response_decode(encoded, encoded_len, &response, request.quantity,
+                                               bit_output, sizeof(bit_output));
+    }
+}
+
+static void fuzz_write_single(const u8 *data, usize len, u8 function) {
+    modlet_write_single_request_t request;
+    modlet_write_single_response_t response;
+    u8 encoded[MODLET_MAX_PDU];
+    usize encoded_len = 0;
+
+    if (modlet_write_single_request_decode(data, len, &request) != MODLET_OK ||
+        request.function != function) {
+        return;
+    }
+    response.function = request.function;
+    response.address = request.address;
+    response.value = request.value;
+    if (modlet_write_single_response_encode(&response, encoded, sizeof(encoded), &encoded_len) ==
+        MODLET_OK) {
+        (void)modlet_write_single_response_decode(encoded, encoded_len, &response);
+    }
+}
+
+static void fuzz_write_coils(const u8 *data, usize len) {
+    modlet_write_multiple_coils_request_t request;
+    modlet_write_multiple_response_t response;
+    u8 values[(MODLET_MAX_WRITE_COILS + 7u) / 8u];
+    u8 encoded[MODLET_MAX_PDU];
+    usize encoded_len = 0;
+
+    if (modlet_write_multiple_coils_request_decode(data, len, &request, values, sizeof(values)) !=
+        MODLET_OK) {
+        return;
+    }
+    response.function = request.function;
+    response.start = request.start;
+    response.quantity = request.quantity;
+    if (modlet_write_multiple_response_encode(&response, encoded, sizeof(encoded), &encoded_len) ==
+        MODLET_OK) {
+        (void)modlet_write_multiple_response_decode(encoded, encoded_len, &response);
+    }
+}
+
+static void fuzz_write_registers(const u8 *data, usize len) {
+    modlet_write_multiple_registers_request_t request;
+    modlet_write_multiple_response_t response;
+    u16 values[MODLET_MAX_WRITE_REGISTERS];
+    u8 encoded[MODLET_MAX_PDU];
+    usize encoded_len = 0;
+
+    if (modlet_write_multiple_registers_request_decode(data, len, &request, values,
+                                                       MODLET_MAX_WRITE_REGISTERS) != MODLET_OK) {
+        return;
+    }
+    response.function = request.function;
+    response.start = request.start;
+    response.quantity = request.quantity;
+    if (modlet_write_multiple_response_encode(&response, encoded, sizeof(encoded), &encoded_len) ==
+        MODLET_OK) {
+        (void)modlet_write_multiple_response_decode(encoded, encoded_len, &response);
+    }
+}
+
+int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
+    modlet_server_callbacks_t callbacks;
+    modlet_server_t server;
+    modlet_pdu_t pdu;
+    u8 response[MODLET_MAX_PDU];
+    usize response_len = 0;
+
+    if (size == 0u || size > MODLET_MAX_PDU) {
+        return 0;
+    }
+    pdu.data = data;
+    pdu.len = (usize)size;
+
+    callbacks.ctx = NULL;
+    callbacks.read_coils = read_bits;
+    callbacks.read_discrete_inputs = read_bits;
+    callbacks.read_holding_registers = read_registers;
+    callbacks.read_input_registers = read_registers;
+    callbacks.write_single_coil = write_single;
+    callbacks.write_single_register = write_single;
+    callbacks.write_multiple_coils = write_coils;
+    callbacks.write_multiple_registers = write_registers;
+    if (modlet_server_init(&server, &callbacks) == MODLET_OK) {
+        (void)modlet_server_process(&server, &pdu, response, sizeof(response), &response_len);
+    }
+
+    if (data[0] & MODLET_EXCEPTION_FLAG) {
+        modlet_exception_response_t exception;
+
+        (void)modlet_exception_response_decode(data, (usize)size, &exception);
+        return 0;
+    }
+    switch (data[0]) {
+    case MODLET_FC_READ_COILS:
+    case MODLET_FC_READ_DISCRETE_INPUTS:
+        fuzz_read_bits(data, (usize)size, data[0]);
+        break;
+    case MODLET_FC_READ_HOLDING_REGISTERS:
+    case MODLET_FC_READ_INPUT_REGISTERS:
+        fuzz_read_registers(data, (usize)size, data[0]);
+        break;
+    case MODLET_FC_WRITE_SINGLE_COIL:
+    case MODLET_FC_WRITE_SINGLE_REGISTER:
+        fuzz_write_single(data, (usize)size, data[0]);
+        break;
+    case MODLET_FC_WRITE_MULTIPLE_COILS:
+        fuzz_write_coils(data, (usize)size);
+        break;
+    case MODLET_FC_WRITE_MULTIPLE_REGISTERS:
+        fuzz_write_registers(data, (usize)size);
+        break;
+    default:
+        break;
+    }
+    return 0;
+}
