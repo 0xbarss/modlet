@@ -103,4 +103,7 @@ if(BUILD_TESTING)
   add_executable(modlet_test_port tests/test_port.c)
   target_link_libraries(modlet_test_port PRIVATE unity modlet_posix modlet_build_options)
   add_test(NAME port COMMAND modlet_test_port)
+
+  add_executable(modlet_interop interop/modlet_interop.c)
+  target_link_libraries(modlet_interop PRIVATE modlet_posix modlet_build_options)
 endif()
