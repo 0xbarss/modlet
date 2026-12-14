@@ -1,0 +1,78 @@
+# Testing, Fuzzing, and Verification Strategy
+
+`modlet` is verified through unit tests (Unity), runtime sanitizers (ASan/UBSan), static analysis, libFuzzer harnesses, `pymodbus` interoperability testing, code coverage, and ARM Cortex-M0+ cross-compilation.
+
+---
+
+## 1. Quick Commands
+
+```bash
+# Standard Debug build + full CTest suite
+make test
+
+# Equivalent CMake commands
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+
+# AddressSanitizer + UndefinedBehaviorSanitizer build
+cmake -S . -B build/san -DCMAKE_BUILD_TYPE=Debug -DMODLET_SANITIZE=ON
+cmake --build build/san --parallel
+ctest --test-dir build/san --output-on-failure
+```
+
+---
+
+## 2. Unit Test Suites (`tests/`)
+
+The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and builds 13 standalone test executables with `-Wall -Wextra -Wpedantic -Werror`:
+
+| CTest Name | Source | Scope Covered |
+| :--- | :--- | :--- |
+| `bytes` | [tests/test_bytes.c](../tests/test_bytes.c) | Big-endian 16-bit load/store round-trips and boundary safety. |
+| `crc16` | [tests/test_crc16.c](../tests/test_crc16.c) | CRC-16/MODBUS reference vectors and length boundaries. |
+| `cursor` | [tests/test_cursor.c](../tests/test_cursor.c) | Reader/writer bounds, sticky error state, capacity checks. |
+| `pdu_read_registers` | [tests/test_pdu_read_registers.c](../tests/test_pdu_read_registers.c) | FC `03`/`04` encode/decode, quantity limits, address wraparound. |
+| `pdu_read_bits` | [tests/test_pdu_read_bits.c](../tests/test_pdu_read_bits.c) | FC `01`/`02` bit packing, padding-bit clearing, quantity limits. |
+| `pdu_write_single` | [tests/test_pdu_write_single.c](../tests/test_pdu_write_single.c) | FC `05`/`06` coil value validation (`0x0000`/`0xFF00`) and echo responses. |
+| `pdu_write_multiple` | [tests/test_pdu_write_multiple.c](../tests/test_pdu_write_multiple.c) | FC `0F`/`10` byte counts, padding bits, quantity/address bounds. |
+| `validation` | [tests/test_validation.c](../tests/test_validation.c) | Function-code quantity and 16-bit address-range helpers. |
+| `server` | [tests/test_server.c](../tests/test_server.c) | Dispatch, exception mapping, scratch isolation, pre-callback write buffer checks. |
+| `rtu` | [tests/test_rtu.c](../tests/test_rtu.c) | RTU ADU encode/decode, CRC verification, unit limits (`0..247`). |
+| `tcp` | [tests/test_tcp.c](../tests/test_tcp.c) | TCP ADU encode/decode, MBAP validation, fragmented/coalesced stream parsing. |
+| `client` | [tests/test_client.c](../tests/test_client.c) | Non-blocking TCP/RTU lifecycles, unit/function matching, RTU broadcast, timeouts. |
+| `port` | [tests/test_port.c](../tests/test_port.c) | POSIX monotonic clock, loopback TCP, PTY serial framing and overflow discard. |
+
+---
+
+## 3. Fuzz Testing (`fuzz/`)
+
+Three Clang libFuzzer harnesses run with `-fsanitize=fuzzer,address,undefined`:
+
+- `fuzz_pdu` ([fuzz/fuzz_pdu.c](../fuzz/fuzz_pdu.c)): Exercises PDU request/response decoders and `modlet_server_process` against arbitrary byte payloads.
+- `fuzz_rtu` ([fuzz/fuzz_rtu.c](../fuzz/fuzz_rtu.c)): Exercises `modlet_rtu_adu_decode` and round-trip encode invariants.
+- `fuzz_tcp` ([fuzz/fuzz_tcp.c](../fuzz/fuzz_tcp.c)): Exercises `modlet_tcp_adu_decode` and chunked `modlet_tcp_parser_feed` / `modlet_tcp_parser_next`.
+
+```bash
+cmake -S . -B build/fuzz -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang -DBUILD_TESTING=OFF -DMODLET_FUZZ=ON
+cmake --build build/fuzz --parallel
+./build/fuzz/fuzz_pdu -runs=50000 -max_len=4096
+```
+
+---
+
+## 4. Interoperability Testing (`interop/`)
+
+[interop/run_interop.py](../interop/run_interop.py) pairs the `modlet_interop` C binary ([interop/modlet_interop.c](../interop/modlet_interop.c)) against `pymodbus[serial]==3.16.3` (pinned in [interop/requirements.txt](../interop/requirements.txt)) over both TCP sockets and POSIX PTY serial pairs, testing `modlet` as both client and server across supported function codes.
+
+---
+
+## 5. CI Pipeline (`.github/workflows/ci.yml`)
+
+Every push to `main` and pull request runs five CI jobs:
+
+1. **`test`**: Matrix of `gcc` and `clang` with `MODLET_SANITIZE` both `OFF` and `ON`.
+2. **`lint`**: `clang-format --dry-run --Werror` across all C/H sources and `clang-tidy` (`clang-analyzer-*` as errors).
+3. **`fuzz-smoke`**: Builds Clang libFuzzer targets and runs `50,000` iterations per target from seed corpora.
+4. **`coverage`**: Builds with `--coverage -O0` and generates `gcovr` HTML/text reports over `src/`.
+5. **`arm`**: Cross-compiles `libmodlet.a` with `arm-none-eabi-gcc` (`-mcpu=cortex-m0plus -mthumb -Os`) to verify bare-metal portability and code/data footprint.

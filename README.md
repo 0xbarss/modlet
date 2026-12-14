@@ -14,6 +14,7 @@ the edges.
 - [Why modlet?](#why-modlet)
 - [Features](#features)
 - [Architecture](#architecture)
+- [Documentation](#documentation)
 - [Protocol notes](#protocol-notes)
 - [Repository layout](#repository-layout)
 - [Build and test](#build-and-test)
@@ -41,8 +42,9 @@ is intentionally smaller than libraries that implement every Modbus function cod
 - Function codes 01, 02, 03, 04, 05, 06, 0F, and 10.
 - Server role that decodes requests, validates them, calls application callbacks, and returns
   normal or exception responses.
-- Non-blocking client with injected transport and clock; TCP matches transaction IDs and RTU
-  matches unit addresses.
+- Non-blocking client with injected transport and clock; TCP matches transaction IDs, unit IDs,
+  and function codes, while RTU matches unit addresses and function codes (and completes
+  broadcasts after transmission).
 - RTU framing with CRC-16/MODBUS, and TCP framing with the MBAP header and a streaming parser.
 - POSIX serial, IPv4 TCP, and monotonic clock ports in a separate `modlet_posix` library.
 - Unit tests, sanitizer builds, fuzz targets, pymodbus interoperability checks, coverage, and an
@@ -90,6 +92,15 @@ IDLE -> SENDING -> WAITING -> COMPLETE
 A context is caller-owned and must not be used by two threads at the same time. Separate
 contexts have no shared mutable state.
 
+## Documentation
+
+Engineering guides are available in `docs/`:
+
+- [Architecture & Design](docs/architecture.md) — layered core/edge architecture, memory ownership, client state machine, and server invariants.
+- [Modbus Wire Protocol Specification](docs/protocol.md) — RTU and TCP/MBAP framing, PDU formats, limits, and exception/broadcast rules.
+- [Engineering & Architectural Decisions](docs/decisions.md) — rationale and trade-offs for zero-allocation codecs, transport injection, and protocol handling.
+- [Testing, Fuzzing, and Verification Strategy](docs/testing.md) — Unity unit suites, sanitizers, libFuzzer targets, `pymodbus` interop, and CI jobs.
+
 ## Protocol notes
 
 | Item | v0.1 behavior |
@@ -108,12 +119,15 @@ contexts have no shared mutable state.
 
 RTU frame boundaries come from the port, not from the core. The POSIX serial port returns one
 frame after the line has been idle for 3.5 characters at the configured baud rate, clamped to at
-least 2 ms. RTU frames for another unit address are ignored by the server example; the ADU
-decoder itself only checks length and CRC.
+least 2 ms, and discards oversized (`> 256`-byte) frames until the line goes idle. RTU frames
+for another unit address are ignored by the server example, while supported broadcast writes to
+unit 0 are processed without transmitting a response; the ADU decoder itself only checks length
+and CRC.
 
 TCP requests may arrive split across reads or several frames may arrive in one read. The stream
 parser buffers incomplete frames and returns complete frames one at a time. A client response
-with a different transaction ID is discarded while the request remains outstanding.
+with a mismatched transaction ID, unit ID, or function code is discarded while the request
+remains outstanding.
 
 The server generates exception codes 01 to 04:
 
@@ -133,6 +147,7 @@ received exception code outside the known set is treated as malformed.
 include/modlet/modlet.h   public API
 include/types.h           u8, u16, u32, usize aliases
 src/                      PDU codecs, CRC, server, client, RTU, TCP, ports
+docs/                     architecture, protocol, decisions, and testing guides
 tests/                    Unity suites and negative tests
 examples/                 serial/TCP server and client demos
 fuzz/                     Clang libFuzzer targets

@@ -1,0 +1,135 @@
+# Architecture & Design
+
+`modlet` is a portable, allocation-free Modbus RTU/TCP library written in strict C99 (`-std=c99 -Wall -Wextra -Wpedantic -Werror`). The core library has no dynamic memory allocation (`malloc`), no process-global mutable state, and no direct I/O; protocol framing, transport adapters, and POSIX host ports sit at the edges.
+
+---
+
+## 1. Layered Architecture
+
+Dependencies point strictly inward. Lower layers have no knowledge of higher layers or host I/O.
+
+```text
++-----------------------------------------------------------------------+
+|                       Application / Examples                          |
+|            (examples/server.c, examples/client.c, user code)          |
++-------------------+-----------------------------------+---------------+
+                    |                                   |
+        Callbacks   |                                   | Requests / Poll
+                    v                                   v
++-----------------------------------+   +-------------------------------+
+|          modlet_server_t          |   |        modlet_client_t        |
+|           (src/server.c)          |   |         (src/client.c)        |
++-------------------+---------------+   +---------------+---------------+
+                    |                                   |
+                    +-----------------+-----------------+
+                                      |
+                                      v
++-----------------------------------------------------------------------+
+|                              PDU Codecs                               |
+|  pdu_read_bits.c | pdu_read_registers.c | pdu_write_single.c          |
+|  pdu_write_multiple.c | pdu_exception.c | validate.c                  |
++-------------------------------------+---------------------------------+
+                                      |
+                                      v
++-----------------------------------------------------------------------+
+|                       ADU Framing & Stream Parser                     |
+|         src/rtu.c (CRC-16)          |     src/tcp.c (MBAP + parser)   |
++-------------------------------------+---------------------------------+
+                                      |
+                                      v
++-----------------------------------------------------------------------+
+|                       Byte Codecs & Safe Cursor                       |
+|            src/bytes.h | src/cursor.c | src/crc16.c                   |
++-----------------------------------------------------------------------+
+
+Optional Edge Layer (libmodlet_posix.a):
++-----------------------------------------------------------------------+
+|               POSIX Host Ports (src/port_posix.c)                     |
+|    modlet_posix_serial_t | modlet_posix_socket_t | modlet_posix_clock |
++-----------------------------------------------------------------------+
+```
+
+### Layer Responsibilities
+
+1. **Byte Codecs & CRC (`src/bytes.h`, `src/crc16.c`)**
+   - Big-endian 16-bit loads/stores (`modlet_be16_get`, `modlet_be16_put`) operate byte-by-byte with no unaligned pointer casts or host-endian assumptions.
+   - `modlet_crc16` computes CRC-16/MODBUS (`0xA001` reflected polynomial, `0xFFFF` initial value, no final XOR).
+2. **Safe Cursor (`src/cursor.h`, `src/cursor.c`)**
+   - `modlet_reader_t` and `modlet_writer_t` carry position, capacity, and a sticky `modlet_err_t` status (`MODLET_ERR_TRUNCATED` on read underrun, `MODLET_ERR_BUFFER_TOO_SMALL` on write overflow).
+   - Once an error occurs, subsequent cursor reads/writes become no-ops and preserve the first error.
+3. **PDU Codecs (`src/pdu_*.c`, `src/validate.c`)**
+   - Pure encode/decode functions for FC `01`, `02`, `03`, `04`, `05`, `06`, `0F`, `10`, and exception PDUs.
+   - Enforces function-specific quantity limits (`MODLET_MAX_READ_COILS`, `MODLET_MAX_READ_REGISTERS`, `MODLET_MAX_WRITE_COILS`, `MODLET_MAX_WRITE_REGISTERS`) and 16-bit address wraparound checks (`modlet_address_range_valid`).
+4. **ADU Framing (`src/rtu.c`, `src/tcp.c`)**
+   - Wraps/unwraps PDUs with RTU (1-byte unit + 2-byte little-endian CRC) or TCP (6-byte MBAP header + 1-byte unit).
+   - `modlet_tcp_parser_t` provides incremental, zero-allocation stream parsing for fragmented or coalesced TCP reads.
+5. **Server & Client (`src/server.c`, `src/client.c`)**
+   - `modlet_server_t`: Stateless request dispatcher with a fixed-size `modlet_server_scratch_t` union for callback register/bit staging.
+   - `modlet_client_t`: Non-blocking transaction state machine driven by injected `modlet_transport_t` and `modlet_clock_fn`.
+6. **POSIX Ports (`src/port_posix.c`, built as `modlet_posix`)**
+   - Optional host implementations for non-blocking termios serial (`modlet_posix_serial_t`), IPv4 TCP sockets (`modlet_posix_socket_t`), and `CLOCK_MONOTONIC` (`modlet_posix_clock`).
+
+---
+
+## 2. Memory, Ownership, and Concurrency Model
+
+### Caller-Owned Contexts & Zero Allocation
+- All state lives in caller-allocated structs (`modlet_server_t`, `modlet_client_t`, `modlet_tcp_parser_t`, `modlet_posix_serial_t`, `modlet_posix_socket_t`).
+- The core library (`libmodlet.a`) never calls `malloc`, `free`, or `stdio`/`unistd` functions, enabling bare-metal embedded targets (verified via `arm-none-eabi-gcc` Cortex-M0+ CI builds).
+
+### Non-Owning PDU Views (`modlet_pdu_t`)
+- `modlet_pdu_t` holds `{ const u8 *data; usize len; }` and never owns the underlying bytes.
+- Decoded RTU/TCP ADU views point directly into the caller's frame buffer or `modlet_tcp_parser_t.buffer` and remain valid only until that buffer is mutated, compacted, or reinitialized.
+- `modlet_client_response` exposes a view into the client's internal `rx` storage, valid until the next `modlet_client_start` or `modlet_client_init`.
+
+### Threading & Reentrancy
+- There are no internal mutexes and no global mutable state.
+- Separate `modlet_server_t` or `modlet_client_t` instances can run concurrently on separate threads with zero contention.
+- A single context must not be accessed concurrently from multiple threads, and transport/server callbacks must not re-enter the same context.
+
+---
+
+## 3. Client Transaction State Machine
+
+`modlet_client_t` drives one transaction at a time using non-blocking `modlet_client_poll` calls:
+
+```text
+                    modlet_client_start()
+       ┌──────────────────────────────────────────────┐
+       │                                              ▼
+┌──────┴─────┐  start()   ┌─────────────┐  tx done  ┌─────────────┐
+│    IDLE    ├───────────►│   SENDING   ├──────────►│   WAITING   │
+└────────────┘            └──────┬──────┘           └──────┬──────┘
+                                 │  │                      │
+         RTU broadcast (unit 0)  │  │ transport/timeout    │ valid matching
+         tx complete             │  │ error                │ response/exception
+                                 │  ▼                      ▼
+                                 │ ┌─────────────┐  ┌─────────────┐
+                                 │ │   FAILED    │  │  COMPLETE   │
+                                 │ └──────┬──────┘  └──────┬──────┘
+                                 │        │                │
+                                 └────────┼────────────────┘
+                                          │
+                                          ▼
+                                 (restart via start())
+```
+
+### Key State Machine Invariants
+
+- **Deadline tracking**: `started_ms` is captured in `modlet_client_start`. If `timeout_ms != 0`, `modlet_client_poll` checks `(u32)(now - started_ms) >= timeout_ms` using unsigned wraparound-safe arithmetic.
+- **RTU broadcast (`framing == MODLET_CLIENT_RTU && unit == 0`)**: After all bytes of `tx` are written, the client transitions directly from `MODLET_CLIENT_SENDING` to `MODLET_CLIENT_COMPLETE` with an empty response (`{NULL, 0}`) instead of entering `MODLET_CLIENT_WAITING`.
+- **Response correlation**:
+  - **TCP**: Discards frames whose `transaction_id`, `unit`, or function code (normal or `expected | 0x80`) do not match the outstanding request.
+  - **RTU**: Discards frames whose `unit` or function code (normal or `expected | 0x80`) do not match the outstanding request.
+
+---
+
+## 4. Server Request Processing & Safety Invariants
+
+`modlet_server_process` executes a deterministic pipeline:
+
+1. **Pre-dispatch checks**: Rejects null pointers, empty PDUs (`MODLET_ERR_TRUNCATED`), oversized PDUs (`> MODLET_MAX_PDU`, `MODLET_ERR_MALFORMED`), or requests with `MODLET_EXCEPTION_FLAG` already set.
+2. **PDU decoding**: Validates length, function code, quantity bounds, and 16-bit address range. Mapping errors produce Modbus exception PDUs (`01`, `02`, or `03`) via `respond_request_error`.
+3. **Callback lookup**: If the corresponding callback pointer in `modlet_server_callbacks_t` is `NULL`, responds with `MODLET_EXC_ILLEGAL_FUNCTION` (`01`).
+4. **Response buffer pre-validation (writes)**: Before invoking any write callback (`05`, `06`, `0F`, `10`), verifies `cap >= 5u`. This prevents a write callback from mutating coils or registers when the server would subsequently fail to encode the 5-byte response with `MODLET_ERR_BUFFER_TOO_SMALL`.
+5. **Callback execution & response encoding**: Invokes the callback using `server->scratch` (for reads/multiple writes), maps callback errors (`MODLET_ERR_ADDRESS` -> `02`, `MODLET_ERR_VALUE` -> `03`, other -> `04`), or encodes the normal response PDU.

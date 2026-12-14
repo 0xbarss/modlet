@@ -1,0 +1,53 @@
+# Engineering & Architectural Decisions
+
+This document records the key architectural and protocol decisions in `modlet`, the alternatives considered, and the trade-offs accepted for `v0.1`.
+
+---
+
+## 1. Zero Dynamic Allocation & Caller-Owned Contexts
+
+- **Decision**: No `malloc`/`free` anywhere in `libmodlet.a` or `libmodlet_posix.a`. All contexts (`modlet_server_t`, `modlet_client_t`, `modlet_tcp_parser_t`, `modlet_posix_serial_t`) and I/O buffers are caller-allocated.
+- **Rationale**: Enables deterministic memory footprints and deployment on bare-metal microcontrollers (such as Cortex-M0+ via `arm-none-eabi-gcc`) without a heap or allocator hooks.
+- **Trade-off**: `modlet_server_t` embeds a `modlet_server_scratch_t` union (~250 bytes) for callback staging, and `modlet_client_t` embeds fixed `tx` (`260` bytes) and `rx` (`260` bytes) buffers.
+
+## 2. Byte-Wise Serialization Instead of Packed Structs
+
+- **Decision**: All wire encoding/decoding goes through `modlet_be16_get`/`modlet_be16_put` (`src/bytes.h`) and the bounds-checked `modlet_reader_t`/`modlet_writer_t` cursor (`src/cursor.c`). Raw buffer pointers are never cast to structs or multi-byte integer pointers.
+- **Rationale**: Eliminates strict-aliasing violations, unaligned-access faults on strict architectures (e.g., ARM Cortex-M0+), and host-endianness bugs, while keeping C99 compliance without compiler-specific `#pragma pack` or `__attribute__((packed))`.
+- **Trade-off**: Slightly more verbose codec code, offset by uniform bounds safety verified by UBSan and libFuzzer.
+
+## 3. Non-Owning `modlet_pdu_t` Views
+
+- **Decision**: `modlet_pdu_t` is a `{ const u8 *data; usize len; }` slice pointing into existing buffers rather than copying PDU payloads.
+- **Rationale**: Avoids redundant 253-byte copies across PDU, ADU, and client/server layers.
+- **Trade-off**: Callers must respect documented view lifetimes (e.g., a parsed TCP PDU view is invalidated by the next `modlet_tcp_parser_feed`, `next`, or `init` call).
+
+## 4. Injected Non-Blocking Transport & Clock Interfaces
+
+- **Decision**: The core client depends only on function pointers (`modlet_transport_t` for `read`/`write` and `modlet_clock_fn` for monotonic milliseconds). POSIX serial and socket drivers live in a separate optional library (`modlet_posix`).
+- **Rationale**: Keeps the core testable with deterministic in-memory fakes (`tests/test_client.c`) and portable to RTOSes or bare-metal HALs without `#ifdef` platform clutter in `src/`.
+- **Trade-off**: Callers must drive `modlet_client_poll` in a loop or event dispatcher; the core provides no blocking convenience wrappers.
+
+## 5. Pre-Callback Write Buffer Validation in Server
+
+- **Decision**: `src/server.c` checks `cap >= 5u` after verifying request decoding and callback presence, and **before** invoking `write_single_coil`, `write_single_register`, `write_multiple_coils`, or `write_multiple_registers`.
+- **Rationale**: If a caller supplies a response buffer smaller than 5 bytes, invoking the write callback first would mutate application coils/registers and then return `MODLET_ERR_BUFFER_TOO_SMALL`, misleading callers into treating a committed write as failed.
+- **Trade-off**: Missing-callback (`ILLEGAL_FUNCTION`) and malformed-request exceptions (2 bytes) can still be encoded when `2 <= cap < 5`, while valid writes require `cap >= 5`.
+
+## 6. Strict Client Response Correlation (Unit ID + Function Code)
+
+- **Decision**: Both TCP and RTU clients store `request_function` on `modlet_client_start` and validate incoming responses against both unit ID (TCP `adu.unit` and RTU `adu.unit`) and function code (`actual == expected || actual == (expected | MODLET_EXCEPTION_FLAG)`).
+- **Rationale**: Matching only TCP `transaction_id` or only RTU `unit` allows stale, misrouted, or mismatched responses to complete the wrong transaction. Non-matching frames are discarded while the transaction continues waiting until timeout.
+
+## 7. RTU Broadcast Semantics (Unit `0`)
+
+- **Decision**:
+  - `modlet_client_poll` completes RTU broadcast transactions (`framing == MODLET_CLIENT_RTU && unit == 0`) immediately upon completing transmission (`MODLET_CLIENT_COMPLETE` with `{NULL, 0}`), rather than waiting for a response and timing out.
+  - `examples/server.c` accepts unit `0` for write function codes (`05`, `06`, `0F`, `10`), executes `modlet_server_process`, and suppresses response transmission.
+- **Rationale**: Matches the Modbus over Serial Line specification, where slaves process broadcast writes silently and never reply.
+
+## 8. RTU Serial Overflow Recovery via Idle-Gap Drain
+
+- **Decision**: In `src/port_posix.c`, when a serial frame exceeds `MODLET_MAX_RTU_ADU` (256 bytes), `modlet_posix_serial_t` enters an `overflow` state, drains incoming bytes, and waits for the `gap_ms` 3.5-character idle interval before resetting for the next frame.
+- **Rationale**: Returning a full 256-byte buffer immediately splits an oversized/malformed burst into multiple chunks (e.g., 256 bytes + remainder), which upper layers could misinterpret as independent RTU frames.
+- **Trade-off**: Valid maximum-size 256-byte frames wait for the `gap_ms` idle check (just like shorter frames) to confirm no 257th byte follows.

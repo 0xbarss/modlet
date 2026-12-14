@@ -342,11 +342,11 @@ static void test_tcp_wrong_unit_and_function_are_discarded(void) {
     u8 frame[MODLET_MAX_TCP_ADU];
     usize frame_len;
 
-    frame_len = make_tcp_frame(0x1111, 0x22, wrong_unit_pdu, sizeof(wrong_unit_pdu), frame,
-                               sizeof(frame));
+    frame_len =
+        make_tcp_frame(0x1111, 0x22, wrong_unit_pdu, sizeof(wrong_unit_pdu), frame, sizeof(frame));
     fake_append(&fake, frame, frame_len);
-    frame_len = make_tcp_frame(0x1111, 0x11, wrong_func_pdu, sizeof(wrong_func_pdu), frame,
-                               sizeof(frame));
+    frame_len =
+        make_tcp_frame(0x1111, 0x11, wrong_func_pdu, sizeof(wrong_func_pdu), frame, sizeof(frame));
     fake_append(&fake, frame, frame_len);
     frame_len =
         make_tcp_frame(0x1111, 0x11, wrong_exc_pdu, sizeof(wrong_exc_pdu), frame, sizeof(frame));

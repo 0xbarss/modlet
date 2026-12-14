@@ -1,2 +1,6 @@
 /docs/*
+!/docs/architecture.md
+!/docs/protocol.md
+!/docs/decisions.md
+!/docs/testing.md
 /build/
