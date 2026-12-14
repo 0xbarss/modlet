@@ -1,0 +1,417 @@
+#define _POSIX_C_SOURCE 200809L
+
+#include "modlet/modlet.h"
+
+#include <arpa/inet.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/types.h>
+#include <termios.h>
+#include <time.h>
+#include <unistd.h>
+
+/* 3.5 characters at 11 bits per character, rounded up. */
+#define MODLET_POSIX_RTU_BITS 38500u
+
+static modlet_err_t set_nonblocking(int fd) {
+    int flags = fcntl(fd, F_GETFL, 0);
+
+    if (flags < 0) {
+        return MODLET_ERR_TRANSPORT;
+    }
+    if (fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) {
+        return MODLET_ERR_TRANSPORT;
+    }
+    return MODLET_OK;
+}
+
+static u32 rtu_gap_ms(u32 baud) {
+    u32 gap = (MODLET_POSIX_RTU_BITS + baud - 1u) / baud;
+
+    return gap < 2u ? 2u : gap;
+}
+
+static speed_t serial_speed(u32 baud, int *valid) {
+    *valid = 1;
+    switch (baud) {
+    case 1200u:
+        return B1200;
+    case 2400u:
+        return B2400;
+    case 4800u:
+        return B4800;
+    case 9600u:
+        return B9600;
+    case 19200u:
+        return B19200;
+    case 38400u:
+        return B38400;
+#ifdef B57600
+    case 57600u:
+        return B57600;
+#endif
+#ifdef B115200
+    case 115200u:
+        return B115200;
+#endif
+#ifdef B230400
+    case 230400u:
+        return B230400;
+#endif
+    default:
+        *valid = 0;
+        return B9600;
+    }
+}
+
+u32 modlet_posix_clock(void *ctx) {
+    struct timespec ts;
+
+    (void)ctx;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
+        return 0u;
+    }
+    return (u32)((unsigned long)ts.tv_sec * 1000u) + (u32)((unsigned long)ts.tv_nsec / 1000000u);
+}
+
+modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *path, u32 baud) {
+    struct termios attr;
+    speed_t speed;
+    int valid;
+    int fd;
+
+    if (port == NULL || path == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (path[0] == '\0' || baud == 0u) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    speed = serial_speed(baud, &valid);
+    if (!valid) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+
+    fd = open(path, O_RDWR | O_NOCTTY | O_NONBLOCK);
+    if (fd < 0) {
+        return MODLET_ERR_TRANSPORT;
+    }
+    if (tcgetattr(fd, &attr) != 0) {
+        close(fd);
+        return MODLET_ERR_TRANSPORT;
+    }
+    attr.c_iflag &=
+        ~(IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR | IGNCR | ICRNL | IXON | IXOFF | INPCK);
+    attr.c_oflag &= ~OPOST;
+    attr.c_lflag &= ~(ECHO | ECHONL | ICANON | ISIG | IEXTEN);
+    attr.c_cflag &= ~(CSIZE | PARENB | CSTOPB);
+#ifdef CRTSCTS
+    attr.c_cflag &= ~CRTSCTS;
+#endif
+    attr.c_cflag |= (CS8 | CREAD | CLOCAL);
+    attr.c_cc[VMIN] = 0;
+    attr.c_cc[VTIME] = 0;
+    if (cfsetispeed(&attr, speed) != 0 || cfsetospeed(&attr, speed) != 0 ||
+        tcsetattr(fd, TCSANOW, &attr) != 0) {
+        close(fd);
+        return MODLET_ERR_TRANSPORT;
+    }
+
+    port->fd = fd;
+    port->open = 1;
+    port->gap_ms = rtu_gap_ms(baud);
+    port->last_ms = 0;
+    port->len = 0;
+    return MODLET_OK;
+}
+
+void modlet_posix_serial_close(modlet_posix_serial_t *port) {
+    if (port == NULL) {
+        return;
+    }
+    if (port->open) {
+        close(port->fd);
+    }
+    port->fd = -1;
+    port->open = 0;
+    port->len = 0;
+}
+
+static modlet_err_t serial_write(void *ctx, const u8 *data, usize len, usize *written) {
+    modlet_posix_serial_t *port = (modlet_posix_serial_t *)ctx;
+    ssize_t count;
+
+    if (port == NULL || data == NULL || written == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    *written = 0;
+    if (!port->open) {
+        return MODLET_ERR_STATE;
+    }
+    if (len == 0u) {
+        return MODLET_OK;
+    }
+
+    count = write(port->fd, data, len);
+    if (count < 0) {
+        if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
+            return MODLET_OK;
+        }
+        return MODLET_ERR_TRANSPORT;
+    }
+    *written = (usize)count;
+    return MODLET_OK;
+}
+
+static modlet_err_t serial_read(void *ctx, u8 *data, usize cap, usize *received) {
+    modlet_posix_serial_t *port = (modlet_posix_serial_t *)ctx;
+    u32 now;
+    usize space;
+    ssize_t count;
+
+    if (port == NULL || data == NULL || received == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    *received = 0;
+    if (!port->open) {
+        return MODLET_ERR_STATE;
+    }
+
+    now = modlet_posix_clock(NULL);
+    if (port->len > 0u && (u32)(now - port->last_ms) >= port->gap_ms) {
+        if (port->len > cap) {
+            return MODLET_ERR_BUFFER_TOO_SMALL;
+        }
+        memcpy(data, port->buffer, port->len);
+        *received = port->len;
+        port->len = 0;
+        return MODLET_OK;
+    }
+
+    space = sizeof(port->buffer) - port->len;
+    if (space > 0u) {
+        count = read(port->fd, port->buffer + port->len, space);
+        if (count < 0) {
+            if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) {
+                return MODLET_ERR_TRANSPORT;
+            }
+        } else if (count > 0) {
+            port->len += (usize)count;
+            port->last_ms = now;
+        }
+    }
+
+    now = modlet_posix_clock(NULL);
+    if (port->len > 0u &&
+        (port->len == sizeof(port->buffer) || (u32)(now - port->last_ms) >= port->gap_ms)) {
+        if (port->len > cap) {
+            return MODLET_ERR_BUFFER_TOO_SMALL;
+        }
+        memcpy(data, port->buffer, port->len);
+        *received = port->len;
+        port->len = 0;
+    }
+    return MODLET_OK;
+}
+
+modlet_transport_t modlet_posix_serial_transport(modlet_posix_serial_t *port) {
+    modlet_transport_t transport;
+
+    transport.ctx = port;
+    transport.write = serial_write;
+    transport.read = serial_read;
+    return transport;
+}
+
+static int fill_address(const char *host, u16 port, int passive, struct sockaddr_in *address) {
+    memset(address, 0, sizeof(*address));
+    address->sin_family = AF_INET;
+    address->sin_port = htons(port);
+    if (host == NULL) {
+        if (!passive) {
+            return 0;
+        }
+        address->sin_addr.s_addr = htonl(INADDR_ANY);
+        return 1;
+    }
+    return inet_pton(AF_INET, host, &address->sin_addr) == 1;
+}
+
+modlet_err_t modlet_posix_tcp_listen(modlet_posix_socket_t *listener, const char *host, u16 port,
+                                     u16 *bound_port) {
+    struct sockaddr_in address;
+    struct sockaddr_in actual;
+    socklen_t actual_len = sizeof(actual);
+    int reuse = 1;
+    int fd;
+
+    if (listener == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (!fill_address(host, port, 1, &address)) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+
+    fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) {
+        return MODLET_ERR_TRANSPORT;
+    }
+    if (setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0 ||
+        bind(fd, (struct sockaddr *)&address, sizeof(address)) != 0 || listen(fd, 8) != 0) {
+        close(fd);
+        return MODLET_ERR_TRANSPORT;
+    }
+    if (bound_port != NULL) {
+        if (getsockname(fd, (struct sockaddr *)&actual, &actual_len) != 0) {
+            close(fd);
+            return MODLET_ERR_TRANSPORT;
+        }
+        *bound_port = ntohs(actual.sin_port);
+    }
+
+    listener->fd = fd;
+    listener->open = 1;
+    return MODLET_OK;
+}
+
+modlet_err_t modlet_posix_tcp_accept(modlet_posix_socket_t *listener,
+                                     modlet_posix_socket_t *connection) {
+    int fd;
+
+    if (listener == NULL || connection == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (!listener->open) {
+        return MODLET_ERR_STATE;
+    }
+
+    do {
+        fd = accept(listener->fd, NULL, NULL);
+    } while (fd < 0 && errno == EINTR);
+    if (fd < 0) {
+        return MODLET_ERR_TRANSPORT;
+    }
+    if (set_nonblocking(fd) != MODLET_OK) {
+        close(fd);
+        return MODLET_ERR_TRANSPORT;
+    }
+
+    connection->fd = fd;
+    connection->open = 1;
+    return MODLET_OK;
+}
+
+modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *connection, const char *host,
+                                      u16 port) {
+    struct sockaddr_in address;
+    int result;
+    int fd;
+
+    if (connection == NULL || host == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (!fill_address(host, port, 0, &address)) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+
+    fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) {
+        return MODLET_ERR_TRANSPORT;
+    }
+    do {
+        result = connect(fd, (struct sockaddr *)&address, sizeof(address));
+    } while (result != 0 && errno == EINTR);
+    if (result != 0) {
+        close(fd);
+        return MODLET_ERR_TRANSPORT;
+    }
+    if (set_nonblocking(fd) != MODLET_OK) {
+        close(fd);
+        return MODLET_ERR_TRANSPORT;
+    }
+
+    connection->fd = fd;
+    connection->open = 1;
+    return MODLET_OK;
+}
+
+void modlet_posix_socket_close(modlet_posix_socket_t *socket) {
+    if (socket == NULL) {
+        return;
+    }
+    if (socket->open) {
+        close(socket->fd);
+    }
+    socket->fd = -1;
+    socket->open = 0;
+}
+
+static modlet_err_t socket_write(void *ctx, const u8 *data, usize len, usize *written) {
+    modlet_posix_socket_t *socket = (modlet_posix_socket_t *)ctx;
+    ssize_t count;
+
+    if (socket == NULL || data == NULL || written == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    *written = 0;
+    if (!socket->open) {
+        return MODLET_ERR_STATE;
+    }
+    if (len == 0u) {
+        return MODLET_OK;
+    }
+
+#ifdef MSG_NOSIGNAL
+    count = send(socket->fd, data, len, MSG_NOSIGNAL);
+#else
+    count = send(socket->fd, data, len, 0);
+#endif
+    if (count < 0) {
+        if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
+            return MODLET_OK;
+        }
+        return MODLET_ERR_TRANSPORT;
+    }
+    *written = (usize)count;
+    return MODLET_OK;
+}
+
+static modlet_err_t socket_read(void *ctx, u8 *data, usize cap, usize *received) {
+    modlet_posix_socket_t *socket = (modlet_posix_socket_t *)ctx;
+    ssize_t count;
+
+    if (socket == NULL || data == NULL || received == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    *received = 0;
+    if (!socket->open) {
+        return MODLET_ERR_STATE;
+    }
+    if (cap == 0u) {
+        return MODLET_OK;
+    }
+
+    count = recv(socket->fd, data, cap, 0);
+    if (count < 0) {
+        if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
+            return MODLET_OK;
+        }
+        return MODLET_ERR_TRANSPORT;
+    }
+    if (count == 0) {
+        return MODLET_ERR_TRANSPORT;
+    }
+    *received = (usize)count;
+    return MODLET_OK;
+}
+
+modlet_transport_t modlet_posix_socket_transport(modlet_posix_socket_t *socket) {
+    modlet_transport_t transport;
+
+    transport.ctx = socket;
+    transport.write = socket_write;
+    transport.read = socket_read;
+    return transport;
+}

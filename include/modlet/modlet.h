@@ -388,4 +388,48 @@ modlet_client_state_t modlet_client_state(const modlet_client_t *client);
    MODLET_ERR_STATE unless the client is COMPLETE. */
 modlet_err_t modlet_client_response(const modlet_client_t *client, modlet_pdu_t *response);
 
+/* POSIX host ports. These declarations are optional; the core library builds
+   and runs without linking them. Port contexts are caller-owned and must be
+   zero-initialized before first use. */
+
+/* Monotonic millisecond clock backed by CLOCK_MONOTONIC. The context is unused. */
+u32 modlet_posix_clock(void *ctx);
+
+/* POSIX serial port. open configures raw 8N1 mode and non-blocking I/O. baud
+   sets the line speed and the RTU 3.5-character frame gap. A read returns at
+   most one complete RTU frame once the line has been idle for that gap. */
+typedef struct modlet_posix_serial {
+    /* Internal port storage. Callers must not access these fields. */
+    int fd;
+    int open;
+    u32 gap_ms;
+    u32 last_ms;
+    usize len;
+    u8 buffer[MODLET_MAX_RTU_ADU];
+} modlet_posix_serial_t;
+
+modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *path, u32 baud);
+void modlet_posix_serial_close(modlet_posix_serial_t *port);
+modlet_transport_t modlet_posix_serial_transport(modlet_posix_serial_t *port);
+
+/* POSIX IPv4 TCP socket. The same type represents a listener and a connection.
+   Host strings are dotted-quad IPv4 literals. listen binds to host, or to all
+   interfaces when host is null, and accepts port 0 to choose an ephemeral
+   port. It reports the bound port through bound_port when that pointer is not
+   null. accept and connect block during setup; the resulting transport is
+   non-blocking. */
+typedef struct modlet_posix_socket {
+    /* Internal socket storage. Callers must not access these fields. */
+    int fd;
+    int open;
+} modlet_posix_socket_t;
+
+modlet_err_t modlet_posix_tcp_listen(modlet_posix_socket_t *listener, const char *host, u16 port,
+                                     u16 *bound_port);
+modlet_err_t modlet_posix_tcp_accept(modlet_posix_socket_t *listener,
+                                     modlet_posix_socket_t *connection);
+modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *socket, const char *host, u16 port);
+void modlet_posix_socket_close(modlet_posix_socket_t *socket);
+modlet_transport_t modlet_posix_socket_transport(modlet_posix_socket_t *socket);
+
 #endif /* MODLET_MODLET_H */

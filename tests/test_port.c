@@ -1,0 +1,266 @@
+#define _XOPEN_SOURCE 700
+#define _POSIX_C_SOURCE 200809L
+
+#include "modlet/modlet.h"
+#include "unity.h"
+
+#include <fcntl.h>
+#include <stdlib.h>
+#include <time.h>
+#include <unistd.h>
+
+void setUp(void) {}
+void tearDown(void) {}
+
+static void sleep_ms(long ms) {
+    struct timespec ts;
+
+    ts.tv_sec = ms / 1000;
+    ts.tv_nsec = (ms % 1000) * 1000000L;
+    nanosleep(&ts, NULL);
+}
+
+static usize read_until(modlet_transport_t *transport, u8 *buf, usize want) {
+    usize total = 0;
+    int attempt;
+
+    for (attempt = 0; attempt < 200 && total < want; attempt++) {
+        usize received = 0;
+
+        TEST_ASSERT_EQUAL_INT(
+            MODLET_OK, transport->read(transport->ctx, buf + total, want - total, &received));
+        total += received;
+        if (total < want) {
+            sleep_ms(1);
+        }
+    }
+    return total;
+}
+
+static usize write_all(modlet_transport_t *transport, const u8 *data, usize len) {
+    usize total = 0;
+    int attempt;
+
+    for (attempt = 0; attempt < 200 && total < len; attempt++) {
+        usize written = 0;
+
+        TEST_ASSERT_EQUAL_INT(
+            MODLET_OK, transport->write(transport->ctx, data + total, len - total, &written));
+        total += written;
+        if (total < len) {
+            sleep_ms(1);
+        }
+    }
+    return total;
+}
+
+static void test_clock_is_monotonic(void) {
+    u32 first = modlet_posix_clock(NULL);
+    u32 second = modlet_posix_clock(NULL);
+
+    TEST_ASSERT_TRUE((u32)(second - first) < 1000u);
+}
+
+static void test_tcp_transport(void) {
+    modlet_posix_socket_t listener = {0};
+    modlet_posix_socket_t server = {0};
+    modlet_posix_socket_t client = {0};
+    modlet_transport_t server_transport;
+    modlet_transport_t client_transport;
+    const u8 request[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    const u8 response[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x05, 0x01, 0x03, 0x02, 0x12, 0x34};
+    u8 buffer[32];
+    u16 port = 0;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_TRUE(port != 0u);
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_connect(&client, "127.0.0.1", port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_accept(&listener, &server));
+    modlet_posix_socket_close(&listener);
+
+    server_transport = modlet_posix_socket_transport(&server);
+    client_transport = modlet_posix_socket_transport(&client);
+
+    TEST_ASSERT_EQUAL_INT((int)sizeof(request),
+                          (int)write_all(&client_transport, request, sizeof(request)));
+    TEST_ASSERT_EQUAL_INT((int)sizeof(request),
+                          (int)read_until(&server_transport, buffer, sizeof(request)));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(request, buffer, sizeof(request));
+
+    TEST_ASSERT_EQUAL_INT((int)sizeof(response),
+                          (int)write_all(&server_transport, response, sizeof(response)));
+    TEST_ASSERT_EQUAL_INT((int)sizeof(response),
+                          (int)read_until(&client_transport, buffer, sizeof(response)));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(response, buffer, sizeof(response));
+
+    modlet_posix_socket_close(&server);
+    modlet_posix_socket_close(&client);
+}
+
+static void test_tcp_client_transaction(void) {
+    modlet_posix_socket_t listener = {0};
+    modlet_posix_socket_t server = {0};
+    modlet_posix_socket_t client_socket = {0};
+    modlet_transport_t server_transport;
+    modlet_client_config_t config;
+    modlet_client_t client;
+    const u8 request_pdu[] = {0x03, 0x00, 0x10, 0x00, 0x01};
+    const u8 response_pdu[] = {0x03, 0x02, 0x12, 0x34};
+    const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
+    const modlet_pdu_t response_view = {response_pdu, sizeof(response_pdu)};
+    modlet_pdu_t response;
+    modlet_tcp_adu_t request_adu;
+    u8 request_frame[MODLET_MAX_TCP_ADU];
+    u8 response_frame[MODLET_MAX_TCP_ADU];
+    usize request_len;
+    usize response_len;
+    u16 port = 0;
+    int attempt;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_connect(&client_socket, "127.0.0.1", port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_accept(&listener, &server));
+    modlet_posix_socket_close(&listener);
+    server_transport = modlet_posix_socket_transport(&server);
+
+    config.transport = modlet_posix_socket_transport(&client_socket);
+    config.clock = modlet_posix_clock;
+    config.clock_ctx = NULL;
+    config.framing = MODLET_CLIENT_TCP;
+    config.unit = 0x01;
+    config.timeout_ms = 1000u;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_init(&client, &config));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x1234u, &request));
+    while (modlet_client_state(&client) == MODLET_CLIENT_SENDING) {
+        TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_poll(&client));
+    }
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_WAITING, modlet_client_state(&client));
+
+    request_len = read_until(&server_transport, request_frame, 12u);
+    TEST_ASSERT_EQUAL_INT(12, (int)request_len);
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_tcp_adu_decode(request_frame, 12u, &request_adu));
+    TEST_ASSERT_EQUAL_HEX16(0x1234u, request_adu.transaction_id);
+    TEST_ASSERT_EQUAL_HEX8(0x01u, request_adu.unit);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(request_pdu, request_adu.pdu.data, sizeof(request_pdu));
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_tcp_adu_encode(0x1234u, 0x01u, &response_view, response_frame,
+                                                sizeof(response_frame), &response_len));
+    TEST_ASSERT_EQUAL_INT((int)response_len,
+                          (int)write_all(&server_transport, response_frame, response_len));
+
+    for (attempt = 0; attempt < 200 && modlet_client_state(&client) == MODLET_CLIENT_WAITING;
+         attempt++) {
+        TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_poll(&client));
+        sleep_ms(1);
+    }
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_COMPLETE, modlet_client_state(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_response(&client, &response));
+    TEST_ASSERT_EQUAL_INT((int)sizeof(response_pdu), (int)response.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(response_pdu, response.data, sizeof(response_pdu));
+
+    modlet_posix_socket_close(&server);
+    modlet_posix_socket_close(&client_socket);
+}
+
+static void test_serial_transport(void) {
+    modlet_posix_serial_t serial = {0};
+    modlet_transport_t transport;
+    const u8 incoming[] = {0x11, 0x03, 0x02, 0xAB, 0xCD, 0x00, 0x00};
+    u8 buffer[32];
+    char *slave_path;
+    int master;
+    int flags;
+    int attempt;
+    usize received;
+    usize total;
+
+    master = posix_openpt(O_RDWR | O_NOCTTY);
+    TEST_ASSERT_TRUE(master >= 0);
+    TEST_ASSERT_EQUAL_INT(0, grantpt(master));
+    TEST_ASSERT_EQUAL_INT(0, unlockpt(master));
+    slave_path = ptsname(master);
+    TEST_ASSERT_NOT_NULL(slave_path);
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_serial_open(&serial, slave_path, 115200u));
+
+    flags = fcntl(master, F_GETFL, 0);
+    TEST_ASSERT_TRUE(flags >= 0);
+    TEST_ASSERT_EQUAL_INT(0, fcntl(master, F_SETFL, flags | O_NONBLOCK));
+
+    transport = modlet_posix_serial_transport(&serial);
+
+    TEST_ASSERT_EQUAL_INT((int)sizeof(incoming), (int)write(master, incoming, sizeof(incoming)));
+
+    received = 0;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          transport.read(transport.ctx, buffer, sizeof(buffer), &received));
+    TEST_ASSERT_EQUAL_INT(0, (int)received);
+
+    sleep_ms(20);
+    received = 0;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          transport.read(transport.ctx, buffer, sizeof(buffer), &received));
+    TEST_ASSERT_EQUAL_INT((int)sizeof(incoming), (int)received);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(incoming, buffer, sizeof(incoming));
+
+    TEST_ASSERT_EQUAL_INT((int)sizeof(incoming),
+                          (int)write_all(&transport, incoming, sizeof(incoming)));
+
+    total = 0;
+    for (attempt = 0; attempt < 200 && total < sizeof(incoming); attempt++) {
+        ssize_t count = read(master, buffer + total, sizeof(incoming) - total);
+
+        if (count > 0) {
+            total += (usize)count;
+        } else {
+            sleep_ms(1);
+        }
+    }
+    TEST_ASSERT_EQUAL_INT((int)sizeof(incoming), (int)total);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(incoming, buffer, sizeof(incoming));
+
+    modlet_posix_serial_close(&serial);
+    close(master);
+}
+
+static void test_guards(void) {
+    modlet_posix_serial_t serial = {0};
+    modlet_posix_socket_t socket = {0};
+    u16 port = 0;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_posix_tcp_listen(NULL, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                          modlet_posix_tcp_listen(&socket, "not-an-address", 0u, &port));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER, modlet_posix_tcp_accept(NULL, &socket));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER, modlet_posix_tcp_accept(&socket, NULL));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_STATE, modlet_posix_tcp_accept(&socket, &socket));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER, modlet_posix_tcp_connect(NULL, "127.0.0.1", 1u));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER, modlet_posix_tcp_connect(&socket, NULL, 1u));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                          modlet_posix_tcp_connect(&socket, "not-an-address", 1u));
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_posix_serial_open(NULL, "/dev/null", 9600u));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER, modlet_posix_serial_open(&serial, NULL, 9600u));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                          modlet_posix_serial_open(&serial, "", 9600u));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                          modlet_posix_serial_open(&serial, "/dev/null", 0u));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                          modlet_posix_serial_open(&serial, "/dev/null", 12345u));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRANSPORT,
+                          modlet_posix_serial_open(&serial, "/does/not/exist", 9600u));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRANSPORT,
+                          modlet_posix_serial_open(&serial, "/dev/null", 9600u));
+}
+
+int main(void) {
+    UNITY_BEGIN();
+    RUN_TEST(test_clock_is_monotonic);
+    RUN_TEST(test_tcp_transport);
+    RUN_TEST(test_tcp_client_transaction);
+    RUN_TEST(test_serial_transport);
+    RUN_TEST(test_guards);
+    return UNITY_END();
+}

@@ -35,6 +35,12 @@ add_library(modlet STATIC
 target_include_directories(modlet PUBLIC include)
 target_link_libraries(modlet PRIVATE modlet_build_options)
 
+add_library(modlet_posix STATIC
+  src/port_posix.c
+)
+target_link_libraries(modlet_posix PUBLIC modlet)
+target_link_libraries(modlet_posix PRIVATE modlet_build_options)
+
 include(CTest)
 if(BUILD_TESTING)
   include(FetchContent)
@@ -93,4 +99,8 @@ if(BUILD_TESTING)
   add_executable(modlet_test_client tests/test_client.c)
   target_link_libraries(modlet_test_client PRIVATE unity modlet modlet_build_options)
   add_test(NAME client COMMAND modlet_test_client)
+
+  add_executable(modlet_test_port tests/test_port.c)
+  target_link_libraries(modlet_test_port PRIVATE unity modlet_posix modlet_build_options)
+  add_test(NAME port COMMAND modlet_test_port)
 endif()
