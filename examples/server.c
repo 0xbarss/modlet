@@ -265,6 +265,17 @@ static int serve_tcp(const char *host, const char *port_text) {
     return 0;
 }
 
+static int is_broadcast_write(const modlet_pdu_t *pdu) {
+    u8 fc;
+
+    if (pdu->len == 0u) {
+        return 0;
+    }
+    fc = pdu->data[0];
+    return fc == MODLET_FC_WRITE_SINGLE_COIL || fc == MODLET_FC_WRITE_SINGLE_REGISTER ||
+           fc == MODLET_FC_WRITE_MULTIPLE_COILS || fc == MODLET_FC_WRITE_MULTIPLE_REGISTERS;
+}
+
 static int serve_serial(const char *path, const char *baud_text) {
     modlet_posix_serial_t serial = {0};
     modlet_transport_t transport;
@@ -312,8 +323,12 @@ static int serve_serial(const char *path, const char *baud_text) {
             printf("server: ignored malformed RTU frame\n");
             continue;
         }
-        if (adu.unit != DEMO_UNIT) {
+        if (adu.unit != DEMO_UNIT && adu.unit != 0u) {
             printf("server: ignored frame for unit %u\n", (unsigned)adu.unit);
+            continue;
+        }
+        if (adu.unit == 0u && !is_broadcast_write(&adu.pdu)) {
+            printf("server: ignored non-write broadcast frame\n");
             continue;
         }
         {
@@ -323,6 +338,10 @@ static int serve_serial(const char *path, const char *baud_text) {
 
             if (modlet_server_process(&server, &adu.pdu, pdu, sizeof(pdu), &response_len) !=
                 MODLET_OK) {
+                continue;
+            }
+            if (adu.unit == 0u) {
+                requests++;
                 continue;
             }
             response.data = pdu;

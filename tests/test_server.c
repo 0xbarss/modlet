@@ -313,6 +313,59 @@ static void test_max_read_coils_response(void) {
     TEST_ASSERT_EQUAL_HEX8(0xF9, output[251]);
 }
 
+static void test_write_small_buffer_skips_callback(void) {
+    app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    modlet_pdu_t request;
+    u8 output[4] = {0};
+    usize len = 0;
+    const u8 write_coil[] = {0x05, 0x00, 0x01, 0xFF, 0x00};
+    const u8 write_reg[] = {0x06, 0x00, 0x02, 0x12, 0x34};
+    const u8 write_coils[] = {0x0F, 0x00, 0x03, 0x00, 0x02, 0x01, 0x03};
+    const u8 write_regs[] = {0x10, 0x00, 0x04, 0x00, 0x01, 0x02, 0xAA, 0xBB};
+
+    callbacks.ctx = &app;
+    callbacks.write_single_coil = write_single_cb;
+    callbacks.write_single_register = write_single_cb;
+    callbacks.write_multiple_coils = write_coils_cb;
+    callbacks.write_multiple_registers = write_registers_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+
+    app.seen_address = 0xFFFFu;
+    app.seen_value = 0xFFFFu;
+    app.seen_start = 0xFFFFu;
+    app.seen_quantity = 0xFFFFu;
+
+    request.data = write_coil;
+    request.len = sizeof(write_coil);
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_BUFFER_TOO_SMALL,
+                          modlet_server_process(&server, &request, output, sizeof(output), &len));
+    TEST_ASSERT_EQUAL_HEX16(0xFFFFu, app.seen_address);
+    TEST_ASSERT_EQUAL_HEX16(0xFFFFu, app.seen_value);
+
+    request.data = write_reg;
+    request.len = sizeof(write_reg);
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_BUFFER_TOO_SMALL,
+                          modlet_server_process(&server, &request, output, sizeof(output), &len));
+    TEST_ASSERT_EQUAL_HEX16(0xFFFFu, app.seen_address);
+    TEST_ASSERT_EQUAL_HEX16(0xFFFFu, app.seen_value);
+
+    request.data = write_coils;
+    request.len = sizeof(write_coils);
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_BUFFER_TOO_SMALL,
+                          modlet_server_process(&server, &request, output, sizeof(output), &len));
+    TEST_ASSERT_EQUAL_HEX16(0xFFFFu, app.seen_start);
+    TEST_ASSERT_EQUAL_HEX16(0xFFFFu, app.seen_quantity);
+
+    request.data = write_regs;
+    request.len = sizeof(write_regs);
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_BUFFER_TOO_SMALL,
+                          modlet_server_process(&server, &request, output, sizeof(output), &len));
+    TEST_ASSERT_EQUAL_HEX16(0xFFFFu, app.seen_start);
+    TEST_ASSERT_EQUAL_HEX16(0xFFFFu, app.seen_quantity);
+}
+
 static void test_guards(void) {
     modlet_server_callbacks_t callbacks = {0};
     modlet_server_t server;
@@ -368,6 +421,7 @@ int main(void) {
     RUN_TEST(test_callback_errors_map_to_exceptions);
     RUN_TEST(test_instance_isolation);
     RUN_TEST(test_max_read_coils_response);
+    RUN_TEST(test_write_small_buffer_skips_callback);
     RUN_TEST(test_guards);
     return UNITY_END();
 }

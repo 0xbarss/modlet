@@ -82,6 +82,9 @@ static modlet_err_t process_read_bits(modlet_server_t *server, u8 function,
     if (callback == NULL) {
         return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
     }
+    if (cap < 5u) {
+        return MODLET_ERR_BUFFER_TOO_SMALL;
+    }
 
     status = callback(server->callbacks.ctx, decoded.start, decoded.quantity, server->scratch.bits);
     if (status != MODLET_OK) {
@@ -110,6 +113,9 @@ static modlet_err_t process_read_registers(modlet_server_t *server, u8 function,
     callback = select_read_registers(server, function);
     if (callback == NULL) {
         return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
+    }
+    if (cap < 5u) {
+        return MODLET_ERR_BUFFER_TOO_SMALL;
     }
 
     status =
@@ -142,6 +148,9 @@ static modlet_err_t process_write_single(modlet_server_t *server, u8 function,
     if (callback == NULL) {
         return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
     }
+    if (cap < 5u) {
+        return MODLET_ERR_BUFFER_TOO_SMALL;
+    }
 
     status = callback(server->callbacks.ctx, decoded.address, decoded.value);
     if (status != MODLET_OK) {
@@ -168,6 +177,9 @@ static modlet_err_t process_write_multiple_coils(modlet_server_t *server, u8 fun
     }
     if (server->callbacks.write_multiple_coils == NULL) {
         return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
+    }
+    if (cap < 5u) {
+        return MODLET_ERR_BUFFER_TOO_SMALL;
     }
 
     status = server->callbacks.write_multiple_coils(server->callbacks.ctx, decoded.start,
@@ -197,6 +209,9 @@ static modlet_err_t process_write_multiple_registers(modlet_server_t *server, u8
     }
     if (server->callbacks.write_multiple_registers == NULL) {
         return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
+    }
+    if (cap < 5u) {
+        return MODLET_ERR_BUFFER_TOO_SMALL;
     }
 
     status = server->callbacks.write_multiple_registers(

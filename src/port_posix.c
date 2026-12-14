@@ -121,6 +121,7 @@ modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *p
 
     port->fd = fd;
     port->open = 1;
+    port->overflow = 0;
     port->gap_ms = rtu_gap_ms(baud);
     port->last_ms = 0;
     port->len = 0;
@@ -136,6 +137,7 @@ void modlet_posix_serial_close(modlet_posix_serial_t *port) {
     }
     port->fd = -1;
     port->open = 0;
+    port->overflow = 0;
     port->len = 0;
 }
 
@@ -165,6 +167,28 @@ static modlet_err_t serial_write(void *ctx, const u8 *data, usize len, usize *wr
     return MODLET_OK;
 }
 
+static modlet_err_t drain_serial(modlet_posix_serial_t *port, u32 now) {
+    u8 discard[MODLET_MAX_RTU_ADU];
+    ssize_t count;
+
+    for (;;) {
+        count = read(port->fd, discard, sizeof(discard));
+        if (count < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                return MODLET_OK;
+            }
+            return MODLET_ERR_TRANSPORT;
+        }
+        if (count == 0) {
+            return MODLET_OK;
+        }
+        port->last_ms = now;
+    }
+}
+
 static modlet_err_t serial_read(void *ctx, u8 *data, usize cap, usize *received) {
     modlet_posix_serial_t *port = (modlet_posix_serial_t *)ctx;
     u32 now;
@@ -180,13 +204,32 @@ static modlet_err_t serial_read(void *ctx, u8 *data, usize cap, usize *received)
     }
 
     now = modlet_posix_clock(NULL);
-    if (port->len > 0u && (u32)(now - port->last_ms) >= port->gap_ms) {
+    if (port->overflow) {
+        if ((u32)(now - port->last_ms) >= port->gap_ms) {
+            port->overflow = 0;
+            port->len = 0;
+        }
+    } else if (port->len > 0u && (u32)(now - port->last_ms) >= port->gap_ms) {
         if (port->len > cap) {
             return MODLET_ERR_BUFFER_TOO_SMALL;
         }
         memcpy(data, port->buffer, port->len);
         *received = port->len;
         port->len = 0;
+        return MODLET_OK;
+    }
+
+    if (port->overflow) {
+        modlet_err_t status = drain_serial(port, now);
+
+        if (status != MODLET_OK) {
+            return status;
+        }
+        now = modlet_posix_clock(NULL);
+        if ((u32)(now - port->last_ms) >= port->gap_ms) {
+            port->overflow = 0;
+            port->len = 0;
+        }
         return MODLET_OK;
     }
 
@@ -203,9 +246,24 @@ static modlet_err_t serial_read(void *ctx, u8 *data, usize cap, usize *received)
         }
     }
 
+    if (port->len == sizeof(port->buffer)) {
+        u8 extra;
+
+        count = read(port->fd, &extra, 1u);
+        if (count < 0) {
+            if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) {
+                return MODLET_ERR_TRANSPORT;
+            }
+        } else if (count > 0) {
+            port->overflow = 1;
+            port->len = 0;
+            port->last_ms = now;
+            return drain_serial(port, now);
+        }
+    }
+
     now = modlet_posix_clock(NULL);
-    if (port->len > 0u &&
-        (port->len == sizeof(port->buffer) || (u32)(now - port->last_ms) >= port->gap_ms)) {
+    if (port->len > 0u && (u32)(now - port->last_ms) >= port->gap_ms) {
         if (port->len > cap) {
             return MODLET_ERR_BUFFER_TOO_SMALL;
         }

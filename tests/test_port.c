@@ -223,6 +223,66 @@ static void test_serial_transport(void) {
     close(master);
 }
 
+static void test_serial_oversized_frame_is_discarded(void) {
+    modlet_posix_serial_t serial = {0};
+    modlet_transport_t transport;
+    u8 oversized[300];
+    const u8 valid[] = {0x11, 0x03, 0x02, 0x12, 0x34, 0x00, 0x00};
+    u8 buffer[MODLET_MAX_RTU_ADU];
+    char *slave_path;
+    int master;
+    int flags;
+    usize received;
+    usize i;
+
+    for (i = 0; i < sizeof(oversized); i++) {
+        oversized[i] = (u8)(i & 0xFFu);
+    }
+
+    master = posix_openpt(O_RDWR | O_NOCTTY);
+    TEST_ASSERT_TRUE(master >= 0);
+    TEST_ASSERT_EQUAL_INT(0, grantpt(master));
+    TEST_ASSERT_EQUAL_INT(0, unlockpt(master));
+    slave_path = ptsname(master);
+    TEST_ASSERT_NOT_NULL(slave_path);
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_serial_open(&serial, slave_path, 115200u));
+
+    flags = fcntl(master, F_GETFL, 0);
+    TEST_ASSERT_TRUE(flags >= 0);
+    TEST_ASSERT_EQUAL_INT(0, fcntl(master, F_SETFL, flags | O_NONBLOCK));
+
+    transport = modlet_posix_serial_transport(&serial);
+
+    TEST_ASSERT_EQUAL_INT((int)sizeof(oversized), (int)write(master, oversized, sizeof(oversized)));
+
+    received = 0;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          transport.read(transport.ctx, buffer, sizeof(buffer), &received));
+    TEST_ASSERT_EQUAL_INT(0, (int)received);
+
+    sleep_ms(20);
+    received = 0;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          transport.read(transport.ctx, buffer, sizeof(buffer), &received));
+    TEST_ASSERT_EQUAL_INT(0, (int)received);
+
+    TEST_ASSERT_EQUAL_INT((int)sizeof(valid), (int)write(master, valid, sizeof(valid)));
+    received = 0;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          transport.read(transport.ctx, buffer, sizeof(buffer), &received));
+    TEST_ASSERT_EQUAL_INT(0, (int)received);
+
+    sleep_ms(20);
+    received = 0;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          transport.read(transport.ctx, buffer, sizeof(buffer), &received));
+    TEST_ASSERT_EQUAL_INT((int)sizeof(valid), (int)received);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(valid, buffer, sizeof(valid));
+
+    modlet_posix_serial_close(&serial);
+    close(master);
+}
+
 static void test_guards(void) {
     modlet_posix_serial_t serial = {0};
     modlet_posix_socket_t socket = {0};
@@ -261,6 +321,7 @@ int main(void) {
     RUN_TEST(test_tcp_transport);
     RUN_TEST(test_tcp_client_transaction);
     RUN_TEST(test_serial_transport);
+    RUN_TEST(test_serial_oversized_frame_is_discarded);
     RUN_TEST(test_guards);
     return UNITY_END();
 }

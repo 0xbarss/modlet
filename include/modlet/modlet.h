@@ -338,6 +338,7 @@ typedef struct modlet_client_config {
     void *clock_ctx;
     modlet_client_framing_t framing;
     u8 unit;
+    u8 request_function;
     u32 timeout_ms;
 } modlet_client_config_t;
 
@@ -348,6 +349,7 @@ typedef struct modlet_client {
     void *clock_ctx;
     modlet_client_framing_t framing;
     u8 unit;
+    u8 request_function;
     u32 timeout_ms;
     u32 started_ms;
     u16 transaction_id;
@@ -402,6 +404,7 @@ typedef struct modlet_posix_serial {
     /* Internal port storage. Callers must not access these fields. */
     int fd;
     int open;
+    int overflow;
     u32 gap_ms;
     u32 last_ms;
     usize len;

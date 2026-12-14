@@ -20,6 +20,16 @@ static modlet_err_t complete(modlet_client_t *client, const modlet_pdu_t *pdu) {
     return MODLET_OK;
 }
 
+static int response_matches_function(u8 expected, const modlet_pdu_t *pdu) {
+    u8 actual;
+
+    if (pdu->len == 0u) {
+        return 0;
+    }
+    actual = pdu->data[0];
+    return actual == expected || actual == (u8)(expected | MODLET_EXCEPTION_FLAG);
+}
+
 static modlet_err_t poll_tcp(modlet_client_t *client) {
     u8 chunk[MODLET_CLIENT_READ_CHUNK];
     usize received;
@@ -59,7 +69,8 @@ static modlet_err_t poll_tcp(modlet_client_t *client) {
                 if (status != MODLET_OK) {
                     return fail(client, status);
                 }
-                if (adu.transaction_id == client->transaction_id) {
+                if (adu.transaction_id == client->transaction_id && adu.unit == client->unit &&
+                    response_matches_function(client->request_function, &adu.pdu)) {
                     return complete(client, &adu.pdu);
                 }
             }
@@ -101,7 +112,8 @@ static modlet_err_t poll_rtu(modlet_client_t *client) {
     if (status != MODLET_OK) {
         return fail(client, status);
     }
-    if (adu.unit != client->unit) {
+    if (adu.unit != client->unit ||
+        !response_matches_function(client->request_function, &adu.pdu)) {
         client->rx_len = 0;
         return MODLET_OK;
     }
@@ -131,6 +143,7 @@ modlet_err_t modlet_client_init(modlet_client_t *client, const modlet_client_con
     client->timeout_ms = config->timeout_ms;
     client->started_ms = 0;
     client->transaction_id = 0;
+    client->request_function = 0;
     client->state = MODLET_CLIENT_IDLE;
     client->response.data = NULL;
     client->response.len = 0;
@@ -173,6 +186,7 @@ modlet_err_t modlet_client_start(modlet_client_t *client, u16 transaction_id,
     }
 
     client->transaction_id = transaction_id;
+    client->request_function = request->data[0];
     client->tx_off = 0;
     client->rx_len = 0;
     client->response.data = NULL;
@@ -216,6 +230,11 @@ modlet_err_t modlet_client_poll(modlet_client_t *client) {
         client->tx_off += written;
         if (client->tx_off < client->tx_len) {
             return MODLET_OK;
+        }
+        if (client->framing == MODLET_CLIENT_RTU && client->unit == 0u) {
+            static const modlet_pdu_t empty_response = {NULL, 0u};
+
+            return complete(client, &empty_response);
         }
         client->state = MODLET_CLIENT_WAITING;
     }
