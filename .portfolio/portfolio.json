@@ -1,0 +1,109 @@
+{
+  "tagline": {
+    "en": "A portable, allocation-free Modbus RTU/TCP library in C99 with no global mutable state and decoupled I/O",
+    "tr": "C99 ile yazılmış, heap kullanmayan, global mutable state içermeyen ve I/O katmanından ayrılmış taşınabilir Modbus RTU/TCP kütüphanesi"
+  },
+  "cover": "cover.png",
+  "coverAspectRatio": "1200 / 630",
+  "highlights": [
+    {
+      "en": "No malloc and no global mutable state in core (src/); all buffers and contexts live in caller memory",
+      "tr": "Çekirdekte (src/) malloc ve global mutable state yok; tüm buffer ve context yapıları çağıran tarafta tutulur"
+    },
+    {
+      "en": "Modbus RTU and TCP (MBAP) with a non-blocking client state machine and callback-driven server for FC 01–06, 15, and 16",
+      "tr": "FC 01–06, 15 ve 16 için non-blocking client state machine ve callback tabanlı server ile Modbus RTU ve TCP (MBAP) desteği"
+    },
+    {
+      "en": "175 Unity tests across 13 suites (758 assertions, 89.3% line / 99.0% function / 81.5% branch coverage) under GCC and Clang sanitizers",
+      "tr": "GCC ve Clang sanitizer derlemelerinde 13 suite içinde 175 Unity testi (758 assertion; %89,3 satır, %99,0 fonksiyon, %81,5 dal kapsamı)"
+    },
+    {
+      "en": "3,000,000 libFuzzer runs on RTU, TCP, and PDU parsers with ASan/UBSan and 0 findings, plus 4/4 pymodbus interop scenarios passing",
+      "tr": "RTU, TCP ve PDU parser'larında ASan/UBSan ile 3.000.000 libFuzzer çalıştırmasında 0 bulgu; 4/4 pymodbus interop senaryosu başarılı"
+    },
+    {
+      "en": "Cortex-M0+ cross-compile footprint (arm-none-eabi-gcc, MinSizeRel): 5,918 B text, 0 B data, 0 B bss",
+      "tr": "Cortex-M0+ çapraz derleme boyutu (arm-none-eabi-gcc, MinSizeRel): 5.918 B text, 0 B data, 0 B bss"
+    }
+  ],
+  "links": [
+    {
+      "label": {
+        "en": "Source Code",
+        "tr": "Kaynak Kod"
+      },
+      "url": "https://github.com/0xbarss/modlet"
+    },
+    {
+      "label": {
+        "en": "Architecture & Protocol Notes",
+        "tr": "Mimari ve Protokol Notları"
+      },
+      "url": "https://github.com/0xbarss/modlet#architecture"
+    },
+    {
+      "label": {
+        "en": "v0.1 Release Tag",
+        "tr": "v0.1 Sürüm Etiketi"
+      },
+      "url": "https://github.com/0xbarss/modlet/releases/tag/v0.1"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "text",
+      "body": {
+        "en": "Most Modbus C libraries end up tied to a specific RTOS, UART driver, or heap allocator. modlet keeps the protocol core in plain C99: PDU codecs, RTU CRC-16 framing, the TCP MBAP streaming parser, a non-blocking client state machine, and a callback-driven server. There is no malloc, no global mutable state, and no direct OS or hardware I/O inside src/.",
+        "tr": "Çoğu Modbus C kütüphanesi zamanla belirli bir RTOS'a, UART sürücüsüne veya heap allocator'a bağımlı hale gelir. modlet tüm protokol çekirdeğini saf C99 içinde tutar: PDU codec'leri, RTU CRC-16 çerçeveleme, TCP MBAP streaming parser, non-blocking client state machine ve callback tabanlı server. src/ içinde malloc, global mutable state ve doğrudan OS veya donanım I/O çağrısı bulunmaz."
+      }
+    },
+    {
+      "type": "image",
+      "src": "architecture.png",
+      "caption": {
+        "en": "Figure 1: Layered layout separating caller-owned buffers, the C99 core (libmodlet.a), and transport/clock ports",
+        "tr": "Şekil 1: Çağıran taraftaki buffer'ları, C99 çekirdeğini (libmodlet.a) ve transport/clock portlarını ayıran katmanlı yapı"
+      },
+      "aspectRatio": "1100 / 640",
+      "width": 1100,
+      "height": 640
+    },
+    {
+      "type": "text",
+      "body": {
+        "en": "I/O and timing sit behind modlet_transport_t and modlet_clock_t. On Linux, libmodlet_posix.a implements TCP sockets, termios serial, and monotonic clocks for examples and integration tests. On an MCU, you wire up bare-metal UART/RS-485, lwIP, or RTOS timers without touching the core.",
+        "tr": "I/O ve zamanlama katmanları modlet_transport_t ve modlet_clock_t arayüzlerinin arkasında yer alır. Linux üzerinde libmodlet_posix.a; örnekler ve entegrasyon testleri için TCP socket, termios seri port ve monotonic clock desteği sunar. MCU tarafında ise çekirdeğe dokunmadan bare-metal UART/RS-485, lwIP veya RTOS timer'ları bağlayabilirsiniz."
+      }
+    },
+    {
+      "type": "image",
+      "src": "wire_frames.png",
+      "caption": {
+        "en": "Figure 2: Modbus TCP (MBAP) and Modbus RTU (Address + CRC-16) frame layouts sharing the same PDU codecs",
+        "tr": "Şekil 2: Aynı PDU codec'lerini paylaşan Modbus TCP (MBAP) ve Modbus RTU (Adres + CRC-16) çerçeve düzenleri"
+      },
+      "aspectRatio": "1200 / 620",
+      "width": 1200,
+      "height": 620
+    },
+    {
+      "type": "text",
+      "body": {
+        "en": "Before any request reaches a callback, the parsers check frame lengths, MBAP protocol IDs, unit IDs, and CRC-16 checksums. Every parser path is covered by Unity unit tests and 3,000,000 libFuzzer runs under AddressSanitizer and UndefinedBehaviorSanitizer.",
+        "tr": "Herhangi bir istek callback'e ulaşmadan önce parser'lar çerçeve uzunluklarını, MBAP protokol kimliklerini, unit ID alanlarını ve CRC-16 sağlama toplamlarını doğrular. Tüm parser yolları Unity birim testleri ve AddressSanitizer/UndefinedBehaviorSanitizer altında 3.000.000 libFuzzer çalıştırmasıyla test edilmiştir."
+      }
+    },
+    {
+      "type": "image",
+      "src": "verification_footprint.png",
+      "caption": {
+        "en": "Figure 3: v0.1 test coverage, libFuzzer and pymodbus checks, and Cortex-M0+ compile-only footprint",
+        "tr": "Şekil 3: v0.1 test kapsamı, libFuzzer ve pymodbus doğrulamaları ile Cortex-M0+ derleme boyutu"
+      },
+      "aspectRatio": "1200 / 620",
+      "width": 1200,
+      "height": 620
+    }
+  ]
+}
