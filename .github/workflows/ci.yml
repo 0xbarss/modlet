@@ -1,0 +1,170 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.compiler }}, sanitize=${{ matrix.sanitize }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: >
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_C_COMPILER=${{ matrix.compiler }}
+          -DMODLET_SANITIZE=${{ matrix.sanitize }}
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/clang-tools"
+          "$RUNNER_TEMP/clang-tools/bin/python" -m pip install --disable-pip-version-check \
+            clang-format==23.1.5 clang-tidy==23.1.7
+      - name: Check formatting
+        run: |
+          "$RUNNER_TEMP/clang-tools/bin/clang-format" --dry-run --Werror \
+            src/*.c src/*.h include/modlet/modlet.h include/types.h tests/*.c \
+            interop/modlet_interop.c fuzz/*.c
+      - name: Analyze sources
+        run: |
+          for file in src/*.c fuzz/*.c; do
+            "$RUNNER_TEMP/clang-tools/bin/clang-tidy" \
+              -checks='clang-analyzer-*' \
+              -warnings-as-errors='clang-analyzer-*' \
+              "$file" -- -std=c99 -Iinclude -Isrc -D_POSIX_C_SOURCE=200809L
+          done
+
+  fuzz-smoke:
+    name: fuzz smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: >
+          cmake -S . -B build/fuzz
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_C_COMPILER=clang
+          -DBUILD_TESTING=OFF
+          -DMODLET_FUZZ=ON
+      - name: Build
+        run: cmake --build build/fuzz --parallel
+      - name: Run targets
+        run: |
+          set -euo pipefail
+          corpus="$RUNNER_TEMP/corpus"
+          mkdir -p "$corpus/rtu" "$corpus/tcp" "$corpus/pdu"
+          printf '\x11\x03\x00\x6b\x00\x03\x76\x87' > "$corpus/rtu/read-holding"
+          printf '\x01\x06\x00\x01\x00\x03\x99\xda' > "$corpus/rtu/write-single"
+          printf '\x00\x01\x00\x00\x00\x06\x01\x03\x00\x00\x00\x02' > "$corpus/tcp/read-holding"
+          printf '\x00\x02\x00\x00\x00\x06\x01\x06\x00\x01\x00\x03' > "$corpus/tcp/write-single"
+          printf '\x03\x00\x00\x00\x02' > "$corpus/pdu/read-holding"
+          printf '\x06\x00\x01\x00\x03' > "$corpus/pdu/write-single"
+          for name in rtu tcp pdu; do
+            ./build/fuzz/fuzz_$name -runs=50000 -max_len=4096 -timeout=10 -print_final_stats=1 "$corpus/$name"
+          done
+
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install gcovr
+        run: |
+          python3 -m venv "$RUNNER_TEMP/gcovr"
+          "$RUNNER_TEMP/gcovr/bin/python" -m pip install --disable-pip-version-check gcovr==8.9
+      - name: Configure
+        run: |
+          cmake -S . -B build/coverage \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_FLAGS="--coverage -O0" \
+            -DCMAKE_EXE_LINKER_FLAGS="--coverage"
+      - name: Build
+        run: cmake --build build/coverage --parallel
+      - name: Test
+        run: ctest --test-dir build/coverage --output-on-failure
+      - name: Report
+        run: |
+          mkdir -p build/coverage-report
+          "$RUNNER_TEMP/gcovr/bin/gcovr" -r . \
+            --filter 'src/' \
+            --exclude 'build/' \
+            --txt build/coverage-report/coverage.txt \
+            --html-details build/coverage-report/index.html \
+            --print-summary | tee build/coverage-report/summary.txt
+          {
+            echo '### Coverage'
+            echo
+            echo '```'
+            cat build/coverage-report/summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: build/coverage-report/
+
+  arm:
+    name: arm cross-compile and footprint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi
+      - name: Configure
+        run: |
+          cmake -S . -B build/arm \
+            -DCMAKE_SYSTEM_NAME=Generic \
+            -DCMAKE_C_COMPILER=arm-none-eabi-gcc \
+            -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+            -DCMAKE_BUILD_TYPE=MinSizeRel \
+            -DBUILD_TESTING=OFF
+      - name: Build core
+        run: cmake --build build/arm --target modlet --parallel
+      - name: Report footprint
+        run: |
+          arm-none-eabi-size -t build/arm/libmodlet.a | tee build/arm-size.txt
+          {
+            echo '### ARM footprint'
+            echo
+            echo '`arm-none-eabi-size -t` over the core static library in `MinSizeRel`:'
+            echo
+            echo '```'
+            cat build/arm-size.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arm-footprint
+          path: build/arm-size.txt
