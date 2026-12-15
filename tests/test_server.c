@@ -101,6 +101,50 @@ static modlet_err_t fill_bits_cb(void *ctx, u16 start, u16 quantity, u8 *bits) {
     return MODLET_OK;
 }
 
+typedef struct rw_app {
+    u16 registers[2];
+    u16 written[2];
+    int write_count;
+    int read_count;
+    int write_before_read;
+    modlet_err_t read_status;
+    modlet_err_t write_status;
+} rw_app_t;
+
+static modlet_err_t rw_read_registers_cb(void *ctx, u16 start, u16 quantity, u16 *registers) {
+    rw_app_t *app = (rw_app_t *)ctx;
+    u16 i;
+
+    (void)start;
+    if (app->read_status != MODLET_OK) {
+        return app->read_status;
+    }
+    app->read_count++;
+    if (app->write_count > 0) {
+        app->write_before_read = 1;
+    }
+    for (i = 0; i < quantity; i++) {
+        registers[i] = app->registers[i];
+    }
+    return MODLET_OK;
+}
+
+static modlet_err_t rw_write_registers_cb(void *ctx, u16 start, u16 quantity, const u16 *values) {
+    rw_app_t *app = (rw_app_t *)ctx;
+    u16 i;
+
+    (void)start;
+    if (app->write_status != MODLET_OK) {
+        return app->write_status;
+    }
+    app->write_count++;
+    for (i = 0; i < quantity; i++) {
+        app->registers[i] = values[i];
+        app->written[i] = values[i];
+    }
+    return MODLET_OK;
+}
+
 static void expect_response(modlet_server_t *server, const u8 *pdu, usize pdu_len,
                             const u8 *expected, usize expected_len) {
     modlet_pdu_t request;
@@ -366,6 +410,114 @@ static void test_write_small_buffer_skips_callback(void) {
     TEST_ASSERT_EQUAL_HEX16(0xFFFFu, app.seen_quantity);
 }
 
+static void test_read_write_registers_dispatch(void) {
+    rw_app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 request[] = {0x17, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00,
+                          0x00, 0x02, 0x04, 0xAA, 0xAA, 0xBB, 0xBB};
+    const u8 response[] = {0x17, 0x04, 0xAA, 0xAA, 0xBB, 0xBB};
+
+    callbacks.ctx = &app;
+    callbacks.read_holding_registers = rw_read_registers_cb;
+    callbacks.write_multiple_registers = rw_write_registers_cb;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    expect_response(&server, request, sizeof(request), response, sizeof(response));
+    TEST_ASSERT_EQUAL_INT(1, app.write_count);
+    TEST_ASSERT_EQUAL_INT(1, app.read_count);
+    TEST_ASSERT_EQUAL_INT(1, app.write_before_read);
+    TEST_ASSERT_EQUAL_HEX16(0xAAAA, app.written[0]);
+    TEST_ASSERT_EQUAL_HEX16(0xBBBB, app.written[1]);
+}
+
+static void test_read_write_registers_missing_callback(void) {
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 request[] = {0x17, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x02, 0x12, 0x34};
+    const u8 response[] = {0x97, MODLET_EXC_ILLEGAL_FUNCTION};
+
+    callbacks.read_holding_registers = rw_read_registers_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    expect_response(&server, request, sizeof(request), response, sizeof(response));
+
+    callbacks.read_holding_registers = NULL;
+    callbacks.write_multiple_registers = rw_write_registers_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    expect_response(&server, request, sizeof(request), response, sizeof(response));
+}
+
+static void test_read_write_registers_small_buffer_skips_callbacks(void) {
+    rw_app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    modlet_pdu_t request;
+    const u8 pdu[] = {0x17, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00,
+                      0x00, 0x02, 0x04, 0xAA, 0xAA, 0xBB, 0xBB};
+    u8 output[5] = {0};
+    usize len = 0;
+
+    app.registers[0] = 0x1111u;
+    app.registers[1] = 0x2222u;
+    callbacks.ctx = &app;
+    callbacks.read_holding_registers = rw_read_registers_cb;
+    callbacks.write_multiple_registers = rw_write_registers_cb;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    request.data = pdu;
+    request.len = sizeof(pdu);
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_BUFFER_TOO_SMALL,
+                          modlet_server_process(&server, &request, output, sizeof(output), &len));
+    TEST_ASSERT_EQUAL_INT(0, app.write_count);
+    TEST_ASSERT_EQUAL_INT(0, app.read_count);
+    TEST_ASSERT_EQUAL_HEX16(0x1111, app.registers[0]);
+    TEST_ASSERT_EQUAL_HEX16(0x2222, app.registers[1]);
+}
+
+static void test_read_write_registers_callback_errors(void) {
+    rw_app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 request[] = {0x17, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x02, 0x12, 0x34};
+    const u8 address_response[] = {0x97, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    const u8 value_response[] = {0x97, MODLET_EXC_ILLEGAL_DATA_VALUE};
+
+    callbacks.ctx = &app;
+    callbacks.read_holding_registers = rw_read_registers_cb;
+    callbacks.write_multiple_registers = rw_write_registers_cb;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    app.write_status = MODLET_ERR_ADDRESS;
+    expect_response(&server, request, sizeof(request), address_response, sizeof(address_response));
+    TEST_ASSERT_EQUAL_INT(0, app.read_count);
+
+    app.write_status = MODLET_OK;
+    app.read_status = MODLET_ERR_VALUE;
+    expect_response(&server, request, sizeof(request), value_response, sizeof(value_response));
+}
+
+static void test_read_write_registers_request_errors(void) {
+    rw_app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 byte_count[] = {0x17, 0x00, 0x00, 0x00, 0x01, 0x00,
+                             0x00, 0x00, 0x02, 0x02, 0x12, 0x34};
+    const u8 byte_count_response[] = {0x97, MODLET_EXC_ILLEGAL_DATA_VALUE};
+    const u8 range[] = {0x17, 0x00, 0x00, 0x00, 0x01, 0xFF, 0xFF,
+                        0x00, 0x02, 0x04, 0x12, 0x34, 0x56, 0x78};
+    const u8 range_response[] = {0x97, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+
+    callbacks.ctx = &app;
+    callbacks.read_holding_registers = rw_read_registers_cb;
+    callbacks.write_multiple_registers = rw_write_registers_cb;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    expect_response(&server, byte_count, sizeof(byte_count), byte_count_response,
+                    sizeof(byte_count_response));
+    expect_response(&server, range, sizeof(range), range_response, sizeof(range_response));
+    TEST_ASSERT_EQUAL_INT(0, app.write_count);
+}
+
 static void test_guards(void) {
     modlet_server_callbacks_t callbacks = {0};
     modlet_server_t server;
@@ -422,6 +574,11 @@ int main(void) {
     RUN_TEST(test_instance_isolation);
     RUN_TEST(test_max_read_coils_response);
     RUN_TEST(test_write_small_buffer_skips_callback);
+    RUN_TEST(test_read_write_registers_dispatch);
+    RUN_TEST(test_read_write_registers_missing_callback);
+    RUN_TEST(test_read_write_registers_small_buffer_skips_callbacks);
+    RUN_TEST(test_read_write_registers_callback_errors);
+    RUN_TEST(test_read_write_registers_request_errors);
     RUN_TEST(test_guards);
     return UNITY_END();
 }

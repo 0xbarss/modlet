@@ -226,6 +226,53 @@ static modlet_err_t process_write_multiple_registers(modlet_server_t *server, u8
     return modlet_write_multiple_response_encode(&response, buf, cap, len);
 }
 
+static modlet_err_t process_read_write_registers(modlet_server_t *server, u8 function,
+                                                 const modlet_pdu_t *request, u8 *buf, usize cap,
+                                                 usize *len) {
+    modlet_read_write_registers_request_t decoded;
+    modlet_read_write_registers_response_t response;
+    modlet_server_read_registers_fn read_callback;
+    modlet_server_write_multiple_registers_fn write_callback;
+    usize required;
+    modlet_err_t status;
+
+    status = modlet_read_write_registers_request_decode(
+        request->data, request->len, &decoded, server->scratch.write_registers,
+        sizeof(server->scratch.write_registers) / sizeof(server->scratch.write_registers[0]));
+    if (status != MODLET_OK) {
+        return respond_request_error(function, status, buf, cap, len);
+    }
+
+    read_callback = server->callbacks.read_holding_registers;
+    write_callback = server->callbacks.write_multiple_registers;
+    if (read_callback == NULL || write_callback == NULL) {
+        return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
+    }
+
+    /* Pre-validate the read response size so a short buffer cannot apply the
+       write and then fail to answer. */
+    required = 2u + (usize)decoded.read_quantity * 2u;
+    if (cap < required) {
+        return MODLET_ERR_BUFFER_TOO_SMALL;
+    }
+
+    status = write_callback(server->callbacks.ctx, decoded.write_start, decoded.write_quantity,
+                            decoded.values);
+    if (status != MODLET_OK) {
+        return respond_callback_error(function, status, buf, cap, len);
+    }
+    status = read_callback(server->callbacks.ctx, decoded.read_start, decoded.read_quantity,
+                           server->scratch.registers);
+    if (status != MODLET_OK) {
+        return respond_callback_error(function, status, buf, cap, len);
+    }
+
+    response.function = function;
+    response.quantity = decoded.read_quantity;
+    response.registers = server->scratch.registers;
+    return modlet_read_write_registers_response_encode(&response, buf, cap, len);
+}
+
 modlet_err_t modlet_server_init(modlet_server_t *server,
                                 const modlet_server_callbacks_t *callbacks) {
     if (server == NULL || callbacks == NULL) {
@@ -272,6 +319,8 @@ modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *
         return process_write_multiple_coils(server, function, request, buf, cap, len);
     case MODLET_FC_WRITE_MULTIPLE_REGISTERS:
         return process_write_multiple_registers(server, function, request, buf, cap, len);
+    case MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS:
+        return process_read_write_registers(server, function, request, buf, cap, len);
     default:
         return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
     }
