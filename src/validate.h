@@ -7,6 +7,9 @@
    code; zero is not a valid limit, so unsupported functions fail. */
 int modlet_quantity_valid(u8 function, u16 quantity);
 
+/* True when quantity is between 1 and limit inclusive. A zero limit fails. */
+int modlet_quantity_in_range(u16 quantity, u16 limit);
+
 /* True when start + quantity stays inside the 16-bit address space. */
 int modlet_address_range_valid(u16 start, u16 quantity);
 

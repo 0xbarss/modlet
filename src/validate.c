@@ -21,8 +21,10 @@ static u16 quantity_limit(u8 function) {
 }
 
 int modlet_quantity_valid(u8 function, u16 quantity) {
-    u16 limit = quantity_limit(function);
+    return modlet_quantity_in_range(quantity, quantity_limit(function));
+}
 
+int modlet_quantity_in_range(u16 quantity, u16 limit) {
     return limit != 0u && quantity >= 1u && quantity <= limit;
 }
 
