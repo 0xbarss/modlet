@@ -12,6 +12,7 @@
 #define MODLET_MAX_READ_REGISTERS 125u
 #define MODLET_MAX_WRITE_COILS 1968u
 #define MODLET_MAX_WRITE_REGISTERS 123u
+#define MODLET_MAX_FC17_WRITE_REGISTERS 121u
 
 #define MODLET_FC_READ_COILS 0x01u
 #define MODLET_FC_READ_DISCRETE_INPUTS 0x02u
@@ -21,6 +22,7 @@
 #define MODLET_FC_WRITE_SINGLE_REGISTER 0x06u
 #define MODLET_FC_WRITE_MULTIPLE_COILS 0x0Fu
 #define MODLET_FC_WRITE_MULTIPLE_REGISTERS 0x10u
+#define MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS 0x17u
 
 #define MODLET_COIL_OFF 0x0000u
 #define MODLET_COIL_ON 0xFF00u
@@ -184,6 +186,42 @@ modlet_err_t modlet_write_multiple_response_encode(const modlet_write_multiple_r
 modlet_err_t modlet_write_multiple_response_decode(const u8 *buf, usize len,
                                                    modlet_write_multiple_response_t *response);
 
+/* FC 17 request PDU: read address and quantity, write address and quantity,
+   and the write register values. The values pointer is caller-owned and is
+   not retained. The read quantity is 1 to 125 registers; the write quantity
+   is 1 to 121 registers so the request stays within the PDU limit. */
+typedef struct modlet_read_write_registers_request {
+    u8 function;
+    u16 read_start;
+    u16 read_quantity;
+    u16 write_start;
+    u16 write_quantity;
+    const u16 *values;
+} modlet_read_write_registers_request_t;
+
+/* FC 17 response PDU: the read quantity and register values. The registers
+   pointer is caller-owned and is not retained. */
+typedef struct modlet_read_write_registers_response {
+    u8 function;
+    u16 quantity;
+    const u16 *registers;
+} modlet_read_write_registers_response_t;
+
+modlet_err_t
+modlet_read_write_registers_request_encode(const modlet_read_write_registers_request_t *request,
+                                           u8 *buf, usize cap, usize *len);
+modlet_err_t
+modlet_read_write_registers_request_decode(const u8 *buf, usize len,
+                                           modlet_read_write_registers_request_t *request,
+                                           u16 *values, usize cap);
+modlet_err_t
+modlet_read_write_registers_response_encode(const modlet_read_write_registers_response_t *response,
+                                            u8 *buf, usize cap, usize *len);
+modlet_err_t
+modlet_read_write_registers_response_decode(const u8 *buf, usize len,
+                                            modlet_read_write_registers_response_t *response,
+                                            u16 *registers, usize cap);
+
 /* Exception response PDU: the request function code with
    MODLET_EXCEPTION_FLAG, and one exception code. The function field stores
    the original function code without the flag. Encode produces only the four
@@ -212,6 +250,9 @@ typedef modlet_err_t (*modlet_server_write_multiple_coils_fn)(void *ctx, u16 sta
 typedef modlet_err_t (*modlet_server_write_multiple_registers_fn)(void *ctx, u16 start,
                                                                   u16 quantity, const u16 *values);
 
+/* FC 17 dispatch requires both read_holding_registers and
+   write_multiple_registers. It invokes the write callback before the read
+   callback, as the protocol specifies. */
 typedef struct modlet_server_callbacks {
     void *ctx;
     modlet_server_read_bits_fn read_coils;

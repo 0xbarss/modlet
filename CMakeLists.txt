@@ -26,6 +26,7 @@ set(MODLET_SOURCES
   src/pdu_read_bits.c
   src/pdu_write_single.c
   src/pdu_write_multiple.c
+  src/pdu_read_write_registers.c
   src/pdu_exception.c
   src/server.c
   src/rtu.c
@@ -110,6 +111,11 @@ if(BUILD_TESTING)
   add_executable(modlet_test_pdu_write_multiple tests/test_pdu_write_multiple.c)
   target_link_libraries(modlet_test_pdu_write_multiple PRIVATE unity modlet modlet_build_options)
   add_test(NAME pdu_write_multiple COMMAND modlet_test_pdu_write_multiple)
+
+  add_executable(modlet_test_pdu_read_write_registers tests/test_pdu_read_write_registers.c)
+  target_link_libraries(modlet_test_pdu_read_write_registers PRIVATE unity modlet
+                                                                        modlet_build_options)
+  add_test(NAME pdu_read_write_registers COMMAND modlet_test_pdu_read_write_registers)
 
   add_executable(modlet_test_validation tests/test_validation.c)
   target_link_libraries(modlet_test_validation PRIVATE unity modlet modlet_build_options)
