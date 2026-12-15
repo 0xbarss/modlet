@@ -177,6 +177,27 @@ static void fuzz_write_registers(const u8 *data, usize len) {
     }
 }
 
+static void fuzz_read_write_registers(const u8 *data, usize len) {
+    modlet_read_write_registers_request_t request;
+    modlet_read_write_registers_response_t response;
+    u16 values[MODLET_MAX_FC17_WRITE_REGISTERS];
+    u8 encoded[MODLET_MAX_PDU];
+    usize encoded_len = 0;
+
+    if (modlet_read_write_registers_request_decode(data, len, &request, values,
+                                                   MODLET_MAX_FC17_WRITE_REGISTERS) != MODLET_OK) {
+        return;
+    }
+    response.function = request.function;
+    response.quantity = request.read_quantity;
+    response.registers = register_data;
+    if (modlet_read_write_registers_response_encode(&response, encoded, sizeof(encoded),
+                                                    &encoded_len) == MODLET_OK) {
+        (void)modlet_read_write_registers_response_decode(encoded, encoded_len, &response,
+                                                          register_output, REGISTER_POINTS);
+    }
+}
+
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     modlet_server_callbacks_t callbacks;
     modlet_server_t server;
@@ -227,6 +248,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         break;
     case MODLET_FC_WRITE_MULTIPLE_REGISTERS:
         fuzz_write_registers(data, (usize)size);
+        break;
+    case MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS:
+        fuzz_read_write_registers(data, (usize)size);
         break;
     default:
         break;
