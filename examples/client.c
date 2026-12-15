@@ -223,6 +223,50 @@ static int write_coils(modlet_client_t *client, u16 start, u16 quantity, const u
     return 0;
 }
 
+static int read_write_registers(modlet_client_t *client, u16 read_start, u16 read_quantity,
+                                u16 write_start, u16 write_quantity, const u16 *values) {
+    u8 req_buf[MODLET_MAX_PDU];
+    u16 registers[MODLET_MAX_READ_REGISTERS];
+    usize req_len = 0;
+    usize i;
+    modlet_read_write_registers_request_t request;
+    modlet_read_write_registers_response_t decoded;
+    modlet_pdu_t pdu;
+    modlet_pdu_t response;
+    modlet_err_t err;
+
+    request.function = MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS;
+    request.read_start = read_start;
+    request.read_quantity = read_quantity;
+    request.write_start = write_start;
+    request.write_quantity = write_quantity;
+    request.values = values;
+    err = modlet_read_write_registers_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode read/write registers request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &response);
+    if (err != MODLET_OK) {
+        return fail("read/write registers transaction");
+    }
+    err = modlet_read_write_registers_response_decode(response.data, response.len, &decoded,
+                                                      registers, MODLET_MAX_READ_REGISTERS);
+    if (err != MODLET_OK || decoded.function != request.function ||
+        decoded.quantity != read_quantity) {
+        return fail("decode read/write registers response");
+    }
+    printf("client: fc17 read_start=%u read_quantity=%u write_start=%u write_quantity=%u:",
+           (unsigned)read_start, (unsigned)read_quantity, (unsigned)write_start,
+           (unsigned)write_quantity);
+    for (i = 0; i < read_quantity; i++) {
+        printf(" 0x%04x", (unsigned)registers[i]);
+    }
+    printf("\n");
+    return 0;
+}
+
 static int run_suite(modlet_client_t *client) {
     static const u16 written_registers[3] = {0xAAAAu, 0xBBBBu, 0xCCCCu};
     static const u8 written_coils[4] = {1u, 0u, 1u, 0u};
@@ -236,7 +280,8 @@ static int run_suite(modlet_client_t *client) {
     if (write_single(client, MODLET_FC_WRITE_SINGLE_REGISTER, 0u, 0x1234u) ||
         write_single(client, MODLET_FC_WRITE_SINGLE_COIL, 0u, MODLET_COIL_ON) ||
         write_registers(client, 2u, 3u, written_registers) ||
-        write_coils(client, 1u, 4u, written_coils)) {
+        write_coils(client, 1u, 4u, written_coils) ||
+        read_write_registers(client, 0u, 4u, 2u, 2u, written_registers)) {
         return 1;
     }
     if (read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 5u) ||
