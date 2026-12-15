@@ -182,6 +182,22 @@ async def run_pymodbus_suite(client, label):
         "read written registers",
     )
     assert response.registers == [9, 8, 7, 0x1234]
+    response = checked(
+        await client.readwrite_registers(
+            read_address=0,
+            read_count=4,
+            write_address=1,
+            values=[0x1111, 0x2222],
+            device_id=UNIT,
+        ),
+        "read/write multiple registers",
+    )
+    assert response.registers == [9, 0x1111, 0x2222, 0x1234]
+    response = checked(
+        await client.read_holding_registers(0, count=4, device_id=UNIT),
+        "read after read/write multiple registers",
+    )
+    assert response.registers == [9, 0x1111, 0x2222, 0x1234]
     response = await client.read_holding_registers(1000, count=1, device_id=UNIT)
     assert response.isError() and response.exception_code == 2
     assert response.function_code == 0x83

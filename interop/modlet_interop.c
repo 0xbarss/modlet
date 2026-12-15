@@ -8,7 +8,7 @@
 #include <time.h>
 
 #define POINTS 64u
-#define REQUESTS 13u
+#define REQUESTS 15u
 #define INTEROP_UNIT 1u
 
 static const u8 initial_coils[16] = {1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1};
@@ -254,6 +254,51 @@ static int write_registers(modlet_client_t *client, u16 start, u16 quantity, con
     return 0;
 }
 
+static int read_write_registers(modlet_client_t *client, u16 read_start, u16 read_quantity,
+                                u16 write_start, u16 write_quantity, const u16 *values,
+                                const u16 *expected) {
+    u8 req_buf[MODLET_MAX_PDU];
+    u16 registers[MODLET_MAX_READ_REGISTERS];
+    usize req_len;
+    u16 i;
+    modlet_read_write_registers_request_t request;
+    modlet_read_write_registers_response_t response;
+    modlet_pdu_t pdu;
+    modlet_pdu_t out;
+    modlet_err_t err;
+
+    request.function = MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS;
+    request.read_start = read_start;
+    request.read_quantity = read_quantity;
+    request.write_start = write_start;
+    request.write_quantity = write_quantity;
+    request.values = values;
+    err = modlet_read_write_registers_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode read/write registers request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &out);
+    if (err != MODLET_OK) {
+        return fail("read/write registers transaction");
+    }
+    err = modlet_read_write_registers_response_decode(out.data, out.len, &response, registers,
+                                                      MODLET_MAX_READ_REGISTERS);
+    if (err != MODLET_OK || response.function != request.function ||
+        response.quantity != read_quantity) {
+        return fail("read/write registers response mismatch");
+    }
+    for (i = 0; i < read_quantity; i++) {
+        if (registers[i] != expected[i]) {
+            return fail("read/write registers value mismatch");
+        }
+    }
+    printf("ok: fc17 read start=%u quantity=%u write start=%u quantity=%u\n", (unsigned)read_start,
+           (unsigned)read_quantity, (unsigned)write_start, (unsigned)write_quantity);
+    return 0;
+}
+
 static int expect_exception(modlet_client_t *client, u8 function, u16 start, u16 quantity,
                             u8 code) {
     u8 req_buf[8];
@@ -310,6 +355,15 @@ static int run_client_suite(modlet_client_t *client) {
     if (write_registers(client, 0u, 3u, written_registers) ||
         read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 4u, holding)) {
         return 1;
+    }
+    {
+        static const u16 rw_values[2] = {0x1111u, 0x2222u};
+        static const u16 rw_expected[4] = {9u, 0x1111u, 0x2222u, 0x1234u};
+
+        if (read_write_registers(client, 0u, 4u, 1u, 2u, rw_values, rw_expected) ||
+            read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 4u, rw_expected)) {
+            return 1;
+        }
     }
     return expect_exception(client, MODLET_FC_READ_HOLDING_REGISTERS, 1000u, 1u, 2u);
 }
