@@ -51,3 +51,9 @@ This document records the key architectural and protocol decisions in `modlet`, 
 - **Decision**: In `src/port_posix.c`, when a serial frame exceeds `MODLET_MAX_RTU_ADU` (256 bytes), `modlet_posix_serial_t` enters an `overflow` state, drains incoming bytes, and waits for the `gap_ms` 3.5-character idle interval before resetting for the next frame.
 - **Rationale**: Returning a full 256-byte buffer immediately splits an oversized/malformed burst into multiple chunks (e.g., 256 bytes + remainder), which upper layers could misinterpret as independent RTU frames.
 - **Trade-off**: Valid maximum-size 256-byte frames wait for the `gap_ms` idle check (just like shorter frames) to confirm no 257th byte follows.
+
+## 9. FC 17 Callback Reuse and Response Pre-Validation
+
+- **Decision**: FC `17` dispatch requires the existing `read_holding_registers` and `write_multiple_registers` callbacks, invokes the write callback before the read callback, and checks `cap >= 2 + 2 * read_quantity` before invoking either callback.
+- **Rationale**: Reusing the existing callbacks keeps the public callback table unchanged, and an application that already serves FC `03` and FC `10` automatically supports FC `17`. The protocol defines the write-then-read ordering; pre-validating the response size avoids applying a write and then failing to answer with `MODLET_ERR_BUFFER_TOO_SMALL`.
+- **Trade-off**: The two callbacks are not a single atomic operation. If the read callback fails after the write succeeds, the write remains applied and the server returns an exception. Applications that need atomicity can implement both callbacks over the same application state.

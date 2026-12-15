@@ -25,7 +25,7 @@ ctest --test-dir build/san --output-on-failure
 
 ## 2. Unit Test Suites (`tests/`)
 
-The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and builds 13 standalone test executables with `-Wall -Wextra -Wpedantic -Werror`:
+The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and builds 14 standalone test executables with `-Wall -Wextra -Wpedantic -Werror`:
 
 | CTest Name | Source | Scope Covered |
 | :--- | :--- | :--- |
@@ -36,6 +36,7 @@ The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and buil
 | `pdu_read_bits` | [tests/test_pdu_read_bits.c](../tests/test_pdu_read_bits.c) | FC `01`/`02` bit packing, padding-bit clearing, quantity limits. |
 | `pdu_write_single` | [tests/test_pdu_write_single.c](../tests/test_pdu_write_single.c) | FC `05`/`06` coil value validation (`0x0000`/`0xFF00`) and echo responses. |
 | `pdu_write_multiple` | [tests/test_pdu_write_multiple.c](../tests/test_pdu_write_multiple.c) | FC `0F`/`10` byte counts, padding bits, quantity/address bounds. |
+| `pdu_read_write_registers` | [tests/test_pdu_read_write_registers.c](../tests/test_pdu_read_write_registers.c) | FC `17` request/response encode and decode, read/write quantity limits, byte counts, address bounds. |
 | `validation` | [tests/test_validation.c](../tests/test_validation.c) | Function-code quantity and 16-bit address-range helpers. |
 | `server` | [tests/test_server.c](../tests/test_server.c) | Dispatch, exception mapping, scratch isolation, pre-callback write buffer checks. |
 | `rtu` | [tests/test_rtu.c](../tests/test_rtu.c) | RTU ADU encode/decode, CRC verification, unit limits (`0..247`). |
@@ -49,7 +50,7 @@ The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and buil
 
 Three Clang libFuzzer harnesses run with `-fsanitize=fuzzer,address,undefined`:
 
-- `fuzz_pdu` ([fuzz/fuzz_pdu.c](../fuzz/fuzz_pdu.c)): Exercises PDU request/response decoders and `modlet_server_process` against arbitrary byte payloads.
+- `fuzz_pdu` ([fuzz/fuzz_pdu.c](../fuzz/fuzz_pdu.c)): Exercises PDU request/response decoders (including FC `17`) and `modlet_server_process` against arbitrary byte payloads.
 - `fuzz_rtu` ([fuzz/fuzz_rtu.c](../fuzz/fuzz_rtu.c)): Exercises `modlet_rtu_adu_decode` and round-trip encode invariants.
 - `fuzz_tcp` ([fuzz/fuzz_tcp.c](../fuzz/fuzz_tcp.c)): Exercises `modlet_tcp_adu_decode` and chunked `modlet_tcp_parser_feed` / `modlet_tcp_parser_next`.
 
