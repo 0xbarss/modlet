@@ -169,6 +169,13 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
+Client, server, RTU, and TCP support can be disabled independently with
+`MODLET_ENABLE_CLIENT`, `MODLET_ENABLE_SERVER`, `MODLET_ENABLE_RTU`, and
+`MODLET_ENABLE_TCP`. All default to `ON`; a client requires at least one transport, while a
+server can be built with both transports disabled for PDU-only use. CMake propagates the selected
+values to consumers. Direct-source builds may define the same macros as `0` or `1` when compiling
+both the library and its callers; an omitted macro defaults to enabled in the public header.
+
 The `make` wrapper runs the same Debug configure, build, and test flow:
 
 ```sh

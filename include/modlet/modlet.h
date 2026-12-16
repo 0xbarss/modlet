@@ -3,6 +3,26 @@
 
 #include "types.h"
 
+#ifndef MODLET_ENABLE_CLIENT
+#define MODLET_ENABLE_CLIENT 1
+#endif
+
+#ifndef MODLET_ENABLE_SERVER
+#define MODLET_ENABLE_SERVER 1
+#endif
+
+#ifndef MODLET_ENABLE_RTU
+#define MODLET_ENABLE_RTU 1
+#endif
+
+#ifndef MODLET_ENABLE_TCP
+#define MODLET_ENABLE_TCP 1
+#endif
+
+#if MODLET_ENABLE_CLIENT && !MODLET_ENABLE_RTU && !MODLET_ENABLE_TCP
+#error "MODLET_ENABLE_CLIENT requires MODLET_ENABLE_RTU or MODLET_ENABLE_TCP"
+#endif
+
 #define MODLET_MAX_PDU 253u
 #define MODLET_MAX_RTU_ADU 256u
 #define MODLET_MAX_TCP_ADU 260u
@@ -343,6 +363,7 @@ modlet_err_t modlet_exception_response_encode(const modlet_exception_response_t 
 modlet_err_t modlet_exception_response_decode(const u8 *buf, usize len,
                                               modlet_exception_response_t *response);
 
+#if MODLET_ENABLE_SERVER
 /* Server callbacks. Return MODLET_OK on success. MODLET_ERR_ADDRESS produces
    exception 02, MODLET_ERR_VALUE produces exception 03, and any other error
    produces exception 04. ctx and device_id are borrowed; their storage must
@@ -403,7 +424,9 @@ modlet_err_t modlet_server_init(modlet_server_t *server,
    state is independently safe. */
 modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *request, u8 *buf,
                                    usize cap, usize *len);
+#endif
 
+#if MODLET_ENABLE_RTU
 /* RTU ADU. The wire layout is unit address, PDU, CRC low byte, CRC high byte.
    The CRC covers the address and PDU bytes. The decoder consumes exactly one
    complete ADU: it rejects frames shorter than 4 bytes, frames longer than 256
@@ -420,7 +443,9 @@ typedef struct modlet_rtu_adu {
 modlet_err_t modlet_rtu_adu_encode(u8 unit, const modlet_pdu_t *pdu, u8 *buf, usize cap,
                                    usize *len);
 modlet_err_t modlet_rtu_adu_decode(const u8 *buf, usize len, modlet_rtu_adu_t *adu);
+#endif
 
+#if MODLET_ENABLE_TCP
 /* TCP ADU. The MBAP header is transaction ID, protocol ID, length, and unit ID,
    all big-endian. The protocol ID is zero. The length field counts the unit ID
    and PDU, so it ranges from 2 to 254 and a complete ADU from 8 to 260 bytes.
@@ -457,7 +482,9 @@ void modlet_tcp_parser_init(modlet_tcp_parser_t *parser);
 modlet_err_t modlet_tcp_parser_feed(modlet_tcp_parser_t *parser, const u8 *data, usize len,
                                     usize *consumed);
 modlet_err_t modlet_tcp_parser_next(modlet_tcp_parser_t *parser, modlet_tcp_adu_t *adu);
+#endif
 
+#if MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP))
 /* Non-blocking transport. ctx is borrowed and must remain valid while its client
    uses the transport. write may write fewer than len bytes; read may return zero
    bytes. For RTU framing, a successful read returns at most one complete ADU.
@@ -471,18 +498,21 @@ typedef struct modlet_transport {
     modlet_transport_write_fn write;
     modlet_transport_read_fn read;
 } modlet_transport_t;
+#endif
 
+#if MODLET_ENABLE_CLIENT
 /* Monotonic millisecond clock. Wrap-around is handled with unsigned arithmetic. */
 typedef u32 (*modlet_clock_fn)(void *ctx);
-
-/* CRC-16/MODBUS over data. The CRC is sent low byte first on the wire. */
-u16 modlet_crc16(const u8 *data, usize len);
 
 /* Non-blocking client framing. TCP matches responses by transaction ID; RTU
    matches responses by unit address. */
 typedef enum modlet_client_framing {
+#if MODLET_ENABLE_RTU
     MODLET_CLIENT_RTU = 0,
+#endif
+#if MODLET_ENABLE_TCP
     MODLET_CLIENT_TCP = 1
+#endif
 } modlet_client_framing_t;
 
 typedef enum modlet_client_state {
@@ -521,8 +551,12 @@ typedef struct modlet_client {
     usize tx_len;
     usize tx_off;
     union {
+#if MODLET_ENABLE_TCP
         modlet_tcp_parser_t tcp;
+#endif
+#if MODLET_ENABLE_RTU
         u8 rtu[MODLET_MAX_RTU_ADU];
+#endif
     } rx;
     usize rx_len;
 } modlet_client_t;
@@ -561,14 +595,23 @@ modlet_client_state_t modlet_client_state(const modlet_client_t *client);
    a PDU with MODLET_EXCEPTION_FLAG set in its function byte. Returns
    MODLET_ERR_STATE unless the client is COMPLETE. */
 modlet_err_t modlet_client_response(const modlet_client_t *client, modlet_pdu_t *response);
+#endif
+
+#if MODLET_ENABLE_RTU
+/* CRC-16/MODBUS over data. The CRC is sent low byte first on the wire. */
+u16 modlet_crc16(const u8 *data, usize len);
+#endif
 
 /* POSIX host ports. These declarations are optional; the core library builds
    and runs without linking them. Port contexts are caller-owned and must be
    zero-initialized before first use. */
 
+#if MODLET_ENABLE_CLIENT || (MODLET_ENABLE_RTU && MODLET_ENABLE_SERVER)
 /* Monotonic millisecond clock backed by CLOCK_MONOTONIC. The context is unused. */
 u32 modlet_posix_clock(void *ctx);
+#endif
 
+#if MODLET_ENABLE_RTU && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
 /* POSIX serial port. open configures raw 8N1 mode and non-blocking I/O. baud
    sets the line speed and the RTU 3.5-character frame gap. A read returns at
    most one complete RTU frame once the line has been idle for that gap. */
@@ -586,7 +629,9 @@ typedef struct modlet_posix_serial {
 modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *path, u32 baud);
 void modlet_posix_serial_close(modlet_posix_serial_t *port);
 modlet_transport_t modlet_posix_serial_transport(modlet_posix_serial_t *port);
+#endif
 
+#if MODLET_ENABLE_TCP && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
 /* POSIX IPv4 TCP socket. The same type represents a listener and a connection.
    Host strings are dotted-quad IPv4 literals. listen binds to host, or to all
    interfaces when host is null, and accepts port 0 to choose an ephemeral
@@ -606,5 +651,6 @@ modlet_err_t modlet_posix_tcp_accept(modlet_posix_socket_t *listener,
 modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *socket, const char *host, u16 port);
 void modlet_posix_socket_close(modlet_posix_socket_t *socket);
 modlet_transport_t modlet_posix_socket_transport(modlet_posix_socket_t *socket);
+#endif
 
 #endif /* MODLET_MODLET_H */

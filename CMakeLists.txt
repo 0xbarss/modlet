@@ -9,6 +9,15 @@ set(CMAKE_C_EXTENSIONS OFF)
 add_library(modlet_build_options INTERFACE)
 target_compile_options(modlet_build_options INTERFACE -Wall -Wextra -Wpedantic -Werror)
 
+option(MODLET_ENABLE_CLIENT "Build the non-blocking client" ON)
+option(MODLET_ENABLE_SERVER "Build the PDU server" ON)
+option(MODLET_ENABLE_RTU "Build RTU framing and POSIX serial support" ON)
+option(MODLET_ENABLE_TCP "Build TCP framing and POSIX socket support" ON)
+
+if(MODLET_ENABLE_CLIENT AND NOT MODLET_ENABLE_RTU AND NOT MODLET_ENABLE_TCP)
+  message(FATAL_ERROR "MODLET_ENABLE_CLIENT requires MODLET_ENABLE_RTU or MODLET_ENABLE_TCP")
+endif()
+
 option(MODLET_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 if(MODLET_SANITIZE)
   target_compile_options(modlet_build_options INTERFACE
@@ -19,7 +28,6 @@ if(MODLET_SANITIZE)
 endif()
 
 set(MODLET_SOURCES
-  src/crc16.c
   src/cursor.c
   src/validate.c
   src/pdu_read_registers.c
@@ -30,14 +38,29 @@ set(MODLET_SOURCES
   src/pdu_read_write_registers.c
   src/pdu_device_id.c
   src/pdu_exception.c
-  src/server.c
-  src/rtu.c
-  src/tcp.c
-  src/client.c
 )
+
+if(MODLET_ENABLE_SERVER)
+  list(APPEND MODLET_SOURCES src/server.c)
+endif()
+if(MODLET_ENABLE_RTU)
+  list(APPEND MODLET_SOURCES src/crc16.c src/rtu.c)
+endif()
+if(MODLET_ENABLE_TCP)
+  list(APPEND MODLET_SOURCES src/tcp.c)
+endif()
+if(MODLET_ENABLE_CLIENT)
+  list(APPEND MODLET_SOURCES src/client.c)
+endif()
 
 add_library(modlet STATIC ${MODLET_SOURCES})
 target_include_directories(modlet PUBLIC include)
+target_compile_definitions(modlet PUBLIC
+  MODLET_ENABLE_CLIENT=$<BOOL:${MODLET_ENABLE_CLIENT}>
+  MODLET_ENABLE_SERVER=$<BOOL:${MODLET_ENABLE_SERVER}>
+  MODLET_ENABLE_RTU=$<BOOL:${MODLET_ENABLE_RTU}>
+  MODLET_ENABLE_TCP=$<BOOL:${MODLET_ENABLE_TCP}>
+)
 target_link_libraries(modlet PRIVATE modlet_build_options)
 
 option(MODLET_FUZZ "Build Clang libFuzzer harnesses" OFF)
@@ -52,10 +75,23 @@ if(MODLET_FUZZ)
   )
   add_library(modlet_fuzz_support STATIC ${MODLET_SOURCES})
   target_include_directories(modlet_fuzz_support PUBLIC include)
+  target_compile_definitions(modlet_fuzz_support PUBLIC
+    MODLET_ENABLE_CLIENT=$<BOOL:${MODLET_ENABLE_CLIENT}>
+    MODLET_ENABLE_SERVER=$<BOOL:${MODLET_ENABLE_SERVER}>
+    MODLET_ENABLE_RTU=$<BOOL:${MODLET_ENABLE_RTU}>
+    MODLET_ENABLE_TCP=$<BOOL:${MODLET_ENABLE_TCP}>
+  )
   target_link_libraries(modlet_fuzz_support PRIVATE modlet_build_options)
   target_compile_options(modlet_fuzz_support PRIVATE ${MODLET_FUZZ_FLAGS})
 
-  foreach(name IN ITEMS rtu tcp pdu)
+  set(MODLET_FUZZ_TARGETS pdu)
+  if(MODLET_ENABLE_RTU)
+    list(APPEND MODLET_FUZZ_TARGETS rtu)
+  endif()
+  if(MODLET_ENABLE_TCP)
+    list(APPEND MODLET_FUZZ_TARGETS tcp)
+  endif()
+  foreach(name IN LISTS MODLET_FUZZ_TARGETS)
     add_executable(fuzz_${name} fuzz/fuzz_${name}.c)
     target_link_libraries(fuzz_${name} PRIVATE modlet_fuzz_support modlet_build_options)
     target_compile_options(fuzz_${name} PRIVATE ${MODLET_FUZZ_FLAGS})
@@ -63,20 +99,36 @@ if(MODLET_FUZZ)
   endforeach()
 endif()
 
-add_library(modlet_posix STATIC
-  src/port_posix.c
-)
-target_link_libraries(modlet_posix PUBLIC modlet)
-target_link_libraries(modlet_posix PRIVATE modlet_build_options)
+if((MODLET_ENABLE_CLIENT OR MODLET_ENABLE_SERVER) AND
+   (MODLET_ENABLE_RTU OR MODLET_ENABLE_TCP))
+  add_library(modlet_posix STATIC src/port_posix.c)
+  target_link_libraries(modlet_posix PUBLIC modlet)
+  target_link_libraries(modlet_posix PRIVATE modlet_build_options)
+endif()
 
-add_executable(modlet_example_server examples/server.c)
-target_link_libraries(modlet_example_server PRIVATE modlet_posix modlet_build_options)
+if(MODLET_ENABLE_SERVER AND MODLET_ENABLE_RTU AND MODLET_ENABLE_TCP)
+  add_executable(modlet_example_server examples/server.c)
+  target_link_libraries(modlet_example_server PRIVATE modlet_posix modlet_build_options)
+endif()
 
-add_executable(modlet_example_client examples/client.c)
-target_link_libraries(modlet_example_client PRIVATE modlet_posix modlet_build_options)
+if(MODLET_ENABLE_CLIENT AND MODLET_ENABLE_RTU AND MODLET_ENABLE_TCP)
+  add_executable(modlet_example_client examples/client.c)
+  target_link_libraries(modlet_example_client PRIVATE modlet_posix modlet_build_options)
+endif()
 
 include(CTest)
 if(BUILD_TESTING)
+  add_executable(modlet_feature_config_probe tests/test_feature_config.c)
+  target_link_libraries(modlet_feature_config_probe PRIVATE modlet modlet_build_options)
+  if(TARGET modlet_posix)
+    target_link_libraries(modlet_feature_config_probe PRIVATE modlet_posix)
+  endif()
+  add_test(NAME feature_config_probe COMMAND modlet_feature_config_probe)
+
+  if(MODLET_FEATURE_MATRIX_CHILD)
+    return()
+  endif()
+
   include(FetchContent)
   FetchContent_Declare(unity
     GIT_REPOSITORY https://github.com/ThrowTheSwitch/Unity.git
@@ -89,9 +141,11 @@ if(BUILD_TESTING)
   target_link_libraries(modlet_test_bytes PRIVATE unity modlet modlet_build_options)
   add_test(NAME bytes COMMAND modlet_test_bytes)
 
-  add_executable(modlet_test_crc16 tests/test_crc16.c)
-  target_link_libraries(modlet_test_crc16 PRIVATE unity modlet modlet_build_options)
-  add_test(NAME crc16 COMMAND modlet_test_crc16)
+  if(MODLET_ENABLE_RTU)
+    add_executable(modlet_test_crc16 tests/test_crc16.c)
+    target_link_libraries(modlet_test_crc16 PRIVATE unity modlet modlet_build_options)
+    add_test(NAME crc16 COMMAND modlet_test_crc16)
+  endif()
 
   add_executable(modlet_test_cursor tests/test_cursor.c)
   target_include_directories(modlet_test_cursor PRIVATE src)
@@ -132,31 +186,50 @@ if(BUILD_TESTING)
   target_link_libraries(modlet_test_validation PRIVATE unity modlet modlet_build_options)
   add_test(NAME validation COMMAND modlet_test_validation)
 
-  add_executable(modlet_test_server tests/test_server.c)
-  target_link_libraries(modlet_test_server PRIVATE unity modlet modlet_build_options)
-  add_test(NAME server COMMAND modlet_test_server)
+  if(MODLET_ENABLE_SERVER)
+    add_executable(modlet_test_server tests/test_server.c)
+    target_link_libraries(modlet_test_server PRIVATE unity modlet modlet_build_options)
+    add_test(NAME server COMMAND modlet_test_server)
 
-  add_executable(modlet_test_server_broadcast tests/test_server_broadcast.c)
-  target_include_directories(modlet_test_server_broadcast PRIVATE examples)
-  target_link_libraries(modlet_test_server_broadcast PRIVATE unity modlet modlet_build_options)
-  add_test(NAME server_broadcast COMMAND modlet_test_server_broadcast)
+    add_executable(modlet_test_server_broadcast tests/test_server_broadcast.c)
+    target_include_directories(modlet_test_server_broadcast PRIVATE examples)
+    target_link_libraries(modlet_test_server_broadcast PRIVATE unity modlet modlet_build_options)
+    add_test(NAME server_broadcast COMMAND modlet_test_server_broadcast)
+  endif()
 
-  add_executable(modlet_test_rtu tests/test_rtu.c)
-  target_link_libraries(modlet_test_rtu PRIVATE unity modlet modlet_build_options)
-  add_test(NAME rtu COMMAND modlet_test_rtu)
+  if(MODLET_ENABLE_RTU)
+    add_executable(modlet_test_rtu tests/test_rtu.c)
+    target_link_libraries(modlet_test_rtu PRIVATE unity modlet modlet_build_options)
+    add_test(NAME rtu COMMAND modlet_test_rtu)
+  endif()
 
-  add_executable(modlet_test_tcp tests/test_tcp.c)
-  target_link_libraries(modlet_test_tcp PRIVATE unity modlet modlet_build_options)
-  add_test(NAME tcp COMMAND modlet_test_tcp)
+  if(MODLET_ENABLE_TCP)
+    add_executable(modlet_test_tcp tests/test_tcp.c)
+    target_link_libraries(modlet_test_tcp PRIVATE unity modlet modlet_build_options)
+    add_test(NAME tcp COMMAND modlet_test_tcp)
+  endif()
 
-  add_executable(modlet_test_client tests/test_client.c)
-  target_link_libraries(modlet_test_client PRIVATE unity modlet modlet_build_options)
-  add_test(NAME client COMMAND modlet_test_client)
+  if(MODLET_ENABLE_CLIENT)
+    add_executable(modlet_test_client tests/test_client.c)
+    target_link_libraries(modlet_test_client PRIVATE unity modlet modlet_build_options)
+    add_test(NAME client COMMAND modlet_test_client)
+  endif()
 
-  add_executable(modlet_test_port tests/test_port.c)
-  target_link_libraries(modlet_test_port PRIVATE unity modlet_posix modlet_build_options)
-  add_test(NAME port COMMAND modlet_test_port)
+  if(MODLET_ENABLE_CLIENT AND MODLET_ENABLE_SERVER AND MODLET_ENABLE_RTU AND MODLET_ENABLE_TCP)
+    add_executable(modlet_test_port tests/test_port.c)
+    target_link_libraries(modlet_test_port PRIVATE unity modlet_posix modlet_build_options)
+    add_test(NAME port COMMAND modlet_test_port)
 
-  add_executable(modlet_interop interop/modlet_interop.c)
-  target_link_libraries(modlet_interop PRIVATE modlet_posix modlet_build_options)
+    add_executable(modlet_interop interop/modlet_interop.c)
+    target_link_libraries(modlet_interop PRIVATE modlet_posix modlet_build_options)
+  endif()
+
+  add_test(NAME feature_matrix
+    COMMAND ${CMAKE_COMMAND}
+      "-DMODLET_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+      "-DMODLET_MATRIX_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/feature-matrix"
+      "-DMODLET_CMAKE_GENERATOR=${CMAKE_GENERATOR}"
+      "-DMODLET_CTEST_COMMAND=${CMAKE_CTEST_COMMAND}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/feature_matrix.cmake"
+  )
 endif()

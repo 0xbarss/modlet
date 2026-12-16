@@ -133,5 +133,5 @@ This document records the key architectural and protocol decisions in `modlet`, 
   source exclusion avoids retaining inactive implementations and unresolved references.
 - **Trade-off**: Public declarations and implementation must share one configuration. CMake must
   propagate its selected values to consumers, and direct-source users must compile the library and
-  its callers with matching definitions. This decision defines the boundary and defaults; the
-  switches and their configuration-matrix validation are not implemented yet.
+  its callers with matching definitions. The public header defaults omitted definitions to enabled,
+  and CMake configuration-matrix tests verify role-only, transport-only, and PDU-only builds.
