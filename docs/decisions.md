@@ -119,15 +119,15 @@ This document records the key architectural and protocol decisions in `modlet`, 
   stubs. A client build must enable at least one transport; a server-only PDU build may disable
   both transports.
 - **Source boundaries**: The client and server implementations are separate translation units,
-  so role selection can omit `src/client.c` or `src/server.c`. RTU framing is isolated in
-  `src/rtu.c` and depends on `src/crc16.c`; TCP framing and its stream parser are isolated in
-  `src/tcp.c`. `src/client.c` currently calls both framing implementations and must condition its
-  framing paths on the matching options. PDU codecs remain shared because they are independently
-  public and the server dispatcher in `src/server.c` calls them.
-- **Port boundary**: `src/port_posix.c` combines serial and socket adapters. Transport selection
-  must also prevent the disabled adapter and its platform dependencies from entering
-  `modlet_posix`; split the file or use narrowly scoped compile guards before claiming complete
-  transport exclusion.
+  so role selection omits `src/client.c` or `src/server.c` as appropriate. RTU framing is isolated
+  in `src/rtu.c` and depends on `src/crc16.c`; TCP framing and its stream parser are isolated in
+  `src/tcp.c`. `src/client.c` guards each framing path with its corresponding feature option.
+  PDU codecs remain shared because they are independently public and the server dispatcher in
+  `src/server.c` calls them.
+- **Port boundary**: `src/port_posix.c` combines serial and socket adapters, with adapter-specific
+  includes and implementations guarded by the selected transport options. CMake includes the
+  POSIX library only when a supported role/transport combination is enabled. The configuration
+  matrix verifies the reduced builds.
 - **Rationale**: The four defaults preserve source and build behavior for existing consumers while
   allowing applications to remove unused roles and framing protocols independently. Compile-time
   source exclusion avoids retaining inactive implementations and unresolved references.

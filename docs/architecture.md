@@ -27,9 +27,9 @@ Dependencies point strictly inward. Lower layers have no knowledge of higher lay
 +-----------------------------------------------------------------------+
 |                              PDU Codecs                               |
 |  pdu_read_bits.c | pdu_read_registers.c | pdu_write_single.c          |
-|  pdu_write_multiple.c | pdu_read_file_record.c | pdu_write_file_record.c |
-|  pdu_read_write_registers.c | pdu_exception.c |
-|  validate.c                                                           |
+|  pdu_write_multiple.c | pdu_mask_write_register.c | pdu_read_write_registers.c |
+|  pdu_read_file_record.c | pdu_write_file_record.c | pdu_device_id.c           |
+|  pdu_exception.c | validate.c                                        |
 +-------------------------------------+---------------------------------+
                                       |
                                       v

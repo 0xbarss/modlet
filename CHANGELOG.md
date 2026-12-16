@@ -15,6 +15,8 @@
 
 ### Changed
 
+- Install the tracked documentation set under `share/doc/modlet/docs` so packaged README links
+  resolve, and refresh supported-function and verification details.
 - Documented server unit-address filtering, broadcast handling, and malformed-frame behavior.
 - Validate complete read-response capacity before invoking server read callbacks.
 - Document context concurrency, callback reentrancy, and borrowed configuration lifetimes.

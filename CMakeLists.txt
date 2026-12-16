@@ -10,7 +10,11 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
 add_library(modlet_build_options INTERFACE)
-target_compile_options(modlet_build_options INTERFACE -Wall -Wextra -Wpedantic -Werror)
+target_compile_options(
+  modlet_build_options
+  INTERFACE
+    -Wall -Wextra -Wpedantic -Werror
+)
 
 option(MODLET_ENABLE_CLIENT "Build the non-blocking client" ON)
 option(MODLET_ENABLE_SERVER "Build the PDU server" ON)
@@ -18,16 +22,27 @@ option(MODLET_ENABLE_RTU "Build RTU framing and POSIX serial support" ON)
 option(MODLET_ENABLE_TCP "Build TCP framing and POSIX socket support" ON)
 
 if(MODLET_ENABLE_CLIENT AND NOT MODLET_ENABLE_RTU AND NOT MODLET_ENABLE_TCP)
-  message(FATAL_ERROR "MODLET_ENABLE_CLIENT requires MODLET_ENABLE_RTU or MODLET_ENABLE_TCP")
+  message(
+    FATAL_ERROR
+    "MODLET_ENABLE_CLIENT requires MODLET_ENABLE_RTU or MODLET_ENABLE_TCP"
+  )
 endif()
 
-option(MODLET_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(
+  MODLET_SANITIZE
+  "Build with AddressSanitizer and UndefinedBehaviorSanitizer"
+  OFF
+)
 if(MODLET_SANITIZE)
   target_compile_options(modlet_build_options INTERFACE
     -fsanitize=address,undefined
     -fno-omit-frame-pointer
   )
-  target_link_options(modlet_build_options INTERFACE -fsanitize=address,undefined)
+  target_link_options(
+    modlet_build_options
+    INTERFACE
+      -fsanitize=address,undefined
+  )
 endif()
 
 set(MODLET_SOURCES
@@ -108,9 +123,16 @@ if(MODLET_FUZZ)
   endif()
   foreach(name IN LISTS MODLET_FUZZ_TARGETS)
     add_executable(fuzz_${name} fuzz/fuzz_${name}.c)
-    target_link_libraries(fuzz_${name} PRIVATE modlet_fuzz_support modlet_build_options)
+    target_link_libraries(
+      fuzz_${name}
+      PRIVATE modlet_fuzz_support modlet_build_options
+    )
     target_compile_options(fuzz_${name} PRIVATE ${MODLET_FUZZ_FLAGS})
-    target_link_options(fuzz_${name} PRIVATE -fsanitize=fuzzer,address,undefined)
+    target_link_options(
+      fuzz_${name}
+      PRIVATE
+        -fsanitize=fuzzer,address,undefined
+    )
   endforeach()
 endif()
 
@@ -118,7 +140,10 @@ if((MODLET_ENABLE_CLIENT OR MODLET_ENABLE_SERVER) AND
    (MODLET_ENABLE_RTU OR MODLET_ENABLE_TCP))
   add_library(modlet_posix STATIC src/port_posix.c)
   target_link_libraries(modlet_posix PUBLIC modlet)
-  target_link_libraries(modlet_posix PRIVATE $<BUILD_INTERFACE:modlet_build_options>)
+  target_link_libraries(
+    modlet_posix
+    PRIVATE $<BUILD_INTERFACE:modlet_build_options>
+  )
 endif()
 
 install(TARGETS modlet EXPORT modletTargets
@@ -152,25 +177,44 @@ install(FILES
   "${CMAKE_CURRENT_BINARY_DIR}/modletConfigVersion.cmake"
   DESTINATION "${MODLET_CMAKE_INSTALL_DIR}"
 )
-install(FILES LICENSE README.md CHANGELOG.md docs/api.md docs/benchmarks.md
-  docs/compatibility.md docs/releases.md
+install(FILES LICENSE README.md CHANGELOG.md
   DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/modlet"
+)
+install(FILES
+  docs/api.md
+  docs/architecture.md
+  docs/benchmarks.md
+  docs/compatibility.md
+  docs/decisions.md
+  docs/protocol.md
+  docs/releases.md
+  docs/testing.md
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/modlet/docs"
 )
 
 if(MODLET_ENABLE_SERVER AND (MODLET_ENABLE_RTU OR MODLET_ENABLE_TCP))
   add_executable(modlet_example_server examples/server.c)
-  target_link_libraries(modlet_example_server PRIVATE modlet_posix modlet_build_options)
+  target_link_libraries(
+    modlet_example_server
+    PRIVATE modlet_posix modlet_build_options
+  )
 endif()
 
 if(MODLET_ENABLE_CLIENT AND (MODLET_ENABLE_RTU OR MODLET_ENABLE_TCP))
   add_executable(modlet_example_client examples/client.c)
-  target_link_libraries(modlet_example_client PRIVATE modlet_posix modlet_build_options)
+  target_link_libraries(
+    modlet_example_client
+    PRIVATE modlet_posix modlet_build_options
+  )
 endif()
 
 include(CTest)
 if(BUILD_TESTING)
   add_executable(modlet_feature_config_probe tests/test_feature_config.c)
-  target_link_libraries(modlet_feature_config_probe PRIVATE modlet modlet_build_options)
+  target_link_libraries(
+    modlet_feature_config_probe
+    PRIVATE modlet modlet_build_options
+  )
   if(TARGET modlet_posix)
     target_link_libraries(modlet_feature_config_probe PRIVATE modlet_posix)
   endif()
@@ -189,100 +233,175 @@ if(BUILD_TESTING)
 
   add_executable(modlet_test_bytes tests/test_bytes.c)
   target_include_directories(modlet_test_bytes PRIVATE src)
-  target_link_libraries(modlet_test_bytes PRIVATE unity modlet modlet_build_options)
+  target_link_libraries(
+    modlet_test_bytes
+    PRIVATE unity modlet modlet_build_options
+  )
   add_test(NAME bytes COMMAND modlet_test_bytes)
 
   if(MODLET_ENABLE_RTU)
     add_executable(modlet_test_crc16 tests/test_crc16.c)
-    target_link_libraries(modlet_test_crc16 PRIVATE unity modlet modlet_build_options)
+    target_link_libraries(
+      modlet_test_crc16
+      PRIVATE unity modlet modlet_build_options
+    )
     add_test(NAME crc16 COMMAND modlet_test_crc16)
   endif()
 
   add_executable(modlet_test_cursor tests/test_cursor.c)
   target_include_directories(modlet_test_cursor PRIVATE src)
-  target_link_libraries(modlet_test_cursor PRIVATE unity modlet modlet_build_options)
+  target_link_libraries(
+    modlet_test_cursor
+    PRIVATE unity modlet modlet_build_options
+  )
   add_test(NAME cursor COMMAND modlet_test_cursor)
 
   add_executable(modlet_test_pdu_read_registers tests/test_pdu_read_registers.c)
-  target_link_libraries(modlet_test_pdu_read_registers PRIVATE unity modlet modlet_build_options)
+  target_link_libraries(
+    modlet_test_pdu_read_registers
+    PRIVATE unity modlet modlet_build_options
+  )
   add_test(NAME pdu_read_registers COMMAND modlet_test_pdu_read_registers)
 
   add_executable(modlet_test_pdu_read_bits tests/test_pdu_read_bits.c)
-  target_link_libraries(modlet_test_pdu_read_bits PRIVATE unity modlet modlet_build_options)
+  target_link_libraries(
+    modlet_test_pdu_read_bits
+    PRIVATE unity modlet modlet_build_options
+  )
   add_test(NAME pdu_read_bits COMMAND modlet_test_pdu_read_bits)
 
   add_executable(modlet_test_pdu_write_single tests/test_pdu_write_single.c)
-  target_link_libraries(modlet_test_pdu_write_single PRIVATE unity modlet modlet_build_options)
+  target_link_libraries(
+    modlet_test_pdu_write_single
+    PRIVATE unity modlet modlet_build_options
+  )
   add_test(NAME pdu_write_single COMMAND modlet_test_pdu_write_single)
 
-  add_executable(modlet_test_pdu_mask_write_register tests/test_pdu_mask_write_register.c)
-  target_link_libraries(modlet_test_pdu_mask_write_register PRIVATE unity modlet
-                                                                    modlet_build_options)
-  add_test(NAME pdu_mask_write_register COMMAND modlet_test_pdu_mask_write_register)
+  add_executable(
+    modlet_test_pdu_mask_write_register
+    tests/test_pdu_mask_write_register.c
+  )
+  target_link_libraries(
+    modlet_test_pdu_mask_write_register
+    PRIVATE unity modlet modlet_build_options
+  )
+  add_test(
+    NAME pdu_mask_write_register
+    COMMAND modlet_test_pdu_mask_write_register
+  )
 
   add_executable(modlet_test_pdu_write_multiple tests/test_pdu_write_multiple.c)
-  target_link_libraries(modlet_test_pdu_write_multiple PRIVATE unity modlet modlet_build_options)
+  target_link_libraries(
+    modlet_test_pdu_write_multiple
+    PRIVATE unity modlet modlet_build_options
+  )
   add_test(NAME pdu_write_multiple COMMAND modlet_test_pdu_write_multiple)
 
-  add_executable(modlet_test_pdu_read_write_registers tests/test_pdu_read_write_registers.c)
-  target_link_libraries(modlet_test_pdu_read_write_registers PRIVATE unity modlet
-                                                                        modlet_build_options)
-  add_test(NAME pdu_read_write_registers COMMAND modlet_test_pdu_read_write_registers)
+  add_executable(
+    modlet_test_pdu_read_write_registers
+    tests/test_pdu_read_write_registers.c
+  )
+  target_link_libraries(
+    modlet_test_pdu_read_write_registers
+    PRIVATE unity modlet modlet_build_options
+  )
+  add_test(
+    NAME pdu_read_write_registers
+    COMMAND modlet_test_pdu_read_write_registers
+  )
 
   add_executable(modlet_test_pdu_device_id tests/test_pdu_device_id.c)
-  target_link_libraries(modlet_test_pdu_device_id PRIVATE unity modlet modlet_build_options)
+  target_link_libraries(
+    modlet_test_pdu_device_id
+    PRIVATE unity modlet modlet_build_options
+  )
   add_test(NAME pdu_device_id COMMAND modlet_test_pdu_device_id)
 
-  add_executable(modlet_test_pdu_read_file_record tests/test_pdu_read_file_record.c)
-  target_link_libraries(modlet_test_pdu_read_file_record PRIVATE unity modlet modlet_build_options)
+  add_executable(
+    modlet_test_pdu_read_file_record
+    tests/test_pdu_read_file_record.c
+  )
+  target_link_libraries(
+    modlet_test_pdu_read_file_record
+    PRIVATE unity modlet modlet_build_options
+  )
   add_test(NAME pdu_read_file_record COMMAND modlet_test_pdu_read_file_record)
 
-  add_executable(modlet_test_pdu_write_file_record tests/test_pdu_write_file_record.c)
-  target_link_libraries(modlet_test_pdu_write_file_record PRIVATE unity modlet modlet_build_options)
+  add_executable(
+    modlet_test_pdu_write_file_record
+    tests/test_pdu_write_file_record.c
+  )
+  target_link_libraries(modlet_test_pdu_write_file_record
+    PRIVATE unity modlet modlet_build_options)
   add_test(NAME pdu_write_file_record COMMAND modlet_test_pdu_write_file_record)
 
   add_executable(modlet_test_validation tests/test_validation.c)
-  target_link_libraries(modlet_test_validation PRIVATE unity modlet modlet_build_options)
+  target_link_libraries(
+    modlet_test_validation
+    PRIVATE unity modlet modlet_build_options
+  )
   add_test(NAME validation COMMAND modlet_test_validation)
 
   if(MODLET_ENABLE_SERVER)
     add_executable(modlet_test_server tests/test_server.c)
-    target_link_libraries(modlet_test_server PRIVATE unity modlet modlet_build_options)
+    target_link_libraries(
+      modlet_test_server
+      PRIVATE unity modlet modlet_build_options
+    )
     add_test(NAME server COMMAND modlet_test_server)
 
     if(MODLET_ENABLE_RTU AND MODLET_ENABLE_TCP)
       add_executable(modlet_test_server_broadcast tests/test_server_broadcast.c)
       target_include_directories(modlet_test_server_broadcast PRIVATE examples)
-      target_link_libraries(modlet_test_server_broadcast PRIVATE unity modlet modlet_build_options)
+      target_link_libraries(
+        modlet_test_server_broadcast
+        PRIVATE unity modlet modlet_build_options
+      )
       add_test(NAME server_broadcast COMMAND modlet_test_server_broadcast)
     endif()
   endif()
 
   if(MODLET_ENABLE_RTU)
     add_executable(modlet_test_rtu tests/test_rtu.c)
-    target_link_libraries(modlet_test_rtu PRIVATE unity modlet modlet_build_options)
+    target_link_libraries(
+      modlet_test_rtu
+      PRIVATE unity modlet modlet_build_options
+    )
     add_test(NAME rtu COMMAND modlet_test_rtu)
   endif()
 
   if(MODLET_ENABLE_TCP)
     add_executable(modlet_test_tcp tests/test_tcp.c)
-    target_link_libraries(modlet_test_tcp PRIVATE unity modlet modlet_build_options)
+    target_link_libraries(
+      modlet_test_tcp
+      PRIVATE unity modlet modlet_build_options
+    )
     add_test(NAME tcp COMMAND modlet_test_tcp)
   endif()
 
   if(MODLET_ENABLE_CLIENT)
     add_executable(modlet_test_client tests/test_client.c)
-    target_link_libraries(modlet_test_client PRIVATE unity modlet modlet_build_options)
+    target_link_libraries(
+      modlet_test_client
+      PRIVATE unity modlet modlet_build_options
+    )
     add_test(NAME client COMMAND modlet_test_client)
   endif()
 
-  if(MODLET_ENABLE_CLIENT AND MODLET_ENABLE_SERVER AND MODLET_ENABLE_RTU AND MODLET_ENABLE_TCP)
+  if(MODLET_ENABLE_CLIENT AND MODLET_ENABLE_SERVER
+      AND MODLET_ENABLE_RTU AND MODLET_ENABLE_TCP)
     add_executable(modlet_test_port tests/test_port.c)
-    target_link_libraries(modlet_test_port PRIVATE unity modlet_posix modlet_build_options)
+    target_link_libraries(
+      modlet_test_port
+      PRIVATE unity modlet_posix modlet_build_options
+    )
     add_test(NAME port COMMAND modlet_test_port)
 
     add_executable(modlet_interop interop/modlet_interop.c)
-    target_link_libraries(modlet_interop PRIVATE modlet_posix modlet_build_options)
+    target_link_libraries(
+      modlet_interop
+      PRIVATE modlet_posix modlet_build_options
+    )
   endif()
 
   add_test(NAME feature_matrix

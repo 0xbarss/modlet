@@ -1,9 +1,10 @@
 # Public API
 
-The public C99 API is declared in [`include/modlet/modlet.h`](../include/modlet/modlet.h),
-which includes [`include/types.h`](../include/types.h). This guide explains how to select
-features, use the API groups, and manage caller-owned memory. The header is authoritative for
-function signatures, constants, and conditional declarations.
+The public C99 API is declared in
+[`include/modlet/modlet.h`](https://github.com/0xbarss/modlet/blob/main/include/modlet/modlet.h),
+which includes [`include/types.h`](https://github.com/0xbarss/modlet/blob/main/include/types.h).
+This guide explains how to select features, use the API groups, and manage caller-owned memory.
+The header is authoritative for function signatures, constants, and conditional declarations.
 
 ## Linking
 
@@ -117,5 +118,6 @@ and frame the response. RTU broadcast response suppression is also the wrapper's
 The optional `modlet_posix` library is host-only. Port contexts are caller-owned and must be
 zero-initialized before first use. TCP listen/accept/connect perform blocking setup; the resulting
 socket transport is non-blocking. The serial adapter configures raw 8N1 mode and uses the
-configured baud rate to determine the RTU idle gap. See the [examples](../examples/) for complete
-client and server integrations.
+configured baud rate to determine the RTU idle gap. See the
+[examples](https://github.com/0xbarss/modlet/tree/main/examples) for complete client and server
+integrations.

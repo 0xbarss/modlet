@@ -34,7 +34,7 @@ keeps the PDU codec independent from framing, and framing independent from the h
 supplies buffers, a transport, and a millisecond clock. The same core builds for a POSIX host
 and cross-compiles for a Cortex-M0+ target.
 
-The v0.1 API covers common read/write operations, file records, and server/client functions. It is
+The API covers common read/write operations, file records, and server/client functions. It is
 intentionally smaller than libraries that implement every Modbus function code.
 
 ## Features
@@ -89,6 +89,9 @@ The client state machine is:
 IDLE -> SENDING -> WAITING -> COMPLETE
                  \-> FAILED
 ```
+
+An active transaction can also be cancelled from `SENDING` or `WAITING`, entering
+`CANCELLED`.
 
 A context is caller-owned and must not be used by two threads at the same time or re-entered
 from one of its callbacks. Separate contexts can run concurrently, but the library does not
@@ -280,7 +283,7 @@ Include `modlet/modlet.h`. All buffers and contexts are caller-owned.
 | API group | Main declarations |
 |---|---|
 | Common types | `modlet_err_t`, `modlet_pdu_t`, `u8`, `u16`, `u32`, `usize` |
-| PDU codecs | `modlet_read_bits_*`, `modlet_read_registers_*`, `modlet_write_single_*`, `modlet_mask_write_register_*`, `modlet_write_multiple_*`, `modlet_read_write_registers_*`, `modlet_read_device_id_*` |
+| PDU codecs | `modlet_read_bits_*`, `modlet_read_registers_*`, `modlet_write_single_*`, `modlet_write_multiple_*`, `modlet_mask_write_register_*`, `modlet_read_write_registers_*`, `modlet_read_file_record_*`, `modlet_write_file_record_*`, `modlet_read_device_id_*` |
 | Exceptions | `modlet_exception_response_encode`, `modlet_exception_response_decode` |
 | Server | `modlet_server_t`, `modlet_server_callbacks_t`, `modlet_server_init`, `modlet_server_process` |
 | RTU framing | `modlet_rtu_adu_encode`, `modlet_rtu_adu_decode`, `modlet_crc16` |
@@ -293,19 +296,19 @@ a completed response view remains valid until the next `start` or `init`.
 
 ## Verification and footprint
 
-Measured on the v0.1 tree:
+Validation snapshot from commit `3e81775` (16 December 2026):
 
 | Check | Result |
 |---|---|
-| Unit tests | 19 suites, 285 tests |
-| Coverage (`src/`) | 89.3% lines, 99.1% functions, 78.4% branches |
+| Unit tests | 19 Unity suites; 21 CTest checks including the feature probe and matrix |
+| Coverage (`src/`) | 89.4% lines, 99.3% functions, 81.6% branches |
 | pymodbus interoperability | 4/4 scenarios: client and server roles, TCP and serial |
-| Fuzzing | 3,000,000 libFuzzer executions across RTU, TCP, and PDU targets, zero findings |
-| Cortex-M0+ footprint | 7,094 bytes text, 0 bytes data, 0 bytes bss in `MinSizeRel` |
+| Fuzzing | 150,000 libFuzzer executions across RTU, TCP, and PDU targets, zero findings |
+| Cortex-M0+ footprint | 12,376 bytes text, 0 bytes data, 0 bytes bss in `MinSizeRel` |
 
 The footprint is measured with `arm-none-eabi-size -t` on the core `libmodlet.a` built with
-`-mcpu=cortex-m0plus -mthumb`. It is a compile-only measurement: v0.1 has not been validated on
-hardware.
+`-mcpu=cortex-m0plus -mthumb`. It is a compile-only measurement; no physical hardware validation
+is claimed.
 
 Run the interoperability checks with a pinned pymodbus environment:
 
@@ -320,8 +323,9 @@ Run a short fuzz smoke test with Clang:
 ```sh
 cmake -S . -B build/fuzz -DCMAKE_C_COMPILER=clang -DBUILD_TESTING=OFF -DMODLET_FUZZ=ON
 cmake --build build/fuzz --parallel
-mkdir -p build/corpus
-./build/fuzz/fuzz_rtu -runs=50000 build/corpus
+for target in pdu rtu tcp; do
+  ./build/fuzz/fuzz_$target -runs=50000
+done
 ```
 
 ## Non-goals
