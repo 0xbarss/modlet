@@ -11,20 +11,20 @@
       "tr": "Çekirdekte (src/) malloc ve global mutable state yok; tüm buffer ve context yapıları çağıran tarafta tutulur"
     },
     {
-      "en": "Modbus RTU and TCP (MBAP) with a non-blocking client state machine and callback-driven server for FC 01–06, 15, and 16",
-      "tr": "FC 01–06, 15 ve 16 için non-blocking client state machine ve callback tabanlı server ile Modbus RTU ve TCP (MBAP) desteği"
+      "en": "Modbus RTU and TCP (MBAP) with a non-blocking client state machine and callback-driven server for FC 01–06, 0F, 10, 14–17, and 2B/0E",
+      "tr": "FC 01–06, 0F, 10, 14–17 ve 2B/0E için non-blocking client state machine ve callback tabanlı server ile Modbus RTU ve TCP (MBAP) desteği"
     },
     {
-      "en": "175 Unity tests across 13 suites (758 assertions, 89.3% line / 99.0% function / 81.5% branch coverage) under GCC and Clang sanitizers",
-      "tr": "GCC ve Clang sanitizer derlemelerinde 13 suite içinde 175 Unity testi (758 assertion; %89,3 satır, %99,0 fonksiyon, %81,5 dal kapsamı)"
+      "en": "19 Unity suites and 21 CTest checks; GCC/Clang sanitizer builds pass; src/ coverage: 89.4% lines, 99.3% functions, 81.6% branches",
+      "tr": "19 Unity suite ve 21 CTest kontrolü; GCC/Clang sanitizer derlemeleri başarılı; src/ kapsamı: %89,4 satır, %99,3 fonksiyon, %81,6 dal"
     },
     {
-      "en": "3,000,000 libFuzzer runs on RTU, TCP, and PDU parsers with ASan/UBSan and 0 findings, plus 4/4 pymodbus interop scenarios passing",
-      "tr": "RTU, TCP ve PDU parser'larında ASan/UBSan ile 3.000.000 libFuzzer çalıştırmasında 0 bulgu; 4/4 pymodbus interop senaryosu başarılı"
+      "en": "150,000 libFuzzer runs across RTU, TCP, and PDU parsers with ASan/UBSan and 0 findings, plus 4/4 pymodbus interop scenarios passing",
+      "tr": "RTU, TCP ve PDU parser'larında ASan/UBSan ile 150.000 libFuzzer çalıştırmasında 0 bulgu; 4/4 pymodbus interop senaryosu başarılı"
     },
     {
-      "en": "Cortex-M0+ cross-compile footprint (arm-none-eabi-gcc, MinSizeRel): 5,918 B text, 0 B data, 0 B bss",
-      "tr": "Cortex-M0+ çapraz derleme boyutu (arm-none-eabi-gcc, MinSizeRel): 5.918 B text, 0 B data, 0 B bss"
+      "en": "Cortex-M0+ cross-compile footprint (arm-none-eabi-gcc, MinSizeRel): 12,376 B text, 0 B data, 0 B bss",
+      "tr": "Cortex-M0+ çapraz derleme boyutu (arm-none-eabi-gcc, MinSizeRel): 12.376 B text, 0 B data, 0 B bss"
     }
   ],
   "links": [
@@ -44,10 +44,10 @@
     },
     {
       "label": {
-        "en": "v0.1 Release Tag",
-        "tr": "v0.1 Sürüm Etiketi"
+        "en": "v0.1.0 Release Tag",
+        "tr": "v0.1.0 Sürüm Etiketi"
       },
-      "url": "https://github.com/0xbarss/modlet/releases/tag/v0.1"
+      "url": "https://github.com/0xbarss/modlet/releases/tag/v0.1.0"
     }
   ],
   "blocks": [
@@ -90,16 +90,16 @@
     {
       "type": "text",
       "body": {
-        "en": "Before any request reaches a callback, the parsers check frame lengths, MBAP protocol IDs, unit IDs, and CRC-16 checksums. Every parser path is covered by Unity unit tests and 3,000,000 libFuzzer runs under AddressSanitizer and UndefinedBehaviorSanitizer.",
-        "tr": "Herhangi bir istek callback'e ulaşmadan önce parser'lar çerçeve uzunluklarını, MBAP protokol kimliklerini, unit ID alanlarını ve CRC-16 sağlama toplamlarını doğrular. Tüm parser yolları Unity birim testleri ve AddressSanitizer/UndefinedBehaviorSanitizer altında 3.000.000 libFuzzer çalıştırmasıyla test edilmiştir."
+        "en": "Before any request reaches a callback, the parsers check frame lengths, MBAP protocol IDs, unit IDs, and CRC-16 checksums. Parser paths are covered by Unity unit tests and 150,000 libFuzzer runs under AddressSanitizer and UndefinedBehaviorSanitizer.",
+        "tr": "Herhangi bir istek callback'e ulaşmadan önce parser'lar çerçeve uzunluklarını, MBAP protokol kimliklerini, unit ID alanlarını ve CRC-16 sağlama toplamlarını doğrular. Parser yolları Unity birim testleri ve AddressSanitizer/UndefinedBehaviorSanitizer altında 150.000 libFuzzer çalıştırmasıyla test edilmiştir."
       }
     },
     {
       "type": "image",
       "src": "verification_footprint.png",
       "caption": {
-        "en": "Figure 3: v0.1 test coverage, libFuzzer and pymodbus checks, and Cortex-M0+ compile-only footprint",
-        "tr": "Şekil 3: v0.1 test kapsamı, libFuzzer ve pymodbus doğrulamaları ile Cortex-M0+ derleme boyutu"
+        "en": "Figure 3: Historical v0.1 baseline for test coverage, fuzzing, interoperability, and Cortex-M0+ footprint",
+        "tr": "Şekil 3: Test kapsamı, fuzzing, birlikte çalışabilirlik ve Cortex-M0+ boyutu için geçmiş v0.1 temel ölçümleri"
       },
       "aspectRatio": "1200 / 620",
       "width": 1200,
