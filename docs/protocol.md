@@ -155,4 +155,4 @@ All multi-byte integers in PDUs and MBAP headers are **big-endian** (network byt
 - **RTU matching**: Requires `adu.unit == client->unit` and `adu.pdu.data[0]` equal to `request_function` or `request_function | 0x80`. Non-matching frames are discarded while waiting.
 - **RTU broadcast (`unit == 0`)**:
   - Client completes immediately after transmitting the ADU (`MODLET_CLIENT_COMPLETE`, empty response `{NULL, 0}`).
-  - Server example (`examples/server.c`) processes supported broadcast write functions (`05`, `06`, `0F`, `10`) without transmitting a response, and ignores non-write broadcast frames.
+  - Server example (`examples/server.c`) processes supported broadcast write functions (`05`, `06`, `0F`, `10`, `16`) without transmitting a response, and ignores non-write broadcast frames. FC `17` is not treated as a broadcast write.

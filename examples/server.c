@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "modlet/modlet.h"
+#include "server_broadcast.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -286,17 +287,6 @@ static int serve_tcp(const char *host, const char *port_text) {
     return 0;
 }
 
-static int is_broadcast_write(const modlet_pdu_t *pdu) {
-    u8 fc;
-
-    if (pdu->len == 0u) {
-        return 0;
-    }
-    fc = pdu->data[0];
-    return fc == MODLET_FC_WRITE_SINGLE_COIL || fc == MODLET_FC_WRITE_SINGLE_REGISTER ||
-           fc == MODLET_FC_WRITE_MULTIPLE_COILS || fc == MODLET_FC_WRITE_MULTIPLE_REGISTERS;
-}
-
 static int serve_serial(const char *path, const char *baud_text) {
     modlet_posix_serial_t serial = {0};
     modlet_transport_t transport;
@@ -348,7 +338,7 @@ static int serve_serial(const char *path, const char *baud_text) {
             printf("server: ignored frame for unit %u\n", (unsigned)adu.unit);
             continue;
         }
-        if (adu.unit == 0u && !is_broadcast_write(&adu.pdu)) {
+        if (adu.unit == 0u && !modlet_example_is_broadcast_write(&adu.pdu)) {
             printf("server: ignored non-write broadcast frame\n");
             continue;
         }
@@ -357,7 +347,7 @@ static int serve_serial(const char *path, const char *baud_text) {
             usize response_len = 0;
             usize frame_len = 0;
 
-            if (modlet_server_process(&server, &adu.pdu, pdu, sizeof(pdu), &response_len) !=
+            if (modlet_example_process_serial_adu(&server, &adu, pdu, sizeof(pdu), &response_len) !=
                 MODLET_OK) {
                 continue;
             }

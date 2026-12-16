@@ -136,6 +136,11 @@ if(BUILD_TESTING)
   target_link_libraries(modlet_test_server PRIVATE unity modlet modlet_build_options)
   add_test(NAME server COMMAND modlet_test_server)
 
+  add_executable(modlet_test_server_broadcast tests/test_server_broadcast.c)
+  target_include_directories(modlet_test_server_broadcast PRIVATE examples)
+  target_link_libraries(modlet_test_server_broadcast PRIVATE unity modlet modlet_build_options)
+  add_test(NAME server_broadcast COMMAND modlet_test_server_broadcast)
+
   add_executable(modlet_test_rtu tests/test_rtu.c)
   target_link_libraries(modlet_test_rtu PRIVATE unity modlet modlet_build_options)
   add_test(NAME rtu COMMAND modlet_test_rtu)

@@ -1,0 +1,90 @@
+#include "server_broadcast.h"
+#include "unity.h"
+
+void setUp(void) {}
+void tearDown(void) {}
+
+typedef struct broadcast_app {
+    u16 value;
+    unsigned reads;
+    unsigned writes;
+} broadcast_app_t;
+
+static modlet_err_t read_holding_registers(void *ctx, u16 start, u16 quantity, u16 *registers) {
+    broadcast_app_t *app = (broadcast_app_t *)ctx;
+
+    if (start != 4u || quantity != 1u) {
+        return MODLET_ERR_ADDRESS;
+    }
+    app->reads++;
+    registers[0] = app->value;
+    return MODLET_OK;
+}
+
+static modlet_err_t write_single_register(void *ctx, u16 address, u16 value) {
+    broadcast_app_t *app = (broadcast_app_t *)ctx;
+
+    if (address != 4u) {
+        return MODLET_ERR_ADDRESS;
+    }
+    app->writes++;
+    app->value = value;
+    return MODLET_OK;
+}
+
+static void test_supported_broadcast_writes(void) {
+    const u8 function_codes[] = {MODLET_FC_WRITE_SINGLE_COIL, MODLET_FC_WRITE_SINGLE_REGISTER,
+                                 MODLET_FC_WRITE_MULTIPLE_COILS, MODLET_FC_WRITE_MULTIPLE_REGISTERS,
+                                 MODLET_FC_MASK_WRITE_REGISTER};
+    usize i;
+
+    for (i = 0; i < sizeof(function_codes); i++) {
+        const modlet_pdu_t pdu = {&function_codes[i], 1u};
+        TEST_ASSERT_TRUE(modlet_example_is_broadcast_write(&pdu));
+    }
+}
+
+static void test_mask_write_broadcast_is_processed_without_response(void) {
+    broadcast_app_t app = {0x1234u, 0u, 0u};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 request[] = {MODLET_FC_MASK_WRITE_REGISTER, 0x00, 0x04, 0xFF, 0x00, 0x00, 0x56};
+    const modlet_rtu_adu_t adu = {0u, {request, sizeof(request)}};
+    u8 response[MODLET_MAX_PDU];
+    usize response_len = sizeof(response);
+
+    callbacks.ctx = &app;
+    callbacks.read_holding_registers = read_holding_registers;
+    callbacks.write_single_register = write_single_register;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_example_process_serial_adu(
+                                         &server, &adu, response, sizeof(response), &response_len));
+    TEST_ASSERT_EQUAL_INT(1, (int)app.reads);
+    TEST_ASSERT_EQUAL_INT(1, (int)app.writes);
+    TEST_ASSERT_EQUAL_HEX16(0x1256u, app.value);
+    TEST_ASSERT_EQUAL_INT(0, (int)response_len);
+}
+
+static void test_non_write_and_invalid_pdus_are_not_broadcast_writes(void) {
+    const u8 read_fc = MODLET_FC_READ_HOLDING_REGISTERS;
+    const u8 combined_read_write_fc = MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS;
+    const modlet_pdu_t read_pdu = {&read_fc, 1u};
+    const modlet_pdu_t combined_read_write_pdu = {&combined_read_write_fc, 1u};
+    const modlet_pdu_t empty_pdu = {&read_fc, 0u};
+    const modlet_pdu_t missing_data_pdu = {NULL, 1u};
+
+    TEST_ASSERT_FALSE(modlet_example_is_broadcast_write(&read_pdu));
+    TEST_ASSERT_FALSE(modlet_example_is_broadcast_write(&combined_read_write_pdu));
+    TEST_ASSERT_FALSE(modlet_example_is_broadcast_write(&empty_pdu));
+    TEST_ASSERT_FALSE(modlet_example_is_broadcast_write(&missing_data_pdu));
+    TEST_ASSERT_FALSE(modlet_example_is_broadcast_write(NULL));
+}
+
+int main(void) {
+    UNITY_BEGIN();
+    RUN_TEST(test_supported_broadcast_writes);
+    RUN_TEST(test_mask_write_broadcast_is_processed_without_response);
+    RUN_TEST(test_non_write_and_invalid_pdus_are_not_broadcast_writes);
+    return UNITY_END();
+}
