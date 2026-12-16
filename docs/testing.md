@@ -39,6 +39,10 @@ cmake --build build/bench --target modlet_bench --parallel
 
 The two optional arguments are iterations per repetition and the repetition count; defaults are `100000` and `5`. The CI job runs on `ubuntu-24.04` and uploads its CSV output with the exact configure/build/run commands, commit SHA, OS details, CPU information, CMake version, GCC version, and kernel information. Record the same metadata when collecting local results. This records the environment and workload but does not make different CPUs or compiler versions directly comparable.
 
+The [recorded benchmark snapshot](benchmarks.md) lists one local run, its environment, medians,
+and repetition ranges. Treat these numbers as an example measurement, not a performance
+guarantee.
+
 ---
 
 ## 3. Unit Test Suites (`tests/`)

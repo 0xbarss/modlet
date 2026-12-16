@@ -104,6 +104,7 @@ Engineering guides are available in `docs/`:
 - [Engineering & Architectural Decisions](docs/decisions.md) — rationale and trade-offs for zero-allocation codecs, transport injection, and protocol handling.
 - [Testing, Fuzzing, and Verification Strategy](docs/testing.md) — Unity unit suites, sanitizers, libFuzzer targets, `pymodbus` interop, and CI jobs.
 - [Public API](docs/api.md) — CMake package use, feature selection, ownership, errors, client flow, and server callbacks.
+- [Benchmark Results](docs/benchmarks.md) — recorded local codec performance and measurement environment.
 - [Releases](docs/releases.md) — tag requirements, release packages, and checksums.
 - [Changelog](CHANGELOG.md) — unreleased changes and release history.
 
