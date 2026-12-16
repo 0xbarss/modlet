@@ -606,7 +606,7 @@ u16 modlet_crc16(const u8 *data, usize len);
    and runs without linking them. Port contexts are caller-owned and must be
    zero-initialized before first use. */
 
-#if MODLET_ENABLE_CLIENT || (MODLET_ENABLE_RTU && MODLET_ENABLE_SERVER)
+#if MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP))
 /* Monotonic millisecond clock backed by CLOCK_MONOTONIC. The context is unused. */
 u32 modlet_posix_clock(void *ctx);
 #endif

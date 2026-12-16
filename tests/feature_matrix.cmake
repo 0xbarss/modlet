@@ -22,7 +22,7 @@ function(check_configuration name client server rtu tcp)
 
   execute_process(
     COMMAND "${CMAKE_COMMAND}" --build "${binary_dir}" --config Release
-      --target modlet_feature_config_probe
+      --target modlet_feature_config_probe ${ARGN}
     RESULT_VARIABLE build_result
     OUTPUT_VARIABLE build_output
     ERROR_VARIABLE build_error
@@ -42,10 +42,10 @@ function(check_configuration name client server rtu tcp)
   endif()
 endfunction()
 
-check_configuration(client_rtu ON OFF ON OFF)
-check_configuration(client_tcp ON OFF OFF ON)
-check_configuration(server_rtu OFF ON ON OFF)
-check_configuration(server_tcp OFF ON OFF ON)
+check_configuration(client_rtu ON OFF ON OFF modlet_example_client)
+check_configuration(client_tcp ON OFF OFF ON modlet_example_client)
+check_configuration(server_rtu OFF ON ON OFF modlet_example_server)
+check_configuration(server_tcp OFF ON OFF ON modlet_example_server)
 check_configuration(rtu_only OFF OFF ON OFF)
 check_configuration(tcp_only OFF OFF OFF ON)
 check_configuration(server_pdu_only OFF ON OFF OFF)

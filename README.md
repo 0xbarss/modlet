@@ -203,7 +203,9 @@ ctest --test-dir build/sanitize --output-on-failure
 The examples expose unit 1 with 16 coils, discrete inputs, holding registers, and input
 registers. The server also serves a small device identification table through FC `2B`/`0E`. The
 server handles one connection (TCP) or exits after 5 seconds of serial idle time. The client
-exercises all ten supported function codes against it.
+exercises the supported function codes against it. CMake builds each role's example when that
+role and at least one of its transport features are enabled; the same executable accepts only the
+transports enabled for that build.
 
 TCP, in two terminals:
 
@@ -227,6 +229,29 @@ Start the server on one printed path and the client on the other:
 
 The client prints the decoded responses and exits with status 0 when every transaction
 completes.
+
+To build either role with only one transport, disable the other transport and the unused role.
+For example, a TCP-only client:
+
+```sh
+cmake -S . -B build/client-tcp -DBUILD_TESTING=OFF \
+  -DMODLET_ENABLE_SERVER=OFF -DMODLET_ENABLE_RTU=OFF
+cmake --build build/client-tcp --target modlet_example_client
+./build/client-tcp/modlet_example_client tcp 127.0.0.1 15020
+```
+
+For a serial-only server, disable the client and TCP support:
+
+```sh
+cmake -S . -B build/server-serial -DBUILD_TESTING=OFF \
+  -DMODLET_ENABLE_CLIENT=OFF -DMODLET_ENABLE_TCP=OFF
+cmake --build build/server-serial --target modlet_example_server
+./build/server-serial/modlet_example_server serial /dev/ttyUSB0 115200
+```
+
+The corresponding `modlet_example_client` and `modlet_example_server` targets are also available
+for serial-only clients and TCP-only servers by selecting the role and transport options in the
+same way.
 
 ## API overview
 

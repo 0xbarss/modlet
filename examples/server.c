@@ -1,7 +1,9 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "modlet/modlet.h"
+#if MODLET_ENABLE_RTU
 #include "server_broadcast.h"
+#endif
 #include "server_units.h"
 
 #include <stdio.h>
@@ -192,6 +194,7 @@ static int write_all(modlet_transport_t *transport, const u8 *data, usize len) {
     return total == len ? 0 : -1;
 }
 
+#if MODLET_ENABLE_TCP
 static int serve_tcp(const char *host, const char *port_text) {
     modlet_posix_socket_t listener = {0};
     modlet_posix_socket_t connection = {0};
@@ -287,7 +290,9 @@ static int serve_tcp(const char *host, const char *port_text) {
     printf("server: handled %u requests over TCP\n", requests);
     return 0;
 }
+#endif
 
+#if MODLET_ENABLE_RTU
 static int serve_serial(const char *path, const char *baud_text) {
     modlet_posix_serial_t serial = {0};
     modlet_transport_t transport;
@@ -370,14 +375,25 @@ static int serve_serial(const char *path, const char *baud_text) {
     printf("server: handled %u requests over serial\n", requests);
     return 0;
 }
+#endif
 
 int main(int argc, char **argv) {
+#if MODLET_ENABLE_TCP
     if (argc == 4 && strcmp(argv[1], "tcp") == 0) {
         return serve_tcp(argv[2], argv[3]);
     }
+#endif
+#if MODLET_ENABLE_RTU
     if (argc == 4 && strcmp(argv[1], "serial") == 0) {
         return serve_serial(argv[2], argv[3]);
     }
+#endif
+#if MODLET_ENABLE_TCP && MODLET_ENABLE_RTU
     fprintf(stderr, "usage: %s tcp HOST PORT\n       %s serial PATH BAUD\n", argv[0], argv[0]);
+#elif MODLET_ENABLE_TCP
+    fprintf(stderr, "usage: %s tcp HOST PORT\n", argv[0]);
+#else
+    fprintf(stderr, "usage: %s serial PATH BAUD\n", argv[0]);
+#endif
     return 2;
 }

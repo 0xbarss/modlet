@@ -76,7 +76,7 @@ cmake --build build/fuzz --parallel
 Every push to `main` and pull request runs six CI jobs:
 
 1. **`test`**: Matrix of `gcc` and `clang` with `MODLET_SANITIZE` both `OFF` and `ON`.
-2. **`feature-matrix`**: Configures, builds, and runs linked probes for reduced client, server, RTU, and TCP configurations, including PDU-only builds and rejection of a client with no transport.
+2. **`feature-matrix`**: Configures, builds, and runs linked probes for reduced client, server, RTU, and TCP configurations. It also builds the client and server examples in single-transport configurations, including PDU-only builds and rejection of a client with no transport.
 3. **`lint`**: `clang-format --dry-run --Werror` across all C/H sources and `clang-tidy` (`clang-analyzer-*` as errors).
 4. **`fuzz-smoke`**: Builds Clang libFuzzer targets and runs `50,000` iterations per target from seed corpora.
 5. **`coverage`**: Builds with `--coverage -O0` and generates `gcovr` HTML/text reports over `src/`.

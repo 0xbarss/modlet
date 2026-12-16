@@ -370,6 +370,7 @@ static int run_suite(modlet_client_t *client) {
     return 0;
 }
 
+#if MODLET_ENABLE_TCP
 static int run_tcp(const char *host, const char *port_text) {
     modlet_posix_socket_t socket = {0};
     modlet_client_config_t config;
@@ -394,7 +395,9 @@ static int run_tcp(const char *host, const char *port_text) {
     modlet_posix_socket_close(&socket);
     return result;
 }
+#endif
 
+#if MODLET_ENABLE_RTU
 static int run_serial(const char *path, const char *baud_text) {
     modlet_posix_serial_t serial = {0};
     modlet_client_config_t config;
@@ -419,14 +422,25 @@ static int run_serial(const char *path, const char *baud_text) {
     modlet_posix_serial_close(&serial);
     return result;
 }
+#endif
 
 int main(int argc, char **argv) {
+#if MODLET_ENABLE_TCP
     if (argc == 4 && strcmp(argv[1], "tcp") == 0) {
         return run_tcp(argv[2], argv[3]);
     }
+#endif
+#if MODLET_ENABLE_RTU
     if (argc == 4 && strcmp(argv[1], "serial") == 0) {
         return run_serial(argv[2], argv[3]);
     }
+#endif
+#if MODLET_ENABLE_TCP && MODLET_ENABLE_RTU
     fprintf(stderr, "usage: %s tcp HOST PORT\n       %s serial PATH BAUD\n", argv[0], argv[0]);
+#elif MODLET_ENABLE_TCP
+    fprintf(stderr, "usage: %s tcp HOST PORT\n", argv[0]);
+#else
+    fprintf(stderr, "usage: %s serial PATH BAUD\n", argv[0]);
+#endif
     return 2;
 }

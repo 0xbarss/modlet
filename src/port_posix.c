@@ -2,7 +2,7 @@
 
 #include "modlet/modlet.h"
 
-#if MODLET_ENABLE_CLIENT || (MODLET_ENABLE_RTU && MODLET_ENABLE_SERVER)
+#if MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP))
 #include <time.h>
 #endif
 
@@ -31,7 +31,7 @@
 #include <sys/types.h>
 #endif
 
-#if MODLET_ENABLE_CLIENT || (MODLET_ENABLE_RTU && MODLET_ENABLE_SERVER)
+#if MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP))
 u32 modlet_posix_clock(void *ctx) {
     struct timespec ts;
 
