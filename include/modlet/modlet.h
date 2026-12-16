@@ -481,7 +481,8 @@ typedef enum modlet_client_state {
     MODLET_CLIENT_SENDING,
     MODLET_CLIENT_WAITING,
     MODLET_CLIENT_COMPLETE,
-    MODLET_CLIENT_FAILED
+    MODLET_CLIENT_FAILED,
+    MODLET_CLIENT_CANCELLED
 } modlet_client_state_t;
 
 typedef struct modlet_client_config {
@@ -522,16 +523,22 @@ typedef struct modlet_client {
    A zero timeout disables the deadline. */
 modlet_err_t modlet_client_init(modlet_client_t *client, const modlet_client_config_t *config);
 
-/* Encode a request PDU and begin a transaction. start is accepted from IDLE,
-   COMPLETE, and FAILED. The transaction ID is used only for TCP framing. */
+/* Encode a request PDU and begin a transaction. start is accepted from IDLE or
+   any terminal state. The transaction ID is used only for TCP framing. */
 modlet_err_t modlet_client_start(modlet_client_t *client, u16 transaction_id,
                                  const modlet_pdu_t *request);
+
+/* Stop an active transaction without further transport I/O. Cancellation is
+   local only; bytes already sent cannot be recalled. Returns MODLET_ERR_STATE
+   unless the client is SENDING or WAITING. */
+modlet_err_t modlet_client_cancel(modlet_client_t *client);
 
 /* Advance the transaction without blocking. Returns MODLET_OK while pending or
    after a normal response, MODLET_ERR_EXCEPTION after an exception response,
    and another negative status after a transport, framing, or deadline failure.
    The state is COMPLETE after a normal or exception response and FAILED after
-   an error. This call returns MODLET_ERR_STATE when no transaction is active. */
+   an error. Cancellation transitions to CANCELLED. This call returns
+   MODLET_ERR_STATE when no transaction is active. */
 modlet_err_t modlet_client_poll(modlet_client_t *client);
 
 modlet_client_state_t modlet_client_state(const modlet_client_t *client);

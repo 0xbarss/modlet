@@ -97,29 +97,21 @@ Optional Edge Layer (libmodlet_posix.a):
 `modlet_client_t` drives one transaction at a time using non-blocking `modlet_client_poll` calls:
 
 ```text
-                    modlet_client_start()
-       ┌──────────────────────────────────────────────┐
-       │                                              ▼
-┌──────┴─────┐  start()   ┌─────────────┐  tx done  ┌─────────────┐
-│    IDLE    ├───────────►│   SENDING   ├──────────►│   WAITING   │
-└────────────┘            └──────┬──────┘           └──────┬──────┘
-                                 │  │                      │
-         RTU broadcast (unit 0)  │  │ transport/timeout    │ valid matching
-         tx complete             │  │ error                │ response/exception
-                                 │  ▼                      ▼
-                                 │ ┌─────────────┐  ┌─────────────┐
-                                 │ │   FAILED    │  │  COMPLETE   │
-                                 │ └──────┬──────┘  └──────┬──────┘
-                                 │        │                │
-                                 └────────┼────────────────┘
-                                          │
-                                          ▼
-                                 (restart via start())
+IDLE --start()--> SENDING --transmit complete--> WAITING --response--> COMPLETE
+                     |                              |
+                     +--timeout/error--> FAILED     +--timeout/error--> FAILED
+                     +--cancel()-------> CANCELLED  +--cancel()-------> CANCELLED
+                     +--RTU broadcast--> COMPLETE
+
+COMPLETE, FAILED, CANCELLED --start()--> SENDING
 ```
 
 ### Key State Machine Invariants
 
-- **Deadline tracking**: `started_ms` is captured in `modlet_client_start`. If `timeout_ms != 0`, `modlet_client_poll` checks `(u32)(now - started_ms) >= timeout_ms` using unsigned wraparound-safe arithmetic.
+- **Deadline tracking**: `started_ms` is captured in `modlet_client_start`, so the deadline covers both sending and waiting. If `timeout_ms != 0`, `modlet_client_poll` checks `(u32)(now - started_ms) >= timeout_ms` using unsigned wraparound-safe arithmetic; zero disables the deadline.
+- **Cancellation**: `modlet_client_cancel` is accepted only in `SENDING` or `WAITING`, performs no transport I/O, and transitions to `CANCELLED`. It does not retract a partial or complete request or cancel server-side work.
+- **Restart and retry**: `start` is accepted from `IDLE`, `COMPLETE`, `FAILED`, or `CANCELLED`. The client never retries automatically. A timeout or cancellation after transmission begins leaves the outcome of a write unknown; retry policy belongs to the caller.
+- **Late responses**: TCP transaction IDs distinguish old responses only when the caller uses a different ID; avoid reusing an ID while a response from its earlier request may still arrive. RTU has no transaction ID, so a late response with the same unit and function code can complete a later transaction. The caller must drain or quarantine stale input before restarting an RTU transaction when that ambiguity matters.
 - **RTU broadcast (`framing == MODLET_CLIENT_RTU && unit == 0`)**: After all bytes of `tx` are written, the client transitions directly from `MODLET_CLIENT_SENDING` to `MODLET_CLIENT_COMPLETE` with an empty response (`{NULL, 0}`) instead of entering `MODLET_CLIENT_WAITING`.
 - **Response correlation**:
   - **TCP**: Discards frames whose `transaction_id`, `unit`, or function code (normal or `expected | 0x80`) do not match the outstanding request.

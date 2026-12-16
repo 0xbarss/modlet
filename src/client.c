@@ -197,6 +197,20 @@ modlet_err_t modlet_client_start(modlet_client_t *client, u16 transaction_id,
     return MODLET_OK;
 }
 
+modlet_err_t modlet_client_cancel(modlet_client_t *client) {
+    if (client == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (client->state != MODLET_CLIENT_SENDING && client->state != MODLET_CLIENT_WAITING) {
+        return MODLET_ERR_STATE;
+    }
+
+    client->response.data = NULL;
+    client->response.len = 0;
+    client->state = MODLET_CLIENT_CANCELLED;
+    return MODLET_OK;
+}
+
 modlet_err_t modlet_client_poll(modlet_client_t *client) {
     usize written;
     usize remaining;

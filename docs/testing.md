@@ -43,7 +43,7 @@ The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and buil
 | `server` | [tests/test_server.c](../tests/test_server.c) | Dispatch, exception mapping, scratch isolation, pre-callback write buffer checks, FC `16` read-mask-write semantics, and FC `2B`/`0E` table validation and continuation. |
 | `rtu` | [tests/test_rtu.c](../tests/test_rtu.c) | RTU ADU encode/decode, CRC verification, unit limits (`0..247`). |
 | `tcp` | [tests/test_tcp.c](../tests/test_tcp.c) | TCP ADU encode/decode, MBAP validation, fragmented/coalesced stream parsing. |
-| `client` | [tests/test_client.c](../tests/test_client.c) | Non-blocking TCP/RTU lifecycles, unit/function matching, RTU broadcast, timeouts. |
+| `client` | [tests/test_client.c](../tests/test_client.c) | Non-blocking TCP/RTU lifecycles, unit/function matching, RTU broadcast, total and disabled deadlines, cancellation, restart, and late-response correlation. |
 | `port` | [tests/test_port.c](../tests/test_port.c) | POSIX monotonic clock, loopback TCP, PTY serial framing and overflow discard. |
 
 ---

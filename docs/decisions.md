@@ -84,3 +84,12 @@ This document records the key architectural and protocol decisions in `modlet`, 
   unreleased changes as they are made keeps release notes grounded in shipped work.
 - **Trade-off**: Version numbers are assigned at release time; the changelog does not claim that
   unreleased changes are already part of a published release.
+
+## 13. Client Timeout, Cancellation, and Retry Semantics
+
+- **Decision**:
+  - The configured timeout is a total deadline starting at `modlet_client_start`; it includes sending and response waiting. A zero timeout disables the deadline.
+  - Cancellation is local only: `modlet_client_cancel` transitions an active transaction to `MODLET_CLIENT_CANCELLED` without more transport I/O. It cannot retract transmitted bytes or stop server-side processing.
+  - No automatic retry is performed. Callers may restart from terminal states but own the ambiguity and duplicate-effect policy.
+  - TCP late responses are correlated by transaction ID, unit, and function; callers should not reuse an ID while an old response can arrive. RTU cannot distinguish a late matching response from the current transaction, so the caller owns stale-input draining/quarantine.
+- **Rationale**: A timeout or local cancellation cannot determine whether a peer already executed a request, especially a write. RTU has no transaction identifier, and adding retries or transport flushing in the core would make unsafe assumptions about application semantics and port behavior.
