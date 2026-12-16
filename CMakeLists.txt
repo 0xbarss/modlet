@@ -63,6 +63,12 @@ target_compile_definitions(modlet PUBLIC
 )
 target_link_libraries(modlet PRIVATE modlet_build_options)
 
+option(MODLET_BUILD_BENCHMARKS "Build standalone codec benchmarks" OFF)
+if(MODLET_BUILD_BENCHMARKS)
+  add_executable(modlet_bench benchmarks/bench_codecs.c)
+  target_link_libraries(modlet_bench PRIVATE modlet modlet_build_options)
+endif()
+
 option(MODLET_FUZZ "Build Clang libFuzzer harnesses" OFF)
 if(MODLET_FUZZ)
   if(NOT CMAKE_C_COMPILER_ID MATCHES "Clang")

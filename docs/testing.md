@@ -21,9 +21,27 @@ cmake --build build/san --parallel
 ctest --test-dir build/san --output-on-failure
 ```
 
+## 2. Reproducible Benchmarks (`benchmarks/`)
+
+The standalone benchmark executable measures read-register request/response round-trips and, when enabled, RTU CRC/ADU and TCP ADU round-trips. It reports process CPU time, operations per second, and a checksum as CSV; the fixed inputs and workload make runs comparable. Timings include benchmark-loop and checksum overhead and should only be compared on the same machine and toolchain. There is no performance pass/fail threshold.
+
+Run the CI workload from a clean checkout:
+
+```bash
+cmake -S . -B build/bench \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=gcc \
+  -DBUILD_TESTING=OFF \
+  -DMODLET_BUILD_BENCHMARKS=ON
+cmake --build build/bench --target modlet_bench --parallel
+./build/bench/modlet_bench 100000 5
+```
+
+The two optional arguments are iterations per repetition and the repetition count; defaults are `100000` and `5`. The CI job runs on `ubuntu-24.04` and uploads its CSV output with the exact configure/build/run commands, commit SHA, OS details, CPU information, CMake version, GCC version, and kernel information. Record the same metadata when collecting local results. This records the environment and workload but does not make different CPUs or compiler versions directly comparable.
+
 ---
 
-## 2. Unit Test Suites (`tests/`)
+## 3. Unit Test Suites (`tests/`)
 
 The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and builds 17 standalone test executables with `-Wall -Wextra -Wpedantic -Werror`:
 
@@ -49,7 +67,7 @@ The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and buil
 
 ---
 
-## 3. Fuzz Testing (`fuzz/`)
+## 4. Fuzz Testing (`fuzz/`)
 
 Three Clang libFuzzer harnesses run with `-fsanitize=fuzzer,address,undefined`:
 
@@ -65,20 +83,21 @@ cmake --build build/fuzz --parallel
 
 ---
 
-## 4. Interoperability Testing (`interop/`)
+## 5. Interoperability Testing (`interop/`)
 
 [interop/run_interop.py](../interop/run_interop.py) pairs the `modlet_interop` C binary ([interop/modlet_interop.c](../interop/modlet_interop.c)) against `pymodbus[serial]==3.16.3` (pinned in [interop/requirements.txt](../interop/requirements.txt)) over both TCP sockets and POSIX PTY serial pairs, testing `modlet` as both client and server across supported function codes, including FC `16` mask writes and FC `2B`/`0E` basic, regular, extended, and specific reads.
 
 ---
 
-## 5. CI Pipeline (`.github/workflows/ci.yml`)
+## 6. CI Pipeline (`.github/workflows/ci.yml`)
 
-Every push to `main` and pull request runs seven CI jobs:
+Every push to `main` and pull request runs eight CI jobs:
 
 1. **`test`**: Matrix of `gcc` and `clang` with `MODLET_SANITIZE` both `OFF` and `ON`.
 2. **`feature-matrix`**: Configures, builds, and runs linked probes for reduced client, server, RTU, and TCP configurations. It also builds the client and server examples in single-transport configurations, including PDU-only builds and rejection of a client with no transport.
 3. **`lint`**: `clang-format --dry-run --Werror` across all C/H sources and `clang-tidy` (`clang-analyzer-*` as errors).
 4. **`gcc-analyzer`**: Builds the portable core library with GCC's `-fanalyzer`, complementing Clang static analysis while avoiding platform-adapter ownership diagnostics.
-5. **`fuzz-smoke`**: Builds Clang libFuzzer targets and runs `50,000` iterations per target from seed corpora.
-6. **`coverage`**: Builds with `--coverage -O0` and generates `gcovr` HTML/text reports over `src/`.
-7. **`arm`**: Cross-compiles `libmodlet.a` with `arm-none-eabi-gcc` (`-mcpu=cortex-m0plus -mthumb -Os`) to verify bare-metal portability and code/data footprint.
+5. **`benchmarks`**: Builds the opt-in Release benchmark with GCC on `ubuntu-24.04`, runs a fixed `100,000` iterations over five repetitions, and uploads CSV results plus environment metadata. Results are informational and have no timing threshold.
+6. **`fuzz-smoke`**: Builds Clang libFuzzer targets and runs `50,000` iterations per target from seed corpora.
+7. **`coverage`**: Builds with `--coverage -O0` and generates `gcovr` HTML/text reports over `src/`.
+8. **`arm`**: Cross-compiles `libmodlet.a` with `arm-none-eabi-gcc` (`-mcpu=cortex-m0plus -mthumb -Os`) to verify bare-metal portability and code/data footprint.
