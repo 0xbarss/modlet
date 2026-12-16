@@ -150,7 +150,8 @@ install(FILES
   "${CMAKE_CURRENT_BINARY_DIR}/modletConfigVersion.cmake"
   DESTINATION "${MODLET_CMAKE_INSTALL_DIR}"
 )
-install(FILES LICENSE README.md CHANGELOG.md docs/api.md docs/benchmarks.md docs/releases.md
+install(FILES LICENSE README.md CHANGELOG.md docs/api.md docs/benchmarks.md
+  docs/compatibility.md docs/releases.md
   DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/modlet"
 )
 

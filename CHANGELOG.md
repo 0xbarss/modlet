@@ -4,6 +4,7 @@
 
 ### Added
 
+- Documented source/API and wire-compatibility guarantees, versioning, and deprecation rules.
 - Default-on CMake and public compile-time switches for independent client, server, RTU, and TCP
   selection, with adapter exclusion and configuration-matrix tests.
 - Client transaction cancellation with an explicit `CANCELLED` state and documented timeout,

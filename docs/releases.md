@@ -2,7 +2,9 @@
 
 Release tags use `vMAJOR.MINOR.PATCH` and must match the CMake project version in
 `CMakeLists.txt`. Update the version and [changelog](../CHANGELOG.md) before tagging. The
-`release.yml` workflow rejects tags that do not match the configured version.
+`release.yml` workflow rejects tags that do not match the configured version. See the
+[compatibility policy](compatibility.md) for source/API and wire-compatibility guarantees,
+versioning, and deprecation rules.
 
 Push an annotated tag to build and publish a release:
 
