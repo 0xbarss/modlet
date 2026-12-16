@@ -57,3 +57,9 @@ This document records the key architectural and protocol decisions in `modlet`, 
 - **Decision**: FC `17` dispatch requires the existing `read_holding_registers` and `write_multiple_registers` callbacks, invokes the write callback before the read callback, and checks `cap >= 2 + 2 * read_quantity` before invoking either callback.
 - **Rationale**: Reusing the existing callbacks keeps the public callback table unchanged, and an application that already serves FC `03` and FC `10` automatically supports FC `17`. The protocol defines the write-then-read ordering; pre-validating the response size avoids applying a write and then failing to answer with `MODLET_ERR_BUFFER_TOO_SMALL`.
 - **Trade-off**: The two callbacks are not a single atomic operation. If the read callback fails after the write succeeds, the write remains applied and the server returns an exception. Applications that need atomicity can implement both callbacks over the same application state.
+
+## 10. FC 2B/0E Device Identification as an Application Table
+
+- **Decision**: FC `2B`/`0E` is served from an application-provided `modlet_device_id_t` table of `{id, length, const u8 *value}` objects, sorted by object ID, referenced from `modlet_server_callbacks_t.device_id`. The protocol core does not allocate, copy, or own object values, and does not use `server->scratch`.
+- **Rationale**: Device identification data is product-specific and often lives in flash or static application storage. A table keeps the core allocation-free, makes the supported object set explicit, and lets the server enforce object ordering, conformity-level and reserved-ID rules, and the `MODLET_MAX_PDU` limit without a per-object callback.
+- **Trade-off**: The table and every value must remain valid for the server's lifetime. Applications that generate identification data dynamically must maintain that storage themselves. A missing or malformed table returns exception `01` or `04` rather than synthesizing data.

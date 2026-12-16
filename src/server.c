@@ -1,6 +1,7 @@
 #include "types.h"
 
 #include "modlet/modlet.h"
+#include "validate.h"
 
 static u8 request_exception_code(modlet_err_t status) {
     switch (status) {
@@ -273,6 +274,128 @@ static modlet_err_t process_read_write_registers(modlet_server_t *server, u8 fun
     return modlet_read_write_registers_response_encode(&response, buf, cap, len);
 }
 
+static int device_id_table_valid(const modlet_device_id_t *device_id) {
+    u8 previous_id = 0u;
+    u8 i;
+
+    if (device_id->conformity < MODLET_DEVID_BASIC ||
+        device_id->conformity > MODLET_DEVID_EXTENDED) {
+        return 0;
+    }
+    for (i = 0u; i < device_id->count; i++) {
+        const modlet_device_id_object_t *object = &device_id->objects[i];
+
+        if (object->length == 0u || object->length > MODLET_MAX_DEVICE_ID_OBJECT_LENGTH ||
+            object->value == NULL ||
+            !modlet_device_id_object_allowed(MODLET_DEVID_EXTENDED, object->id) ||
+            (object->id >= MODLET_DEVID_VENDOR_URL &&
+             object->id <= MODLET_DEVID_USER_APPLICATION_NAME &&
+             device_id->conformity < MODLET_DEVID_REGULAR) ||
+            (object->id >= 0x80u && device_id->conformity < MODLET_DEVID_EXTENDED) ||
+            (i > 0u && object->id <= previous_id)) {
+            return 0;
+        }
+        previous_id = object->id;
+    }
+    return 1;
+}
+
+static modlet_err_t process_read_device_id(modlet_server_t *server, u8 function,
+                                           const modlet_pdu_t *request, u8 *buf, usize cap,
+                                           usize *len) {
+    modlet_read_device_id_request_t decoded;
+    modlet_read_device_id_response_t response;
+    const modlet_device_id_t *device_id;
+    const modlet_device_id_object_t *objects;
+    usize used;
+    u8 start = 0u;
+    u8 sent = 0u;
+    u8 more_follows = 0u;
+    u8 next_object_id = 0u;
+    u8 level;
+    u8 i;
+    u8 j;
+    modlet_err_t status;
+
+    status = modlet_read_device_id_request_decode(request->data, request->len, &decoded);
+    if (status != MODLET_OK) {
+        return respond_request_error(function, status, buf, cap, len);
+    }
+
+    device_id = server->callbacks.device_id;
+    if (device_id == NULL || device_id->objects == NULL || device_id->count == 0u) {
+        return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
+    }
+    if (!device_id_table_valid(device_id)) {
+        return respond_exception(function, MODLET_EXC_SERVER_DEVICE_FAILURE, buf, cap, len);
+    }
+    objects = device_id->objects;
+    level = device_id->conformity;
+    if (!modlet_device_id_object_allowed(decoded.read_code, decoded.object_id)) {
+        return respond_exception(function, MODLET_EXC_ILLEGAL_DATA_ADDRESS, buf, cap, len);
+    }
+    for (i = 0u; i < device_id->count; i++) {
+        if (objects[i].id == decoded.object_id) {
+            break;
+        }
+    }
+    if (i == device_id->count) {
+        return respond_exception(function, MODLET_EXC_ILLEGAL_DATA_ADDRESS, buf, cap, len);
+    }
+    start = i;
+
+    if (cap < 7u) {
+        return MODLET_ERR_BUFFER_TOO_SMALL;
+    }
+
+    /* Objects before start stay unsent; objects after the read-code range are
+       not part of this stream. Stop at the response limit and continue with
+       more_follows and next_object_id. */
+    used = 7u;
+    for (j = start; j < device_id->count; j++) {
+        const modlet_device_id_object_t *object = &objects[j];
+
+        if (!modlet_device_id_object_allowed(decoded.read_code, object->id)) {
+            break;
+        }
+        if (object->length == 0u || object->length > MODLET_MAX_DEVICE_ID_OBJECT_LENGTH ||
+            object->value == NULL) {
+            return respond_exception(function, MODLET_EXC_SERVER_DEVICE_FAILURE, buf, cap, len);
+        }
+        if (2u + (usize)object->length > MODLET_MAX_PDU - used) {
+            more_follows = 0xFFu;
+            next_object_id = object->id;
+            break;
+        }
+        if (2u + (usize)object->length > cap - used) {
+            if (sent == 0u) {
+                return MODLET_ERR_BUFFER_TOO_SMALL;
+            }
+            more_follows = 0xFFu;
+            next_object_id = object->id;
+            break;
+        }
+        used += 2u + (usize)object->length;
+        sent++;
+        if (decoded.read_code == MODLET_DEVID_SPECIFIC) {
+            break;
+        }
+    }
+    if (sent == 0u) {
+        return respond_exception(function, MODLET_EXC_ILLEGAL_DATA_ADDRESS, buf, cap, len);
+    }
+
+    response.function = function;
+    response.mei = MODLET_MEI_READ_DEVICE_IDENTIFICATION;
+    response.read_code = decoded.read_code;
+    response.conformity = (u8)(MODLET_DEVID_INDIVIDUAL_ACCESS | level);
+    response.more_follows = more_follows;
+    response.next_object_id = next_object_id;
+    response.count = sent;
+    response.objects = &objects[start];
+    return modlet_read_device_id_response_encode(&response, buf, cap, len);
+}
+
 modlet_err_t modlet_server_init(modlet_server_t *server,
                                 const modlet_server_callbacks_t *callbacks) {
     if (server == NULL || callbacks == NULL) {
@@ -321,6 +444,8 @@ modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *
         return process_write_multiple_registers(server, function, request, buf, cap, len);
     case MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS:
         return process_read_write_registers(server, function, request, buf, cap, len);
+    case MODLET_FC_READ_DEVICE_IDENTIFICATION:
+        return process_read_device_id(server, function, request, buf, cap, len);
     default:
         return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
     }

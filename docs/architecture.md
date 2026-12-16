@@ -59,8 +59,9 @@ Optional Edge Layer (libmodlet_posix.a):
    - `modlet_reader_t` and `modlet_writer_t` carry position, capacity, and a sticky `modlet_err_t` status (`MODLET_ERR_TRUNCATED` on read underrun, `MODLET_ERR_BUFFER_TOO_SMALL` on write overflow).
    - Once an error occurs, subsequent cursor reads/writes become no-ops and preserve the first error.
 3. **PDU Codecs (`src/pdu_*.c`, `src/validate.c`)**
-   - Pure encode/decode functions for FC `01`, `02`, `03`, `04`, `05`, `06`, `0F`, `10`, `17`, and exception PDUs.
+   - Pure encode/decode functions for FC `01`, `02`, `03`, `04`, `05`, `06`, `0F`, `10`, `17`, `2B`/`0E`, and exception PDUs.
    - Enforces function-specific quantity limits (`MODLET_MAX_READ_COILS`, `MODLET_MAX_READ_REGISTERS`, `MODLET_MAX_WRITE_COILS`, `MODLET_MAX_WRITE_REGISTERS`, `MODLET_MAX_FC17_WRITE_REGISTERS`) and 16-bit address wraparound checks (`modlet_address_range_valid`).
+   - Validates FC `2B`/`0E` MEI type, read code, object-ID ranges (`modlet_device_id_object_allowed`), object lengths, count, and the `MODLET_MAX_PDU` response limit.
 4. **ADU Framing (`src/rtu.c`, `src/tcp.c`)**
    - Wraps/unwraps PDUs with RTU (1-byte unit + 2-byte little-endian CRC) or TCP (6-byte MBAP header + 1-byte unit).
    - `modlet_tcp_parser_t` provides incremental, zero-allocation stream parsing for fragmented or coalesced TCP reads.
@@ -82,6 +83,7 @@ Optional Edge Layer (libmodlet_posix.a):
 - `modlet_pdu_t` holds `{ const u8 *data; usize len; }` and never owns the underlying bytes.
 - Decoded RTU/TCP ADU views point directly into the caller's frame buffer or `modlet_tcp_parser_t.buffer` and remain valid only until that buffer is mutated, compacted, or reinitialized.
 - `modlet_client_response` exposes a view into the client's internal `rx` storage, valid until the next `modlet_client_start` or `modlet_client_init`.
+- FC `2B`/`0E` device identification values remain application-owned: the server callbacks table stores only a `const modlet_device_id_t *`, and responses copy bytes directly into the caller's output buffer without allocation or retention.
 
 ### Threading & Reentrancy
 - There are no internal mutexes and no global mutable state.
@@ -133,4 +135,4 @@ Optional Edge Layer (libmodlet_posix.a):
 2. **PDU decoding**: Validates length, function code, quantity bounds, and 16-bit address range. Mapping errors produce Modbus exception PDUs (`01`, `02`, or `03`) via `respond_request_error`.
 3. **Callback lookup**: If the corresponding callback pointer in `modlet_server_callbacks_t` is `NULL`, responds with `MODLET_EXC_ILLEGAL_FUNCTION` (`01`).
 4. **Response buffer pre-validation (writes)**: Before invoking any write callback (`05`, `06`, `0F`, `10`), verifies `cap >= 5u`. For FC `17`, verifies `cap >= 2 + 2 * read_quantity` before the write callback. This prevents a write callback from mutating coils or registers when the server would subsequently fail to encode the response with `MODLET_ERR_BUFFER_TOO_SMALL`.
-5. **Callback execution & response encoding**: Invokes the callback using `server->scratch` (for reads/multiple writes), maps callback errors (`MODLET_ERR_ADDRESS` -> `02`, `MODLET_ERR_VALUE` -> `03`, other -> `04`), or encodes the normal response PDU. FC `17` requires both `read_holding_registers` and `write_multiple_registers` and calls the write callback before the read callback.
+5. **Callback execution & response encoding**: Invokes the callback using `server->scratch` (for reads/multiple writes), maps callback errors (`MODLET_ERR_ADDRESS` -> `02`, `MODLET_ERR_VALUE` -> `03`, other -> `04`), or encodes the normal response PDU. FC `17` requires both `read_holding_registers` and `write_multiple_registers` and calls the write callback before the read callback. FC `2B`/`0E` reads directly from the application-owned `modlet_device_id_t` table (no scratch storage), emits objects from the requested ID onward, and sets `more_follows` / `next_object_id` when the response reaches `MODLET_MAX_PDU` or the caller's capacity.

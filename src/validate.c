@@ -32,6 +32,20 @@ int modlet_address_range_valid(u16 start, u16 quantity) {
     return (u32)start + (u32)quantity <= 0x10000u;
 }
 
+int modlet_device_id_object_allowed(u8 read_code, u8 object_id) {
+    switch (read_code) {
+    case MODLET_DEVID_BASIC:
+        return object_id <= MODLET_DEVID_MAJOR_MINOR_REVISION;
+    case MODLET_DEVID_REGULAR:
+        return object_id <= MODLET_DEVID_USER_APPLICATION_NAME;
+    case MODLET_DEVID_EXTENDED:
+    case MODLET_DEVID_SPECIFIC:
+        return object_id <= MODLET_DEVID_USER_APPLICATION_NAME || object_id >= 0x80u;
+    default:
+        return 0;
+    }
+}
+
 usize modlet_bit_byte_count(u16 quantity) {
     return ((usize)quantity + 7u) / 8u;
 }

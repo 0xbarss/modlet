@@ -8,13 +8,32 @@
 #include <time.h>
 
 #define POINTS 64u
-#define REQUESTS 15u
+#define REQUESTS 20u
 #define INTEROP_UNIT 1u
 
 static const u8 initial_coils[16] = {1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1};
 static const u8 initial_discrete[16] = {0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0};
 static const u16 initial_holding[4] = {100u, 200u, 300u, 400u};
 static const u16 initial_input[4] = {500u, 600u, 700u, 800u};
+
+static const u8 id_vendor[] = "modlet";
+static const u8 id_product[] = "modlet-interop";
+static const u8 id_revision[] = "1.0.0";
+static const u8 id_url[] = "https://example.com/modlet";
+static const u8 id_product_name[] = "modlet interop server";
+static const u8 id_model[] = "interop";
+static const u8 id_application[] = "interop";
+static const modlet_device_id_object_t id_objects[] = {
+    {MODLET_DEVID_VENDOR_NAME, 6u, id_vendor},
+    {MODLET_DEVID_PRODUCT_CODE, 14u, id_product},
+    {MODLET_DEVID_MAJOR_MINOR_REVISION, 5u, id_revision},
+    {MODLET_DEVID_VENDOR_URL, 26u, id_url},
+    {MODLET_DEVID_PRODUCT_NAME, 21u, id_product_name},
+    {MODLET_DEVID_MODEL_NAME, 7u, id_model},
+    {MODLET_DEVID_USER_APPLICATION_NAME, 7u, id_application},
+};
+static const modlet_device_id_t interop_device_id = {
+    id_objects, (u8)(sizeof(id_objects) / sizeof(id_objects[0])), MODLET_DEVID_EXTENDED};
 
 static void sleep_ms(long ms) {
     struct timespec ts;
@@ -323,9 +342,73 @@ static int expect_exception(modlet_client_t *client, u8 function, u16 start, u16
     return 0;
 }
 
+static int read_device_id(modlet_client_t *client, u8 read_code, u8 object_id,
+                          const u8 *expected_ids, u8 expected_count) {
+    u8 req_buf[8];
+    usize req_len;
+    modlet_read_device_id_request_t request;
+    modlet_read_device_id_response_t response;
+    modlet_device_id_object_t objects[8];
+    modlet_pdu_t pdu;
+    modlet_pdu_t out;
+    modlet_err_t err;
+    u8 i;
+    u8 j;
+
+    request.function = MODLET_FC_READ_DEVICE_IDENTIFICATION;
+    request.mei = MODLET_MEI_READ_DEVICE_IDENTIFICATION;
+    request.read_code = read_code;
+    request.object_id = object_id;
+    err = modlet_read_device_id_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode read device identification request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &out);
+    if (err != MODLET_OK) {
+        return fail("read device identification transaction");
+    }
+    err = modlet_read_device_id_response_decode(out.data, out.len, &response, objects, 8u);
+    if (err != MODLET_OK || response.function != request.function ||
+        response.read_code != read_code || response.count != expected_count) {
+        return fail("read device identification response mismatch");
+    }
+    if ((response.conformity & 0x7Fu) < MODLET_DEVID_BASIC ||
+        (response.conformity & 0x7Fu) > MODLET_DEVID_EXTENDED) {
+        return fail("read device identification conformity mismatch");
+    }
+    for (i = 0; i < expected_count; i++) {
+        if (objects[i].id != expected_ids[i]) {
+            return fail("read device identification object id mismatch");
+        }
+        for (j = 0; j < sizeof(id_objects) / sizeof(id_objects[0]); j++) {
+            if (id_objects[j].id == objects[i].id) {
+                if (objects[i].length != id_objects[j].length ||
+                    memcmp(objects[i].value, id_objects[j].value, objects[i].length) != 0) {
+                    return fail("read device identification object value mismatch");
+                }
+                break;
+            }
+        }
+        if (j == sizeof(id_objects) / sizeof(id_objects[0])) {
+            return fail("read device identification unknown object");
+        }
+    }
+    if (response.more_follows != 0u || response.next_object_id != 0u) {
+        return fail("read device identification continuation mismatch");
+    }
+    printf("ok: fc2b read device identification code=%u object=%u count=%u\n", (unsigned)read_code,
+           (unsigned)object_id, (unsigned)expected_count);
+    return 0;
+}
+
 static int run_client_suite(modlet_client_t *client) {
     static const u8 written_coils[10] = {0, 1, 1, 0, 1, 0, 0, 1, 1, 0};
     static const u16 written_registers[3] = {9u, 8u, 7u};
+    static const u8 basic_ids[3] = {0u, 1u, 2u};
+    static const u8 regular_ids[7] = {0u, 1u, 2u, 3u, 4u, 5u, 6u};
+    static const u8 specific_ids[1] = {4u};
     u16 holding[4];
     u8 off = 0;
 
@@ -364,6 +447,13 @@ static int run_client_suite(modlet_client_t *client) {
             read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 4u, rw_expected)) {
             return 1;
         }
+    }
+    if (read_device_id(client, MODLET_DEVID_BASIC, MODLET_DEVID_VENDOR_NAME, basic_ids, 3u) ||
+        read_device_id(client, MODLET_DEVID_REGULAR, MODLET_DEVID_VENDOR_NAME, regular_ids, 7u) ||
+        read_device_id(client, MODLET_DEVID_SPECIFIC, MODLET_DEVID_PRODUCT_NAME, specific_ids,
+                       1u) ||
+        read_device_id(client, MODLET_DEVID_EXTENDED, MODLET_DEVID_VENDOR_NAME, regular_ids, 7u)) {
+        return 1;
     }
     return expect_exception(client, MODLET_FC_READ_HOLDING_REGISTERS, 1000u, 1u, 2u);
 }
@@ -496,6 +586,7 @@ static modlet_err_t server_init(modlet_server_t *server, server_data_t *data) {
     callbacks.write_single_register = server_write_single_register;
     callbacks.write_multiple_coils = server_write_multiple_coils;
     callbacks.write_multiple_registers = server_write_multiple_registers;
+    callbacks.device_id = &interop_device_id;
     return modlet_server_init(server, &callbacks);
 }
 

@@ -39,7 +39,7 @@ is intentionally smaller than libraries that implement every Modbus function cod
 ## Features
 
 - C99 core with no `malloc`, no global mutable state, and no I/O.
-- Function codes 01, 02, 03, 04, 05, 06, 0F, 10, and 17.
+- Function codes 01, 02, 03, 04, 05, 06, 0F, 10, 17, and 2B/0E.
 - Server role that decodes requests, validates them, calls application callbacks, and returns
   normal or exception responses.
 - Non-blocking client with injected transport and clock; TCP matches transaction IDs, unit IDs,
@@ -191,8 +191,9 @@ ctest --test-dir build/sanitize --output-on-failure
 ## Examples
 
 The examples expose unit 1 with 16 coils, discrete inputs, holding registers, and input
-registers. The server handles one connection (TCP) or exits after 5 seconds of serial idle
-time. The client exercises all nine supported function codes against it.
+registers. The server also serves a small device identification table through FC `2B`/`0E`. The
+server handles one connection (TCP) or exits after 5 seconds of serial idle time. The client
+exercises all ten supported function codes against it.
 
 TCP, in two terminals:
 
@@ -224,7 +225,7 @@ Include `modlet/modlet.h`. All buffers and contexts are caller-owned.
 | API group | Main declarations |
 |---|---|
 | Common types | `modlet_err_t`, `modlet_pdu_t`, `u8`, `u16`, `u32`, `usize` |
-| PDU codecs | `modlet_read_bits_*`, `modlet_read_registers_*`, `modlet_write_single_*`, `modlet_write_multiple_*`, `modlet_read_write_registers_*` |
+| PDU codecs | `modlet_read_bits_*`, `modlet_read_registers_*`, `modlet_write_single_*`, `modlet_write_multiple_*`, `modlet_read_write_registers_*`, `modlet_read_device_id_*` |
 | Exceptions | `modlet_exception_response_encode`, `modlet_exception_response_decode` |
 | Server | `modlet_server_t`, `modlet_server_callbacks_t`, `modlet_server_init`, `modlet_server_process` |
 | RTU framing | `modlet_rtu_adu_encode`, `modlet_rtu_adu_decode`, `modlet_crc16` |
@@ -241,7 +242,7 @@ Measured on the v0.1 tree:
 
 | Check | Result |
 |---|---|
-| Unit tests | 14 suites, 206 tests, 916 assertions |
+| Unit tests | 15 suites, 238 tests |
 | Coverage (`src/`) | 89.3% lines, 99.1% functions, 78.4% branches |
 | pymodbus interoperability | 4/4 scenarios: client and server roles, TCP and serial |
 | Fuzzing | 3,000,000 libFuzzer executions across RTU, TCP, and PDU targets, zero findings |

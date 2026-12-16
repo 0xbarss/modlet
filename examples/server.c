@@ -18,6 +18,26 @@ typedef struct demo_data {
     u16 input[DEMO_POINTS];
 } demo_data_t;
 
+static const u8 demo_vendor[] = "modlet";
+static const u8 demo_product[] = "modlet-demo";
+static const u8 demo_revision[] = "0.1.0";
+static const u8 demo_url[] = "https://example.com/modlet";
+static const u8 demo_name[] = "modlet example server";
+static const u8 demo_model[] = "demo";
+static const u8 demo_app[] = "modlet";
+static const modlet_device_id_object_t demo_device_objects[] = {
+    {MODLET_DEVID_VENDOR_NAME, 6u, demo_vendor},
+    {MODLET_DEVID_PRODUCT_CODE, 11u, demo_product},
+    {MODLET_DEVID_MAJOR_MINOR_REVISION, 5u, demo_revision},
+    {MODLET_DEVID_VENDOR_URL, 26u, demo_url},
+    {MODLET_DEVID_PRODUCT_NAME, 21u, demo_name},
+    {MODLET_DEVID_MODEL_NAME, 4u, demo_model},
+    {MODLET_DEVID_USER_APPLICATION_NAME, 6u, demo_app},
+};
+static const modlet_device_id_t demo_device_id = {
+    demo_device_objects, (u8)(sizeof(demo_device_objects) / sizeof(demo_device_objects[0])),
+    MODLET_DEVID_EXTENDED};
+
 static void sleep_ms(long ms) {
     struct timespec ts;
 
@@ -148,6 +168,7 @@ static modlet_err_t server_init(modlet_server_t *server, demo_data_t *data) {
     callbacks.write_single_register = write_single_register;
     callbacks.write_multiple_coils = write_multiple_coils;
     callbacks.write_multiple_registers = write_multiple_registers;
+    callbacks.device_id = &demo_device_id;
     return modlet_server_init(server, &callbacks);
 }
 

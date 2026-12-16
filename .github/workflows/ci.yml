@@ -87,6 +87,7 @@ jobs:
           printf '\x00\x02\x00\x00\x00\x06\x01\x06\x00\x01\x00\x03' > "$corpus/tcp/write-single"
           printf '\x03\x00\x00\x00\x02' > "$corpus/pdu/read-holding"
           printf '\x06\x00\x01\x00\x03' > "$corpus/pdu/write-single"
+          printf '\x2b\x0e\x01\x00' > "$corpus/pdu/read-device-id"
           for name in rtu tcp pdu; do
             ./build/fuzz/fuzz_$name -runs=50000 -max_len=4096 -timeout=10 -print_final_stats=1 "$corpus/$name"
           done

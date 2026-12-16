@@ -23,6 +23,27 @@
 #define MODLET_FC_WRITE_MULTIPLE_COILS 0x0Fu
 #define MODLET_FC_WRITE_MULTIPLE_REGISTERS 0x10u
 #define MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS 0x17u
+#define MODLET_FC_READ_DEVICE_IDENTIFICATION 0x2Bu
+
+#define MODLET_MEI_READ_DEVICE_IDENTIFICATION 0x0Eu
+
+#define MODLET_DEVID_BASIC 0x01u
+#define MODLET_DEVID_REGULAR 0x02u
+#define MODLET_DEVID_EXTENDED 0x03u
+#define MODLET_DEVID_SPECIFIC 0x04u
+
+#define MODLET_DEVID_VENDOR_NAME 0x00u
+#define MODLET_DEVID_PRODUCT_CODE 0x01u
+#define MODLET_DEVID_MAJOR_MINOR_REVISION 0x02u
+#define MODLET_DEVID_VENDOR_URL 0x03u
+#define MODLET_DEVID_PRODUCT_NAME 0x04u
+#define MODLET_DEVID_MODEL_NAME 0x05u
+#define MODLET_DEVID_USER_APPLICATION_NAME 0x06u
+#define MODLET_DEVID_INDIVIDUAL_ACCESS 0x80u
+
+/* Response header is seven bytes and each object adds a two-byte prefix, so a
+   conforming response object value cannot exceed 244 bytes. */
+#define MODLET_MAX_DEVICE_ID_OBJECT_LENGTH 244u
 
 #define MODLET_COIL_OFF 0x0000u
 #define MODLET_COIL_ON 0xFF00u
@@ -222,6 +243,62 @@ modlet_read_write_registers_response_decode(const u8 *buf, usize len,
                                             modlet_read_write_registers_response_t *response,
                                             u16 *registers, usize cap);
 
+/* FC 2B/0E request PDU: function, MEI type, read device ID code, and object
+   ID. The read code is 1 (basic), 2 (regular), 3 (extended), or 4 (specific).
+   For codes 1 to 3, object_id is the first object to return; for code 4 it is
+   the only object to return. */
+typedef struct modlet_read_device_id_request {
+    u8 function;
+    u8 mei;
+    u8 read_code;
+    u8 object_id;
+} modlet_read_device_id_request_t;
+
+/* One device identification object. The value pointer is application-owned
+   and is not retained. Length is 1 to MODLET_MAX_DEVICE_ID_OBJECT_LENGTH. */
+typedef struct modlet_device_id_object {
+    u8 id;
+    u8 length;
+    const u8 *value;
+} modlet_device_id_object_t;
+
+/* FC 2B/0E response PDU: header fields and an array of objects. The objects
+   pointer is caller-owned and is not retained. more_follows is 0x00 or 0xFF;
+   when set, next_object_id must be a permitted ID greater than the last object. */
+typedef struct modlet_read_device_id_response {
+    u8 function;
+    u8 mei;
+    u8 read_code;
+    u8 conformity;
+    u8 more_follows;
+    u8 next_object_id;
+    u8 count;
+    const modlet_device_id_object_t *objects;
+} modlet_read_device_id_response_t;
+
+modlet_err_t modlet_read_device_id_request_encode(const modlet_read_device_id_request_t *request,
+                                                  u8 *buf, usize cap, usize *len);
+modlet_err_t modlet_read_device_id_request_decode(const u8 *buf, usize len,
+                                                  modlet_read_device_id_request_t *request);
+modlet_err_t modlet_read_device_id_response_encode(const modlet_read_device_id_response_t *response,
+                                                   u8 *buf, usize cap, usize *len);
+/* Decoded object values point into buf and remain valid while buf is valid. */
+modlet_err_t modlet_read_device_id_response_decode(const u8 *buf, usize len,
+                                                   modlet_read_device_id_response_t *response,
+                                                   modlet_device_id_object_t *objects, usize cap);
+
+/* Application-provided device identification table. The objects array must be
+   sorted by ascending object ID and must not contain the reserved IDs 0x07 to
+   0x7F. conformity is 1 (basic), 2 (regular), or 3 (extended), and each object
+   must be supported by that level; the server advertises individual access
+   in the response. Values and the array must remain valid for the server's
+   lifetime. */
+typedef struct modlet_device_id {
+    const modlet_device_id_object_t *objects;
+    u8 count;
+    u8 conformity;
+} modlet_device_id_t;
+
 /* Exception response PDU: the request function code with
    MODLET_EXCEPTION_FLAG, and one exception code. The function field stores
    the original function code without the flag. Encode produces only the four
@@ -240,7 +317,8 @@ modlet_err_t modlet_exception_response_decode(const u8 *buf, usize len,
    exception 02, MODLET_ERR_VALUE produces exception 03, and any other error
    produces exception 04. The buffers passed to callbacks belong to the server
    and must not be retained. read_bits fills packed values with the first value
-   in the least significant bit; padding bits are ignored. */
+   in the least significant bit; padding bits are ignored. device_id may be
+   null when device identification is not supported. */
 typedef modlet_err_t (*modlet_server_read_registers_fn)(void *ctx, u16 start, u16 quantity,
                                                         u16 *registers);
 typedef modlet_err_t (*modlet_server_read_bits_fn)(void *ctx, u16 start, u16 quantity, u8 *bits);
@@ -263,6 +341,7 @@ typedef struct modlet_server_callbacks {
     modlet_server_write_single_fn write_single_register;
     modlet_server_write_multiple_coils_fn write_multiple_coils;
     modlet_server_write_multiple_registers_fn write_multiple_registers;
+    const modlet_device_id_t *device_id;
 } modlet_server_callbacks_t;
 
 /* Internal server scratch. Callers must not access these fields. */

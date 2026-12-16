@@ -16,6 +16,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from pymodbus import ModbusDeviceIdentification
 from pymodbus.client import AsyncModbusSerialClient, AsyncModbusTcpClient
 from pymodbus.framer import FramerType
 from pymodbus.server import ModbusSerialServer, ModbusTcpServer
@@ -29,6 +30,21 @@ INITIAL_HOLDING = [100, 200, 300, 400]
 INITIAL_INPUT = [500, 600, 700, 800]
 WRITTEN_COILS = [0, 1, 1, 0, 1, 0, 0, 1, 1, 0]
 WRITTEN_REGISTERS = [9, 8, 7]
+IDENTITY = {
+    0: "modlet",
+    1: "modlet-interop",
+    2: "1.0.0",
+    3: "https://example.com/modlet",
+    4: "modlet interop server",
+    5: "interop",
+    6: "interop",
+}
+
+
+def make_identity():
+    return ModbusDeviceIdentification(
+        info={key: value.encode() for key, value in IDENTITY.items()}
+    )
 
 
 def make_device():
@@ -198,6 +214,31 @@ async def run_pymodbus_suite(client, label):
         "read after read/write multiple registers",
     )
     assert response.registers == [9, 0x1111, 0x2222, 0x1234]
+    expected = {key: value.encode() for key, value in IDENTITY.items()}
+    response = checked(
+        await client.read_device_information(read_code=1, object_id=0, device_id=UNIT),
+        "read device identification basic",
+    )
+    assert response.information == {key: expected[key] for key in (0, 1, 2)}
+    response = checked(
+        await client.read_device_information(read_code=2, object_id=0, device_id=UNIT),
+        "read device identification regular",
+    )
+    assert response.information == expected
+    response = checked(
+        await client.read_device_information(read_code=3, object_id=0, device_id=UNIT),
+        "read device identification extended",
+    )
+    assert response.information == expected
+    response = checked(
+        await client.read_device_information(read_code=4, object_id=4, device_id=UNIT),
+        "read device identification specific",
+    )
+    assert response.information == {4: expected[4]}
+    response = await client.read_device_information(
+        read_code=4, object_id=0x07, device_id=UNIT
+    )
+    assert response.isError() and response.exception_code == 2
     response = await client.read_holding_registers(1000, count=1, device_id=UNIT)
     assert response.isError() and response.exception_code == 2
     assert response.function_code == 0x83
@@ -206,10 +247,16 @@ async def run_pymodbus_suite(client, label):
 
 async def with_pymodbus_server(transport, endpoint, scenario):
     if transport == "tcp":
-        server = ModbusTcpServer(make_device(), address=("127.0.0.1", endpoint))
+        server = ModbusTcpServer(
+            make_device(), identity=make_identity(), address=("127.0.0.1", endpoint)
+        )
     else:
         server = ModbusSerialServer(
-            make_device(), port=endpoint, baudrate=BAUD, timeout=1
+            make_device(),
+            identity=make_identity(),
+            port=endpoint,
+            baudrate=BAUD,
+            timeout=1,
         )
     task = asyncio.create_task(server.serve_forever())
     try:

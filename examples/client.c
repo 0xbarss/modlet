@@ -267,6 +267,46 @@ static int read_write_registers(modlet_client_t *client, u16 read_start, u16 rea
     return 0;
 }
 
+static int read_device_id(modlet_client_t *client, u8 read_code, u8 object_id) {
+    u8 req_buf[8];
+    usize req_len = 0;
+    modlet_read_device_id_request_t request;
+    modlet_read_device_id_response_t decoded;
+    modlet_device_id_object_t objects[8];
+    modlet_pdu_t pdu;
+    modlet_pdu_t response;
+    modlet_err_t err;
+    u8 i;
+
+    request.function = MODLET_FC_READ_DEVICE_IDENTIFICATION;
+    request.mei = MODLET_MEI_READ_DEVICE_IDENTIFICATION;
+    request.read_code = read_code;
+    request.object_id = object_id;
+    err = modlet_read_device_id_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode read device identification request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &response);
+    if (err != MODLET_OK) {
+        return fail("read device identification transaction");
+    }
+    err = modlet_read_device_id_response_decode(response.data, response.len, &decoded, objects, 8u);
+    if (err != MODLET_OK || decoded.function != request.function ||
+        decoded.read_code != read_code) {
+        return fail("decode read device identification response");
+    }
+    printf("client: fc2b read_code=%u conformity=0x%02x more=%u next=%u objects=%u\n",
+           (unsigned)read_code, (unsigned)decoded.conformity, (unsigned)decoded.more_follows,
+           (unsigned)decoded.next_object_id, (unsigned)decoded.count);
+    for (i = 0; i < decoded.count; i++) {
+        printf("client:   object 0x%02x len=%u value=\"%.*s\"\n", (unsigned)objects[i].id,
+               (unsigned)objects[i].length, (int)objects[i].length, objects[i].value);
+    }
+    return 0;
+}
+
 static int run_suite(modlet_client_t *client) {
     static const u16 written_registers[3] = {0xAAAAu, 0xBBBBu, 0xCCCCu};
     static const u8 written_coils[4] = {1u, 0u, 1u, 0u};
@@ -282,6 +322,12 @@ static int run_suite(modlet_client_t *client) {
         write_registers(client, 2u, 3u, written_registers) ||
         write_coils(client, 1u, 4u, written_coils) ||
         read_write_registers(client, 0u, 4u, 2u, 2u, written_registers)) {
+        return 1;
+    }
+    if (read_device_id(client, MODLET_DEVID_BASIC, MODLET_DEVID_VENDOR_NAME) ||
+        read_device_id(client, MODLET_DEVID_REGULAR, MODLET_DEVID_VENDOR_NAME) ||
+        read_device_id(client, MODLET_DEVID_SPECIFIC, MODLET_DEVID_PRODUCT_NAME) ||
+        read_device_id(client, MODLET_DEVID_EXTENDED, MODLET_DEVID_VENDOR_NAME)) {
         return 1;
     }
     if (read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 5u) ||
