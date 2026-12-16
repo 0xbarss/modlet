@@ -164,6 +164,46 @@ static modlet_err_t process_write_single(modlet_server_t *server, u8 function,
     return modlet_write_single_response_encode(&response, buf, cap, len);
 }
 
+static modlet_err_t process_mask_write_register(modlet_server_t *server, u8 function,
+                                                const modlet_pdu_t *request, u8 *buf, usize cap,
+                                                usize *len) {
+    modlet_mask_write_register_request_t decoded;
+    modlet_mask_write_register_response_t response;
+    u16 value;
+    modlet_err_t status;
+
+    status = modlet_mask_write_register_request_decode(request->data, request->len, &decoded);
+    if (status != MODLET_OK) {
+        return respond_request_error(function, status, buf, cap, len);
+    }
+    if (server->callbacks.read_holding_registers == NULL ||
+        server->callbacks.write_single_register == NULL) {
+        return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
+    }
+    if (cap < 7u) {
+        return MODLET_ERR_BUFFER_TOO_SMALL;
+    }
+
+    status = server->callbacks.read_holding_registers(server->callbacks.ctx, decoded.address, 1u,
+                                                      server->scratch.registers);
+    if (status != MODLET_OK) {
+        return respond_callback_error(function, status, buf, cap, len);
+    }
+
+    value = (u16)((server->scratch.registers[0] & decoded.and_mask) |
+                  (decoded.or_mask & (u16)~decoded.and_mask));
+    status = server->callbacks.write_single_register(server->callbacks.ctx, decoded.address, value);
+    if (status != MODLET_OK) {
+        return respond_callback_error(function, status, buf, cap, len);
+    }
+
+    response.function = function;
+    response.address = decoded.address;
+    response.and_mask = decoded.and_mask;
+    response.or_mask = decoded.or_mask;
+    return modlet_mask_write_register_response_encode(&response, buf, cap, len);
+}
+
 static modlet_err_t process_write_multiple_coils(modlet_server_t *server, u8 function,
                                                  const modlet_pdu_t *request, u8 *buf, usize cap,
                                                  usize *len) {
@@ -438,6 +478,8 @@ modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *
     case MODLET_FC_WRITE_SINGLE_COIL:
     case MODLET_FC_WRITE_SINGLE_REGISTER:
         return process_write_single(server, function, request, buf, cap, len);
+    case MODLET_FC_MASK_WRITE_REGISTER:
+        return process_mask_write_register(server, function, request, buf, cap, len);
     case MODLET_FC_WRITE_MULTIPLE_COILS:
         return process_write_multiple_coils(server, function, request, buf, cap, len);
     case MODLET_FC_WRITE_MULTIPLE_REGISTERS:

@@ -8,7 +8,7 @@
 #include <time.h>
 
 #define POINTS 64u
-#define REQUESTS 20u
+#define REQUESTS 22u
 #define INTEROP_UNIT 1u
 
 static const u8 initial_coils[16] = {1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1};
@@ -197,6 +197,36 @@ static int write_single(modlet_client_t *client, u8 function, u16 address, u16 v
     }
     printf("ok: fc%02x write single address=%u value=%u\n", (unsigned)function, (unsigned)address,
            (unsigned)value);
+    return 0;
+}
+
+static int mask_write_register(modlet_client_t *client, u16 address, u16 and_mask, u16 or_mask) {
+    u8 req_buf[8];
+    usize req_len;
+    modlet_mask_write_register_request_t request = {MODLET_FC_MASK_WRITE_REGISTER, address,
+                                                    and_mask, or_mask};
+    modlet_mask_write_register_response_t response;
+    modlet_pdu_t pdu;
+    modlet_pdu_t out;
+    modlet_err_t err;
+
+    err = modlet_mask_write_register_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode mask write register request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &out);
+    if (err != MODLET_OK) {
+        return fail("mask write register transaction");
+    }
+    err = modlet_mask_write_register_response_decode(out.data, out.len, &response);
+    if (err != MODLET_OK || response.function != request.function || response.address != address ||
+        response.and_mask != and_mask || response.or_mask != or_mask) {
+        return fail("mask write register response mismatch");
+    }
+    printf("ok: fc16 mask write address=%u and_mask=0x%04x or_mask=0x%04x\n", (unsigned)address,
+           (unsigned)and_mask, (unsigned)or_mask);
     return 0;
 }
 
@@ -415,7 +445,7 @@ static int run_client_suite(modlet_client_t *client) {
     holding[0] = written_registers[0];
     holding[1] = written_registers[1];
     holding[2] = written_registers[2];
-    holding[3] = 0x1234u;
+    holding[3] = 0x1256u;
 
     if (read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 4u, initial_holding) ||
         read_registers(client, MODLET_FC_READ_INPUT_REGISTERS, 0u, 4u, initial_input) ||
@@ -428,8 +458,12 @@ static int run_client_suite(modlet_client_t *client) {
         return 1;
     }
     if (write_single(client, MODLET_FC_WRITE_SINGLE_REGISTER, 3u, 0x1234u) ||
+        mask_write_register(client, 3u, 0xFF00u, 0x0056u) ||
         read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 3u, 1u, &holding[3])) {
         return 1;
+    }
+    if (holding[3] != 0x1256u) {
+        return fail("mask write register value mismatch");
     }
     if (write_coils(client, 0u, 10u, written_coils) ||
         read_bits(client, MODLET_FC_READ_COILS, 0u, 10u, written_coils)) {
@@ -441,7 +475,7 @@ static int run_client_suite(modlet_client_t *client) {
     }
     {
         static const u16 rw_values[2] = {0x1111u, 0x2222u};
-        static const u16 rw_expected[4] = {9u, 0x1111u, 0x2222u, 0x1234u};
+        static const u16 rw_expected[4] = {9u, 0x1111u, 0x2222u, 0x1256u};
 
         if (read_write_registers(client, 0u, 4u, 1u, 2u, rw_values, rw_expected) ||
             read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 4u, rw_expected)) {

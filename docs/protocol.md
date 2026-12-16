@@ -16,6 +16,7 @@ This document specifies the exact wire layouts, PDU formats, framing rules, vali
 | `MODLET_MAX_READ_REGISTERS` | `125` | Maximum registers per FC `03` / `04` request. |
 | `MODLET_MAX_WRITE_COILS` | `1968` | Maximum coils per FC `0F` request. |
 | `MODLET_MAX_WRITE_REGISTERS` | `123` | Maximum registers per FC `10` request. |
+| `MODLET_FC_MASK_WRITE_REGISTER` | `0x16` | Mask Write Register function code. |
 | `MODLET_MAX_FC17_WRITE_REGISTERS` | `121` | Maximum registers per FC `17` write quantity. |
 | `MODLET_MAX_DEVICE_ID_OBJECT_LENGTH` | `244` | Maximum value length for one FC `2B`/`0E` device identification object. |
 | `MODLET_COIL_OFF` / `MODLET_COIL_ON` | `0x0000` / `0xFF00` | Valid coil values for FC `05`. |
@@ -98,6 +99,15 @@ All multi-byte integers in PDUs and MBAP headers are **big-endian** (network byt
 - **Request (`6 + 2 * quantity` bytes)**: `[0x10 (1)] [start (2)] [quantity (2)] [byte_count (1)] [reg_0 (2)] ...`
   - `quantity` in `1..123`, `byte_count == 2 * quantity`.
 - **Response (5 bytes)**: `[0x10 (1)] [start (2)] [quantity (2)]`.
+
+### FC `16` (Mask Write Register)
+
+- **Request and response (7 bytes)**: `[0x16 (1)] [address (2)] [and_mask (2)] [or_mask (2)]`.
+  The response echoes the request fields.
+- **Operation**: `new_value = (current_value & and_mask) | (or_mask & ~and_mask)`.
+- **Server callbacks**: The server requires `read_holding_registers` and
+  `write_single_register`. It reads one register, applies the mask, then writes the result. The
+  response capacity is checked before either callback; the two callbacks are not atomic.
 
 ### FC `17` (Read/Write Multiple Registers)
 

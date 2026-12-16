@@ -63,3 +63,24 @@ This document records the key architectural and protocol decisions in `modlet`, 
 - **Decision**: FC `2B`/`0E` is served from an application-provided `modlet_device_id_t` table of `{id, length, const u8 *value}` objects, sorted by object ID, referenced from `modlet_server_callbacks_t.device_id`. The protocol core does not allocate, copy, or own object values, and does not use `server->scratch`.
 - **Rationale**: Device identification data is product-specific and often lives in flash or static application storage. A table keeps the core allocation-free, makes the supported object set explicit, and lets the server enforce object ordering, conformity-level and reserved-ID rules, and the `MODLET_MAX_PDU` limit without a per-object callback.
 - **Trade-off**: The table and every value must remain valid for the server's lifetime. Applications that generate identification data dynamically must maintain that storage themselves. A missing or malformed table returns exception `01` or `04` rather than synthesizing data.
+
+## 11. FC 16 Mask Write Callback Reuse
+
+- **Decision**: FC `16` requires the existing `read_holding_registers` and `write_single_register`
+  callbacks. The server reads one register, computes `(current & and_mask) | (or_mask & ~and_mask)`,
+  then writes the result. It checks for a seven-byte response buffer before either callback.
+- **Rationale**: Reusing the existing callbacks avoids adding an application callback specifically
+  for one register operation and allows applications with FC `03` and FC `06` support to serve FC
+  `16`.
+- **Trade-off**: The read and write are separate callbacks and are not atomic. A concurrent update
+  between them may be overwritten by the masked value.
+
+## 12. Changelog and Versioning
+
+- **Decision**: Use Keep a Changelog with an `Unreleased` section and Semantic Versioning for
+  releases. User-facing features are recorded under `Added`; a feature release increments the
+  minor version.
+- **Rationale**: The project has a `v0.1` tag and is adding post-baseline features. Recording
+  unreleased changes as they are made keeps release notes grounded in shipped work.
+- **Trade-off**: Version numbers are assigned at release time; the changelog does not claim that
+  unreleased changes are already part of a published release.

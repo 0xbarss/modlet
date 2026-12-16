@@ -150,6 +150,36 @@ static int write_single(modlet_client_t *client, u8 function, u16 address, u16 v
     return 0;
 }
 
+static int mask_write_register(modlet_client_t *client, u16 address, u16 and_mask, u16 or_mask) {
+    u8 req_buf[8];
+    usize req_len = 0;
+    modlet_mask_write_register_request_t request = {MODLET_FC_MASK_WRITE_REGISTER, address,
+                                                    and_mask, or_mask};
+    modlet_mask_write_register_response_t decoded;
+    modlet_pdu_t pdu;
+    modlet_pdu_t response;
+    modlet_err_t err;
+
+    err = modlet_mask_write_register_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode mask write register request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &response);
+    if (err != MODLET_OK) {
+        return fail("mask write register transaction");
+    }
+    err = modlet_mask_write_register_response_decode(response.data, response.len, &decoded);
+    if (err != MODLET_OK || decoded.function != request.function || decoded.address != address ||
+        decoded.and_mask != and_mask || decoded.or_mask != or_mask) {
+        return fail("decode mask write register response");
+    }
+    printf("client: fc16 address=%u and_mask=0x%04x or_mask=0x%04x\n", (unsigned)address,
+           (unsigned)and_mask, (unsigned)or_mask);
+    return 0;
+}
+
 static int write_registers(modlet_client_t *client, u16 start, u16 quantity, const u16 *values) {
     u8 req_buf[MODLET_MAX_PDU];
     usize req_len = 0;
@@ -318,6 +348,8 @@ static int run_suite(modlet_client_t *client) {
         return 1;
     }
     if (write_single(client, MODLET_FC_WRITE_SINGLE_REGISTER, 0u, 0x1234u) ||
+        mask_write_register(client, 0u, 0xFF00u, 0x0056u) ||
+        read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 1u) ||
         write_single(client, MODLET_FC_WRITE_SINGLE_COIL, 0u, MODLET_COIL_ON) ||
         write_registers(client, 2u, 3u, written_registers) ||
         write_coils(client, 1u, 4u, written_coils) ||

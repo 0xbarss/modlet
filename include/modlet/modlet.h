@@ -22,6 +22,7 @@
 #define MODLET_FC_WRITE_SINGLE_REGISTER 0x06u
 #define MODLET_FC_WRITE_MULTIPLE_COILS 0x0Fu
 #define MODLET_FC_WRITE_MULTIPLE_REGISTERS 0x10u
+#define MODLET_FC_MASK_WRITE_REGISTER 0x16u
 #define MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS 0x17u
 #define MODLET_FC_READ_DEVICE_IDENTIFICATION 0x2Bu
 
@@ -161,6 +162,35 @@ modlet_err_t modlet_write_single_response_encode(const modlet_write_single_respo
                                                  u8 *buf, usize cap, usize *len);
 modlet_err_t modlet_write_single_response_decode(const u8 *buf, usize len,
                                                  modlet_write_single_response_t *response);
+
+/* FC 16 request and response PDU: function, register address, AND mask, OR
+   mask. The response echoes the request fields. */
+typedef struct modlet_mask_write_register_request {
+    u8 function;
+    u16 address;
+    u16 and_mask;
+    u16 or_mask;
+} modlet_mask_write_register_request_t;
+
+typedef struct modlet_mask_write_register_response {
+    u8 function;
+    u16 address;
+    u16 and_mask;
+    u16 or_mask;
+} modlet_mask_write_register_response_t;
+
+modlet_err_t
+modlet_mask_write_register_request_encode(const modlet_mask_write_register_request_t *request,
+                                          u8 *buf, usize cap, usize *len);
+modlet_err_t
+modlet_mask_write_register_request_decode(const u8 *buf, usize len,
+                                          modlet_mask_write_register_request_t *request);
+modlet_err_t
+modlet_mask_write_register_response_encode(const modlet_mask_write_register_response_t *response,
+                                           u8 *buf, usize cap, usize *len);
+modlet_err_t
+modlet_mask_write_register_response_decode(const u8 *buf, usize len,
+                                           modlet_mask_write_register_response_t *response);
 
 /* FC 0F request PDU: function, starting address, quantity, packed coil
    values. The values pointer is caller-owned and is not retained. Each byte
@@ -328,9 +358,11 @@ typedef modlet_err_t (*modlet_server_write_multiple_coils_fn)(void *ctx, u16 sta
 typedef modlet_err_t (*modlet_server_write_multiple_registers_fn)(void *ctx, u16 start,
                                                                   u16 quantity, const u16 *values);
 
-/* FC 17 dispatch requires both read_holding_registers and
-   write_multiple_registers. It invokes the write callback before the read
-   callback, as the protocol specifies. */
+/* FC 16 dispatch requires read_holding_registers and write_single_register.
+   The server reads one register, applies the masks, then writes the result;
+   this sequence is not atomic. FC 17 dispatch requires both
+   read_holding_registers and write_multiple_registers. It invokes the write
+   callback before the read callback, as the protocol specifies. */
 typedef struct modlet_server_callbacks {
     void *ctx;
     modlet_server_read_bits_fn read_coils;

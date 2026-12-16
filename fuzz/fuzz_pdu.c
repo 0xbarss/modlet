@@ -150,6 +150,25 @@ static void fuzz_write_single(const u8 *data, usize len, u8 function) {
     }
 }
 
+static void fuzz_mask_write_register(const u8 *data, usize len) {
+    modlet_mask_write_register_request_t request;
+    modlet_mask_write_register_response_t response;
+    u8 encoded[MODLET_MAX_PDU];
+    usize encoded_len = 0;
+
+    if (modlet_mask_write_register_request_decode(data, len, &request) != MODLET_OK) {
+        return;
+    }
+    response.function = request.function;
+    response.address = request.address;
+    response.and_mask = request.and_mask;
+    response.or_mask = request.or_mask;
+    if (modlet_mask_write_register_response_encode(&response, encoded, sizeof(encoded),
+                                                   &encoded_len) == MODLET_OK) {
+        (void)modlet_mask_write_register_response_decode(encoded, encoded_len, &response);
+    }
+}
+
 static void fuzz_write_coils(const u8 *data, usize len) {
     modlet_write_multiple_coils_request_t request;
     modlet_write_multiple_response_t response;
@@ -281,6 +300,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     case MODLET_FC_WRITE_SINGLE_COIL:
     case MODLET_FC_WRITE_SINGLE_REGISTER:
         fuzz_write_single(data, (usize)size, data[0]);
+        break;
+    case MODLET_FC_MASK_WRITE_REGISTER:
+        fuzz_mask_write_register(data, (usize)size);
         break;
     case MODLET_FC_WRITE_MULTIPLE_COILS:
         fuzz_write_coils(data, (usize)size);

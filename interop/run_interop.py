@@ -180,6 +180,17 @@ async def run_pymodbus_suite(client, label):
     )
     assert response.registers == [0x1234]
     checked(
+        await client.mask_write_register(
+            address=3, and_mask=0xFF00, or_mask=0x0056, device_id=UNIT
+        ),
+        "mask write register",
+    )
+    response = checked(
+        await client.read_holding_registers(3, count=1, device_id=UNIT),
+        "read masked register",
+    )
+    assert response.registers == [0x1256]
+    checked(
         await client.write_coils(
             0, [bool(v) for v in WRITTEN_COILS], device_id=UNIT
         ),
@@ -197,7 +208,7 @@ async def run_pymodbus_suite(client, label):
         await client.read_holding_registers(0, count=4, device_id=UNIT),
         "read written registers",
     )
-    assert response.registers == [9, 8, 7, 0x1234]
+    assert response.registers == [9, 8, 7, 0x1256]
     response = checked(
         await client.readwrite_registers(
             read_address=0,
@@ -208,12 +219,12 @@ async def run_pymodbus_suite(client, label):
         ),
         "read/write multiple registers",
     )
-    assert response.registers == [9, 0x1111, 0x2222, 0x1234]
+    assert response.registers == [9, 0x1111, 0x2222, 0x1256]
     response = checked(
         await client.read_holding_registers(0, count=4, device_id=UNIT),
         "read after read/write multiple registers",
     )
-    assert response.registers == [9, 0x1111, 0x2222, 0x1234]
+    assert response.registers == [9, 0x1111, 0x2222, 0x1256]
     expected = {key: value.encode() for key, value in IDENTITY.items()}
     response = checked(
         await client.read_device_information(read_code=1, object_id=0, device_id=UNIT),

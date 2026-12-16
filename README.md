@@ -39,7 +39,7 @@ is intentionally smaller than libraries that implement every Modbus function cod
 ## Features
 
 - C99 core with no `malloc`, no global mutable state, and no I/O.
-- Function codes 01, 02, 03, 04, 05, 06, 0F, 10, 17, and 2B/0E.
+- Function codes 01, 02, 03, 04, 05, 06, 0F, 10, 16, 17, and 2B/0E.
 - Server role that decodes requests, validates them, calls application callbacks, and returns
   normal or exception responses.
 - Non-blocking client with injected transport and clock; TCP matches transaction IDs, unit IDs,
@@ -100,6 +100,7 @@ Engineering guides are available in `docs/`:
 - [Modbus Wire Protocol Specification](docs/protocol.md) — RTU and TCP/MBAP framing, PDU formats, limits, and exception/broadcast rules.
 - [Engineering & Architectural Decisions](docs/decisions.md) — rationale and trade-offs for zero-allocation codecs, transport injection, and protocol handling.
 - [Testing, Fuzzing, and Verification Strategy](docs/testing.md) — Unity unit suites, sanitizers, libFuzzer targets, `pymodbus` interop, and CI jobs.
+- [Changelog](CHANGELOG.md) — unreleased changes and release history.
 
 ## Protocol notes
 
@@ -225,7 +226,7 @@ Include `modlet/modlet.h`. All buffers and contexts are caller-owned.
 | API group | Main declarations |
 |---|---|
 | Common types | `modlet_err_t`, `modlet_pdu_t`, `u8`, `u16`, `u32`, `usize` |
-| PDU codecs | `modlet_read_bits_*`, `modlet_read_registers_*`, `modlet_write_single_*`, `modlet_write_multiple_*`, `modlet_read_write_registers_*`, `modlet_read_device_id_*` |
+| PDU codecs | `modlet_read_bits_*`, `modlet_read_registers_*`, `modlet_write_single_*`, `modlet_mask_write_register_*`, `modlet_write_multiple_*`, `modlet_read_write_registers_*`, `modlet_read_device_id_*` |
 | Exceptions | `modlet_exception_response_encode`, `modlet_exception_response_decode` |
 | Server | `modlet_server_t`, `modlet_server_callbacks_t`, `modlet_server_init`, `modlet_server_process` |
 | RTU framing | `modlet_rtu_adu_encode`, `modlet_rtu_adu_decode`, `modlet_crc16` |
