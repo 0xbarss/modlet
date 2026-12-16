@@ -101,3 +101,8 @@ Every push to `main` and pull request runs eight CI jobs:
 6. **`fuzz-smoke`**: Builds Clang libFuzzer targets and runs `50,000` iterations per target from seed corpora.
 7. **`coverage`**: Builds with `--coverage -O0` and generates `gcovr` HTML/text reports over `src/`.
 8. **`arm`**: Cross-compiles `libmodlet.a` with `arm-none-eabi-gcc` (`-mcpu=cortex-m0plus -mthumb -Os`) to verify bare-metal portability and code/data footprint.
+
+The separate [release workflow](../.github/workflows/release.yml) runs for `vMAJOR.MINOR.PATCH`
+tags, verifies the tag against the CMake project version, builds and installs the Release package,
+smoke-tests its exported CMake targets, and publishes the Linux archive with a SHA-256 checksum.
+See the [release guide](releases.md) for the package contents and tagging requirements.

@@ -64,7 +64,7 @@ jobs:
         run: |
           "$RUNNER_TEMP/clang-tools/bin/clang-format" --dry-run --Werror \
             src/*.c src/*.h include/modlet/modlet.h include/types.h tests/*.c \
-            interop/modlet_interop.c fuzz/*.c examples/*.c benchmarks/*.c
+            tests/package_consumer/*.c interop/modlet_interop.c fuzz/*.c examples/*.c benchmarks/*.c
       - name: Analyze sources
         run: |
           for file in src/*.c fuzz/*.c examples/*.c benchmarks/*.c; do

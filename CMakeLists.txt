@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.20)
 
 project(modlet VERSION 0.1.0 LANGUAGES C)
 
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
@@ -54,14 +57,18 @@ if(MODLET_ENABLE_CLIENT)
 endif()
 
 add_library(modlet STATIC ${MODLET_SOURCES})
-target_include_directories(modlet PUBLIC include)
+target_compile_features(modlet PUBLIC c_std_99)
+target_include_directories(modlet PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+)
 target_compile_definitions(modlet PUBLIC
   MODLET_ENABLE_CLIENT=$<BOOL:${MODLET_ENABLE_CLIENT}>
   MODLET_ENABLE_SERVER=$<BOOL:${MODLET_ENABLE_SERVER}>
   MODLET_ENABLE_RTU=$<BOOL:${MODLET_ENABLE_RTU}>
   MODLET_ENABLE_TCP=$<BOOL:${MODLET_ENABLE_TCP}>
 )
-target_link_libraries(modlet PRIVATE modlet_build_options)
+target_link_libraries(modlet PRIVATE $<BUILD_INTERFACE:modlet_build_options>)
 
 option(MODLET_BUILD_BENCHMARKS "Build standalone codec benchmarks" OFF)
 if(MODLET_BUILD_BENCHMARKS)
@@ -109,8 +116,43 @@ if((MODLET_ENABLE_CLIENT OR MODLET_ENABLE_SERVER) AND
    (MODLET_ENABLE_RTU OR MODLET_ENABLE_TCP))
   add_library(modlet_posix STATIC src/port_posix.c)
   target_link_libraries(modlet_posix PUBLIC modlet)
-  target_link_libraries(modlet_posix PRIVATE modlet_build_options)
+  target_link_libraries(modlet_posix PRIVATE $<BUILD_INTERFACE:modlet_build_options>)
 endif()
+
+install(TARGETS modlet EXPORT modletTargets
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+)
+if(TARGET modlet_posix)
+  install(TARGETS modlet_posix EXPORT modletTargets
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  )
+endif()
+install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+
+set(MODLET_CMAKE_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/modlet")
+configure_package_config_file(
+  cmake/modletConfig.cmake.in
+  "${CMAKE_CURRENT_BINARY_DIR}/modletConfig.cmake"
+  INSTALL_DESTINATION "${MODLET_CMAKE_INSTALL_DIR}"
+)
+write_basic_package_version_file(
+  "${CMAKE_CURRENT_BINARY_DIR}/modletConfigVersion.cmake"
+  VERSION "${PROJECT_VERSION}"
+  COMPATIBILITY SameMajorVersion
+)
+install(EXPORT modletTargets
+  FILE modletTargets.cmake
+  NAMESPACE modlet::
+  DESTINATION "${MODLET_CMAKE_INSTALL_DIR}"
+)
+install(FILES
+  "${CMAKE_CURRENT_BINARY_DIR}/modletConfig.cmake"
+  "${CMAKE_CURRENT_BINARY_DIR}/modletConfigVersion.cmake"
+  DESTINATION "${MODLET_CMAKE_INSTALL_DIR}"
+)
+install(FILES LICENSE README.md CHANGELOG.md docs/api.md docs/releases.md
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/modlet"
+)
 
 if(MODLET_ENABLE_SERVER AND (MODLET_ENABLE_RTU OR MODLET_ENABLE_TCP))
   add_executable(modlet_example_server examples/server.c)

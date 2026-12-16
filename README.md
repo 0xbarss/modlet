@@ -15,6 +15,7 @@ the edges.
 - [Features](#features)
 - [Architecture](#architecture)
 - [Documentation](#documentation)
+- [Install with CMake](#install-with-cmake)
 - [Protocol notes](#protocol-notes)
 - [Repository layout](#repository-layout)
 - [Build and test](#build-and-test)
@@ -102,6 +103,8 @@ Engineering guides are available in `docs/`:
 - [Modbus Wire Protocol Specification](docs/protocol.md) — RTU and TCP/MBAP framing, PDU formats, limits, and exception/broadcast rules.
 - [Engineering & Architectural Decisions](docs/decisions.md) — rationale and trade-offs for zero-allocation codecs, transport injection, and protocol handling.
 - [Testing, Fuzzing, and Verification Strategy](docs/testing.md) — Unity unit suites, sanitizers, libFuzzer targets, `pymodbus` interop, and CI jobs.
+- [Public API](docs/api.md) — CMake package use, feature selection, ownership, errors, client flow, and server callbacks.
+- [Releases](docs/releases.md) — tag requirements, release packages, and checksums.
 - [Changelog](CHANGELOG.md) — unreleased changes and release history.
 
 ## Protocol notes
@@ -189,6 +192,21 @@ To build the libraries and examples without fetching Unity:
 cmake -S . -B build -DBUILD_TESTING=OFF
 cmake --build build --parallel
 ```
+
+## Install with CMake
+
+Install the libraries, public headers, and CMake package:
+
+```sh
+cmake -S . -B build/install -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build/install --parallel
+cmake --install build/install --prefix "$PWD/build/prefix"
+```
+
+In a consumer project, call `find_package(modlet CONFIG REQUIRED)` and link
+`modlet::modlet`. The optional POSIX adapters are available as `modlet::modlet_posix` when the
+build includes them. See the [public API guide](docs/api.md) for feature selection, ownership,
+and error-handling details.
 
 Sanitizer build:
 
