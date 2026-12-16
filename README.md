@@ -89,8 +89,10 @@ IDLE -> SENDING -> WAITING -> COMPLETE
                  \-> FAILED
 ```
 
-A context is caller-owned and must not be used by two threads at the same time. Separate
-contexts have no shared mutable state.
+A context is caller-owned and must not be used by two threads at the same time or re-entered
+from one of its callbacks. Separate contexts can run concurrently, but the library does not
+synchronize application-owned callback, transport, clock, or data-table state shared between
+them. Configuration is copied by value; pointers in it remain caller-owned and must outlive use.
 
 ## Documentation
 

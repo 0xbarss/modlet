@@ -87,8 +87,10 @@ Optional Edge Layer (libmodlet_posix.a):
 
 ### Threading & Reentrancy
 - There are no internal mutexes and no global mutable state.
-- Separate `modlet_server_t` or `modlet_client_t` instances can run concurrently on separate threads with zero contention.
-- A single context must not be accessed concurrently from multiple threads, and transport/server callbacks must not re-enter the same context.
+- Separate `modlet_server_t`, `modlet_client_t`, `modlet_tcp_parser_t`, or POSIX port contexts can be used concurrently without library-level contention.
+- A context and its operations (including state queries) must be confined to one thread at a time. Server callbacks must not re-enter their server; client transport and clock callbacks must not re-enter their client; parser operations must not re-enter the same parser.
+- The library does not synchronize application state. Concurrent instances must not access shared mutable callback, transport, clock, or data-table state unless the application synchronizes it.
+- Initialization copies configuration structs, not the storage referenced by their pointers. Server callback contexts and device-identification tables, and client transport/clock contexts, remain caller-owned and must outlive their use by the context.
 
 ---
 

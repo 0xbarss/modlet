@@ -345,10 +345,11 @@ modlet_err_t modlet_exception_response_decode(const u8 *buf, usize len,
 
 /* Server callbacks. Return MODLET_OK on success. MODLET_ERR_ADDRESS produces
    exception 02, MODLET_ERR_VALUE produces exception 03, and any other error
-   produces exception 04. The buffers passed to callbacks belong to the server
-   and must not be retained. read_bits fills packed values with the first value
-   in the least significant bit; padding bits are ignored. device_id may be
-   null when device identification is not supported. */
+   produces exception 04. ctx and device_id are borrowed; their storage must
+   remain valid while the server uses them. The buffers passed to callbacks
+   belong to the server and must not be retained. read_bits fills packed values
+   with the first value in the least significant bit; padding bits are ignored.
+   device_id may be null when device identification is not supported. */
 typedef modlet_err_t (*modlet_server_read_registers_fn)(void *ctx, u16 start, u16 quantity,
                                                         u16 *registers);
 typedef modlet_err_t (*modlet_server_read_bits_fn)(void *ctx, u16 start, u16 quantity, u8 *bits);
@@ -388,12 +389,18 @@ typedef struct modlet_server {
     modlet_server_scratch_t scratch;
 } modlet_server_t;
 
+/* Initialize with a shallow copy of callbacks. ctx, device_id, and the device
+   identification table storage remain caller-owned; see their lifetime
+   requirements above. */
 modlet_err_t modlet_server_init(modlet_server_t *server,
                                 const modlet_server_callbacks_t *callbacks);
 
 /* Process one request PDU into a response PDU. A normal or exception response
    is reported as MODLET_OK. A negative status means no response was written;
-   the request could not be identified or the response buffer is too small. */
+   the request could not be identified or the response buffer is too small.
+   A server context must not be processed concurrently or re-entered from a
+   callback. Separate contexts may be used concurrently if their callback
+   state is independently safe. */
 modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *request, u8 *buf,
                                    usize cap, usize *len);
 
@@ -432,12 +439,13 @@ modlet_err_t modlet_tcp_adu_encode(u16 transaction_id, u8 unit, const modlet_pdu
 modlet_err_t modlet_tcp_adu_decode(const u8 *buf, usize len, modlet_tcp_adu_t *adu);
 
 /* Streaming TCP parser. The caller owns the context, which buffers at most one
-   maximum-size ADU. feed copies as many bytes as fit and reports the count in
-   *consumed; when fewer than len bytes are consumed, drain complete frames with
-   next and feed the remaining bytes. next extracts one complete ADU and returns
-   MODLET_ERR_TRUNCATED until the buffered bytes form one. The returned PDU view
-   points into the parser buffer and remains valid until the next feed, next, or
-   init call. Reinitialize after a framing error. */
+   maximum-size ADU. A parser context must not be used concurrently or re-entered.
+   feed copies as many bytes as fit and reports the count in *consumed; when fewer
+   than len bytes are consumed, drain complete frames with next and feed the
+   remaining bytes. next extracts one complete ADU and returns MODLET_ERR_TRUNCATED
+   until the buffered bytes form one. The returned PDU view points into the parser
+   buffer and remains valid until the next feed, next, or init call. Reinitialize
+   after a framing error. */
 typedef struct modlet_tcp_parser {
     /* Internal parser storage. Callers must not access these fields. */
     u8 buffer[MODLET_MAX_TCP_ADU];
@@ -450,9 +458,10 @@ modlet_err_t modlet_tcp_parser_feed(modlet_tcp_parser_t *parser, const u8 *data,
                                     usize *consumed);
 modlet_err_t modlet_tcp_parser_next(modlet_tcp_parser_t *parser, modlet_tcp_adu_t *adu);
 
-/* Non-blocking transport. write may write fewer than len bytes; read may
-   return zero bytes. For RTU framing, a successful read returns at most one
-   complete ADU. For TCP framing, a read may return any stream fragment. */
+/* Non-blocking transport. ctx is borrowed and must remain valid while its client
+   uses the transport. write may write fewer than len bytes; read may return zero
+   bytes. For RTU framing, a successful read returns at most one complete ADU.
+   For TCP framing, a read may return any stream fragment. */
 typedef modlet_err_t (*modlet_transport_write_fn)(void *ctx, const u8 *data, usize len,
                                                   usize *written);
 typedef modlet_err_t (*modlet_transport_read_fn)(void *ctx, u8 *data, usize cap, usize *received);
@@ -518,9 +527,13 @@ typedef struct modlet_client {
     usize rx_len;
 } modlet_client_t;
 
-/* Initialize a client. The transport read and write callbacks, the clock, and
-   a valid framing mode are required. RTU unit addresses above 247 are rejected.
-   A zero timeout disables the deadline. */
+/* Initialize a client. The config is copied, but transport.ctx and clock_ctx are
+   borrowed and must remain valid while the client uses them. The transport read
+   and write callbacks, the clock, and a valid framing mode are required. RTU
+   unit addresses above 247 are rejected. A zero timeout disables the deadline.
+   A client context must not be used concurrently or re-entered from a transport
+   or clock callback; separate clients may run concurrently when their external
+   state is independently safe. */
 modlet_err_t modlet_client_init(modlet_client_t *client, const modlet_client_config_t *config);
 
 /* Encode a request PDU and begin a transaction. start is accepted from IDLE or

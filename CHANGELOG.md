@@ -13,3 +13,4 @@
 
 - Documented server unit-address filtering, broadcast handling, and malformed-frame behavior.
 - Validate complete read-response capacity before invoking server read callbacks.
+- Document context concurrency, callback reentrancy, and borrowed configuration lifetimes.
