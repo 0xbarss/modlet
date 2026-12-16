@@ -135,3 +135,15 @@ This document records the key architectural and protocol decisions in `modlet`, 
   propagate its selected values to consumers, and direct-source users must compile the library and
   its callers with matching definitions. The public header defaults omitted definitions to enabled,
   and CMake configuration-matrix tests verify role-only, transport-only, and PDU-only builds.
+
+## 16. Optional Function-Code Selection
+
+- **Decision**: Keep FC `07` (Read Exception Status), `08` (Diagnostics), `0B` (Get Comm Event
+  Counter), `0C` (Get Comm Event Log), `11` (Report Server ID), and `18` (Read FIFO Queue)
+  unsupported; no implementation is planned in the current scope.
+- **Rationale**: The repository specifies no target device or application use case for these
+  functions. The current pymodbus suite verifies supported function codes, so it does not establish
+  a requirement for these optional functions. Each has distinct protocol semantics; generic
+  implementation would expand the API and test surface without a demonstrated consumer need.
+- **Trade-off**: Applications requiring these functions need another library or application-specific
+  implementation. Reconsideration requires a new, explicit scope decision.

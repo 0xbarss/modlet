@@ -326,7 +326,8 @@ mkdir -p build/corpus
 
 ## Non-goals
 
-- Modbus ASCII, TLS, file-record functions, and diagnostics (FC 08).
+- Modbus ASCII and TLS.
+- Optional function codes FC `07`, `08`, `0B`, `0C`, `11`, and `18`.
 - Multi-master arbitration.
 - Real-time guarantees on hardware.
 - Allocation, dynamic dispatch, or hidden global state in the core.
