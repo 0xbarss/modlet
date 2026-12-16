@@ -21,13 +21,33 @@ static u16 quantity_limit(u8 function) {
 }
 
 int modlet_quantity_valid(u8 function, u16 quantity) {
-    u16 limit = quantity_limit(function);
+    return modlet_quantity_in_range(quantity, quantity_limit(function));
+}
 
+int modlet_quantity_in_range(u16 quantity, u16 limit) {
     return limit != 0u && quantity >= 1u && quantity <= limit;
 }
 
 int modlet_address_range_valid(u16 start, u16 quantity) {
     return (u32)start + (u32)quantity <= 0x10000u;
+}
+
+int modlet_file_record_range_valid(u16 start, u16 quantity) {
+    return quantity != 0u && (u32)start + (u32)quantity <= (u32)MODLET_MAX_FILE_RECORD_NUMBER + 1u;
+}
+
+int modlet_device_id_object_allowed(u8 read_code, u8 object_id) {
+    switch (read_code) {
+    case MODLET_DEVID_BASIC:
+        return object_id <= MODLET_DEVID_MAJOR_MINOR_REVISION;
+    case MODLET_DEVID_REGULAR:
+        return object_id <= MODLET_DEVID_USER_APPLICATION_NAME;
+    case MODLET_DEVID_EXTENDED:
+    case MODLET_DEVID_SPECIFIC:
+        return object_id <= MODLET_DEVID_USER_APPLICATION_NAME || object_id >= 0x80u;
+    default:
+        return 0;
+    }
 }
 
 usize modlet_bit_byte_count(u16 quantity) {

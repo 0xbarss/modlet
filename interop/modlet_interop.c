@@ -8,13 +8,32 @@
 #include <time.h>
 
 #define POINTS 64u
-#define REQUESTS 13u
+#define REQUESTS 25u
 #define INTEROP_UNIT 1u
 
 static const u8 initial_coils[16] = {1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1};
 static const u8 initial_discrete[16] = {0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0};
 static const u16 initial_holding[4] = {100u, 200u, 300u, 400u};
 static const u16 initial_input[4] = {500u, 600u, 700u, 800u};
+
+static const u8 id_vendor[] = "modlet";
+static const u8 id_product[] = "modlet-interop";
+static const u8 id_revision[] = "1.0.0";
+static const u8 id_url[] = "https://example.com/modlet";
+static const u8 id_product_name[] = "modlet interop server";
+static const u8 id_model[] = "interop";
+static const u8 id_application[] = "interop";
+static const modlet_device_id_object_t id_objects[] = {
+    {MODLET_DEVID_VENDOR_NAME, 6u, id_vendor},
+    {MODLET_DEVID_PRODUCT_CODE, 14u, id_product},
+    {MODLET_DEVID_MAJOR_MINOR_REVISION, 5u, id_revision},
+    {MODLET_DEVID_VENDOR_URL, 26u, id_url},
+    {MODLET_DEVID_PRODUCT_NAME, 21u, id_product_name},
+    {MODLET_DEVID_MODEL_NAME, 7u, id_model},
+    {MODLET_DEVID_USER_APPLICATION_NAME, 7u, id_application},
+};
+static const modlet_device_id_t interop_device_id = {
+    id_objects, (u8)(sizeof(id_objects) / sizeof(id_objects[0])), MODLET_DEVID_EXTENDED};
 
 static void sleep_ms(long ms) {
     struct timespec ts;
@@ -181,6 +200,36 @@ static int write_single(modlet_client_t *client, u8 function, u16 address, u16 v
     return 0;
 }
 
+static int mask_write_register(modlet_client_t *client, u16 address, u16 and_mask, u16 or_mask) {
+    u8 req_buf[8];
+    usize req_len;
+    modlet_mask_write_register_request_t request = {MODLET_FC_MASK_WRITE_REGISTER, address,
+                                                    and_mask, or_mask};
+    modlet_mask_write_register_response_t response;
+    modlet_pdu_t pdu;
+    modlet_pdu_t out;
+    modlet_err_t err;
+
+    err = modlet_mask_write_register_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode mask write register request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &out);
+    if (err != MODLET_OK) {
+        return fail("mask write register transaction");
+    }
+    err = modlet_mask_write_register_response_decode(out.data, out.len, &response);
+    if (err != MODLET_OK || response.function != request.function || response.address != address ||
+        response.and_mask != and_mask || response.or_mask != or_mask) {
+        return fail("mask write register response mismatch");
+    }
+    printf("ok: fc16 mask write address=%u and_mask=0x%04x or_mask=0x%04x\n", (unsigned)address,
+           (unsigned)and_mask, (unsigned)or_mask);
+    return 0;
+}
+
 static int write_coils(modlet_client_t *client, u16 start, u16 quantity, const u8 *values) {
     u8 req_buf[MODLET_MAX_PDU];
     u8 packed[(MODLET_MAX_WRITE_COILS + 7u) / 8u];
@@ -254,6 +303,51 @@ static int write_registers(modlet_client_t *client, u16 start, u16 quantity, con
     return 0;
 }
 
+static int read_write_registers(modlet_client_t *client, u16 read_start, u16 read_quantity,
+                                u16 write_start, u16 write_quantity, const u16 *values,
+                                const u16 *expected) {
+    u8 req_buf[MODLET_MAX_PDU];
+    u16 registers[MODLET_MAX_READ_REGISTERS];
+    usize req_len;
+    u16 i;
+    modlet_read_write_registers_request_t request;
+    modlet_read_write_registers_response_t response;
+    modlet_pdu_t pdu;
+    modlet_pdu_t out;
+    modlet_err_t err;
+
+    request.function = MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS;
+    request.read_start = read_start;
+    request.read_quantity = read_quantity;
+    request.write_start = write_start;
+    request.write_quantity = write_quantity;
+    request.values = values;
+    err = modlet_read_write_registers_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode read/write registers request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &out);
+    if (err != MODLET_OK) {
+        return fail("read/write registers transaction");
+    }
+    err = modlet_read_write_registers_response_decode(out.data, out.len, &response, registers,
+                                                      MODLET_MAX_READ_REGISTERS);
+    if (err != MODLET_OK || response.function != request.function ||
+        response.quantity != read_quantity) {
+        return fail("read/write registers response mismatch");
+    }
+    for (i = 0; i < read_quantity; i++) {
+        if (registers[i] != expected[i]) {
+            return fail("read/write registers value mismatch");
+        }
+    }
+    printf("ok: fc17 read start=%u quantity=%u write start=%u quantity=%u\n", (unsigned)read_start,
+           (unsigned)read_quantity, (unsigned)write_start, (unsigned)write_quantity);
+    return 0;
+}
+
 static int expect_exception(modlet_client_t *client, u8 function, u16 start, u16 quantity,
                             u8 code) {
     u8 req_buf[8];
@@ -278,16 +372,185 @@ static int expect_exception(modlet_client_t *client, u8 function, u16 start, u16
     return 0;
 }
 
+static int read_device_id(modlet_client_t *client, u8 read_code, u8 object_id,
+                          const u8 *expected_ids, u8 expected_count) {
+    u8 req_buf[8];
+    usize req_len;
+    modlet_read_device_id_request_t request;
+    modlet_read_device_id_response_t response;
+    modlet_device_id_object_t objects[8];
+    modlet_pdu_t pdu;
+    modlet_pdu_t out;
+    modlet_err_t err;
+    u8 i;
+    u8 j;
+
+    request.function = MODLET_FC_READ_DEVICE_IDENTIFICATION;
+    request.mei = MODLET_MEI_READ_DEVICE_IDENTIFICATION;
+    request.read_code = read_code;
+    request.object_id = object_id;
+    err = modlet_read_device_id_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode read device identification request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &out);
+    if (err != MODLET_OK) {
+        return fail("read device identification transaction");
+    }
+    err = modlet_read_device_id_response_decode(out.data, out.len, &response, objects, 8u);
+    if (err != MODLET_OK || response.function != request.function ||
+        response.read_code != read_code || response.count != expected_count) {
+        return fail("read device identification response mismatch");
+    }
+    if ((response.conformity & 0x7Fu) < MODLET_DEVID_BASIC ||
+        (response.conformity & 0x7Fu) > MODLET_DEVID_EXTENDED) {
+        return fail("read device identification conformity mismatch");
+    }
+    for (i = 0; i < expected_count; i++) {
+        if (objects[i].id != expected_ids[i]) {
+            return fail("read device identification object id mismatch");
+        }
+        for (j = 0; j < sizeof(id_objects) / sizeof(id_objects[0]); j++) {
+            if (id_objects[j].id == objects[i].id) {
+                if (objects[i].length != id_objects[j].length ||
+                    memcmp(objects[i].value, id_objects[j].value, objects[i].length) != 0) {
+                    return fail("read device identification object value mismatch");
+                }
+                break;
+            }
+        }
+        if (j == sizeof(id_objects) / sizeof(id_objects[0])) {
+            return fail("read device identification unknown object");
+        }
+    }
+    if (response.more_follows != 0u || response.next_object_id != 0u) {
+        return fail("read device identification continuation mismatch");
+    }
+    printf("ok: fc2b read device identification code=%u object=%u count=%u\n", (unsigned)read_code,
+           (unsigned)object_id, (unsigned)expected_count);
+    return 0;
+}
+
+static int read_file_record(modlet_client_t *client, u16 file_number, u16 record_number,
+                            u16 record_length, const u16 *expected) {
+    u8 req_buf[MODLET_MAX_PDU];
+    u16 registers[MODLET_MAX_READ_REGISTERS];
+    modlet_read_file_record_subrequest_t subrequest = {
+        file_number,
+        record_number,
+        record_length,
+    };
+    modlet_read_file_record_request_t request = {
+        MODLET_FC_READ_FILE_RECORD,
+        1u,
+        &subrequest,
+    };
+    modlet_read_file_record_response_t decoded;
+    modlet_read_file_record_subresponse_t subresponses[MODLET_MAX_FC14_SUBRESPONSES];
+    modlet_pdu_t pdu;
+    modlet_pdu_t response;
+    usize req_len = 0u;
+    usize i;
+    modlet_err_t err;
+
+    err = modlet_read_file_record_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode read file record");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &response);
+    if (err != MODLET_OK) {
+        return fail("read file record transaction");
+    }
+    err = modlet_read_file_record_response_decode(response.data, response.len, &decoded,
+                                                  subresponses, MODLET_MAX_FC14_SUBRESPONSES,
+                                                  registers, MODLET_MAX_READ_REGISTERS);
+    if (err != MODLET_OK || decoded.function != request.function || decoded.count != 1u ||
+        subresponses[0].record_length != record_length) {
+        return fail("decode read file record");
+    }
+    for (i = 0u; i < record_length; i++) {
+        if (registers[i] != expected[i]) {
+            return fail("read file record values");
+        }
+    }
+    printf("ok: fc14 file=%u record=%u length=%u\n", (unsigned)file_number, (unsigned)record_number,
+           (unsigned)record_length);
+    return 0;
+}
+
+static int write_file_record(modlet_client_t *client, u16 file_number, u16 record_number,
+                             u16 record_length, const u16 *registers) {
+    u8 req_buf[MODLET_MAX_PDU];
+    u16 echoed_registers[MODLET_MAX_FC15_RECORDS];
+    modlet_write_file_record_subrequest_t subrequest = {
+        file_number,
+        record_number,
+        record_length,
+        registers,
+    };
+    modlet_write_file_record_request_t request = {
+        MODLET_FC_WRITE_FILE_RECORD,
+        1u,
+        &subrequest,
+    };
+    modlet_write_file_record_response_t decoded;
+    modlet_write_file_record_response_subrequest_t subresponses[MODLET_MAX_FC15_SUBREQUESTS];
+    modlet_pdu_t pdu;
+    modlet_pdu_t response;
+    usize req_len = 0u;
+    usize i;
+    modlet_err_t err;
+
+    err = modlet_write_file_record_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode write file record");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &response);
+    if (err != MODLET_OK) {
+        return fail("write file record transaction");
+    }
+    err = modlet_write_file_record_response_decode(response.data, response.len, &decoded,
+                                                   subresponses, MODLET_MAX_FC15_SUBREQUESTS,
+                                                   echoed_registers, MODLET_MAX_FC15_RECORDS);
+    if (err != MODLET_OK || decoded.function != request.function || decoded.count != 1u ||
+        subresponses[0].file_number != file_number ||
+        subresponses[0].record_number != record_number ||
+        subresponses[0].record_length != record_length) {
+        return fail("decode write file record");
+    }
+    for (i = 0u; i < record_length; i++) {
+        if (echoed_registers[i] != registers[i]) {
+            return fail("write file record response data");
+        }
+    }
+    printf("ok: fc15 file=%u record=%u length=%u\n", (unsigned)file_number, (unsigned)record_number,
+           (unsigned)record_length);
+    return 0;
+}
+
 static int run_client_suite(modlet_client_t *client) {
     static const u8 written_coils[10] = {0, 1, 1, 0, 1, 0, 0, 1, 1, 0};
     static const u16 written_registers[3] = {9u, 8u, 7u};
+    static const u16 written_file_records[2] = {0x1111u, 0x2222u};
+    static const u16 pymodbus_file_records[10] = {
+        0x5345u, 0x5256u, 0x4552u, 0x2044u, 0x554Du, 0x4D59u, 0x2052u, 0x4543u, 0x4F52u, 0x442Eu,
+    };
+    static const u8 basic_ids[3] = {0u, 1u, 2u};
+    static const u8 regular_ids[7] = {0u, 1u, 2u, 3u, 4u, 5u, 6u};
+    static const u8 specific_ids[1] = {4u};
     u16 holding[4];
     u8 off = 0;
 
     holding[0] = written_registers[0];
     holding[1] = written_registers[1];
     holding[2] = written_registers[2];
-    holding[3] = 0x1234u;
+    holding[3] = 0x1256u;
 
     if (read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 4u, initial_holding) ||
         read_registers(client, MODLET_FC_READ_INPUT_REGISTERS, 0u, 4u, initial_input) ||
@@ -300,8 +563,12 @@ static int run_client_suite(modlet_client_t *client) {
         return 1;
     }
     if (write_single(client, MODLET_FC_WRITE_SINGLE_REGISTER, 3u, 0x1234u) ||
+        mask_write_register(client, 3u, 0xFF00u, 0x0056u) ||
         read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 3u, 1u, &holding[3])) {
         return 1;
+    }
+    if (holding[3] != 0x1256u) {
+        return fail("mask write register value mismatch");
     }
     if (write_coils(client, 0u, 10u, written_coils) ||
         read_bits(client, MODLET_FC_READ_COILS, 0u, 10u, written_coils)) {
@@ -309,6 +576,26 @@ static int run_client_suite(modlet_client_t *client) {
     }
     if (write_registers(client, 0u, 3u, written_registers) ||
         read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 4u, holding)) {
+        return 1;
+    }
+    if (read_file_record(client, 0u, 0u, 10u, pymodbus_file_records) ||
+        write_file_record(client, 0u, 0u, 2u, written_file_records)) {
+        return 1;
+    }
+    {
+        static const u16 rw_values[2] = {0x1111u, 0x2222u};
+        static const u16 rw_expected[4] = {9u, 0x1111u, 0x2222u, 0x1256u};
+
+        if (read_write_registers(client, 0u, 4u, 1u, 2u, rw_values, rw_expected) ||
+            read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 4u, rw_expected)) {
+            return 1;
+        }
+    }
+    if (read_device_id(client, MODLET_DEVID_BASIC, MODLET_DEVID_VENDOR_NAME, basic_ids, 3u) ||
+        read_device_id(client, MODLET_DEVID_REGULAR, MODLET_DEVID_VENDOR_NAME, regular_ids, 7u) ||
+        read_device_id(client, MODLET_DEVID_SPECIFIC, MODLET_DEVID_PRODUCT_NAME, specific_ids,
+                       1u) ||
+        read_device_id(client, MODLET_DEVID_EXTENDED, MODLET_DEVID_VENDOR_NAME, regular_ids, 7u)) {
         return 1;
     }
     return expect_exception(client, MODLET_FC_READ_HOLDING_REGISTERS, 1000u, 1u, 2u);
@@ -319,6 +606,7 @@ typedef struct server_data {
     u8 discrete[POINTS];
     u16 holding[POINTS];
     u16 input[POINTS];
+    u16 file_records[POINTS];
     unsigned requests;
 } server_data_t;
 
@@ -416,6 +704,34 @@ static modlet_err_t server_write_multiple_registers(void *ctx, u16 start, u16 qu
     return MODLET_OK;
 }
 
+static modlet_err_t server_read_file_record(void *ctx, u16 file_number, u16 record_number,
+                                            u16 record_length, u16 *registers) {
+    server_data_t *data = (server_data_t *)ctx;
+    u16 i;
+
+    if (file_number != 0u || record_number > POINTS || record_length > POINTS - record_number) {
+        return MODLET_ERR_ADDRESS;
+    }
+    for (i = 0u; i < record_length; i++) {
+        registers[i] = data->file_records[record_number + i];
+    }
+    return MODLET_OK;
+}
+
+static modlet_err_t server_write_file_record(void *ctx, u16 file_number, u16 record_number,
+                                             u16 record_length, const u16 *registers) {
+    server_data_t *data = (server_data_t *)ctx;
+    u16 i;
+
+    if (file_number != 0u || record_number > POINTS || record_length > POINTS - record_number) {
+        return MODLET_ERR_ADDRESS;
+    }
+    for (i = 0u; i < record_length; i++) {
+        data->file_records[record_number + i] = registers[i];
+    }
+    return MODLET_OK;
+}
+
 static void server_data_init(server_data_t *data) {
     usize i;
 
@@ -427,11 +743,12 @@ static void server_data_init(server_data_t *data) {
     for (i = 0; i < 4u; i++) {
         data->holding[i] = initial_holding[i];
         data->input[i] = initial_input[i];
+        data->file_records[i] = (u16)(3000u + i);
     }
 }
 
 static modlet_err_t server_init(modlet_server_t *server, server_data_t *data) {
-    modlet_server_callbacks_t callbacks;
+    modlet_server_callbacks_t callbacks = {0};
 
     callbacks.ctx = data;
     callbacks.read_coils = server_read_coils;
@@ -442,6 +759,9 @@ static modlet_err_t server_init(modlet_server_t *server, server_data_t *data) {
     callbacks.write_single_register = server_write_single_register;
     callbacks.write_multiple_coils = server_write_multiple_coils;
     callbacks.write_multiple_registers = server_write_multiple_registers;
+    callbacks.read_file_record = server_read_file_record;
+    callbacks.write_file_record = server_write_file_record;
+    callbacks.device_id = &interop_device_id;
     return modlet_server_init(server, &callbacks);
 }
 

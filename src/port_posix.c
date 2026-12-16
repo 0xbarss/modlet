@@ -2,6 +2,21 @@
 
 #include "modlet/modlet.h"
 
+#if MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP))
+#include <time.h>
+#endif
+
+#if MODLET_ENABLE_RTU && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
+#define MODLET_POSIX_RTU 1
+#include <errno.h>
+#include <fcntl.h>
+#include <string.h>
+#include <termios.h>
+#include <unistd.h>
+#endif
+
+#if MODLET_ENABLE_TCP && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
+#define MODLET_POSIX_TCP 1
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -9,24 +24,28 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/types.h>
-#include <termios.h>
-#include <time.h>
 #include <unistd.h>
+#endif
 
+#if defined(MODLET_POSIX_RTU) || defined(MODLET_POSIX_TCP)
+#include <sys/types.h>
+#endif
+
+#if MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP))
+u32 modlet_posix_clock(void *ctx) {
+    struct timespec ts;
+
+    (void)ctx;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
+        return 0u;
+    }
+    return (u32)((unsigned long)ts.tv_sec * 1000u) + (u32)((unsigned long)ts.tv_nsec / 1000000u);
+}
+#endif
+
+#if defined(MODLET_POSIX_RTU)
 /* 3.5 characters at 11 bits per character, rounded up. */
 #define MODLET_POSIX_RTU_BITS 38500u
-
-static modlet_err_t set_nonblocking(int fd) {
-    int flags = fcntl(fd, F_GETFL, 0);
-
-    if (flags < 0) {
-        return MODLET_ERR_TRANSPORT;
-    }
-    if (fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) {
-        return MODLET_ERR_TRANSPORT;
-    }
-    return MODLET_OK;
-}
 
 static u32 rtu_gap_ms(u32 baud) {
     u32 gap = (MODLET_POSIX_RTU_BITS + baud - 1u) / baud;
@@ -65,16 +84,6 @@ static speed_t serial_speed(u32 baud, int *valid) {
         *valid = 0;
         return B9600;
     }
-}
-
-u32 modlet_posix_clock(void *ctx) {
-    struct timespec ts;
-
-    (void)ctx;
-    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
-        return 0u;
-    }
-    return (u32)((unsigned long)ts.tv_sec * 1000u) + (u32)((unsigned long)ts.tv_nsec / 1000000u);
 }
 
 modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *path, u32 baud) {
@@ -282,6 +291,20 @@ modlet_transport_t modlet_posix_serial_transport(modlet_posix_serial_t *port) {
     transport.read = serial_read;
     return transport;
 }
+#endif
+
+#if defined(MODLET_POSIX_TCP)
+static modlet_err_t set_nonblocking(int fd) {
+    int flags = fcntl(fd, F_GETFL, 0);
+
+    if (flags < 0) {
+        return MODLET_ERR_TRANSPORT;
+    }
+    if (fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) {
+        return MODLET_ERR_TRANSPORT;
+    }
+    return MODLET_OK;
+}
 
 static int fill_address(const char *host, u16 port, int passive, struct sockaddr_in *address) {
     memset(address, 0, sizeof(*address));
@@ -473,3 +496,4 @@ modlet_transport_t modlet_posix_socket_transport(modlet_posix_socket_t *socket) 
     transport.read = socket_read;
     return transport;
 }
+#endif

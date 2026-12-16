@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/0xbarss/modlet/actions/workflows/ci.yml/badge.svg)](https://github.com/0xbarss/modlet/actions/workflows/ci.yml)
 ![C99](https://img.shields.io/badge/C-C99-blue)
-![Version](https://img.shields.io/badge/version-v0.1-blue)
+![Version](https://img.shields.io/badge/version-v0.2.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 modlet is a portable, allocation-free Modbus RTU/TCP library in C99. The core has no
@@ -15,6 +15,7 @@ the edges.
 - [Features](#features)
 - [Architecture](#architecture)
 - [Documentation](#documentation)
+- [Install with CMake](#install-with-cmake)
 - [Protocol notes](#protocol-notes)
 - [Repository layout](#repository-layout)
 - [Build and test](#build-and-test)
@@ -33,13 +34,13 @@ keeps the PDU codec independent from framing, and framing independent from the h
 supplies buffers, a transport, and a millisecond clock. The same core builds for a POSIX host
 and cross-compiles for a Cortex-M0+ target.
 
-The v0.1 API covers the common read, write, and diagnostics-free server/client operations. It
-is intentionally smaller than libraries that implement every Modbus function code.
+The API covers common read/write operations, file records, and server/client functions. It is
+intentionally smaller than libraries that implement every Modbus function code.
 
 ## Features
 
 - C99 core with no `malloc`, no global mutable state, and no I/O.
-- Function codes 01, 02, 03, 04, 05, 06, 0F, and 10.
+- Function codes 01, 02, 03, 04, 05, 06, 0F, 10, 14, 15, 16, 17, and 2B/0E.
 - Server role that decodes requests, validates them, calls application callbacks, and returns
   normal or exception responses.
 - Non-blocking client with injected transport and clock; TCP matches transaction IDs, unit IDs,
@@ -89,8 +90,13 @@ IDLE -> SENDING -> WAITING -> COMPLETE
                  \-> FAILED
 ```
 
-A context is caller-owned and must not be used by two threads at the same time. Separate
-contexts have no shared mutable state.
+An active transaction can also be cancelled from `SENDING` or `WAITING`, entering
+`CANCELLED`.
+
+A context is caller-owned and must not be used by two threads at the same time or re-entered
+from one of its callbacks. Separate contexts can run concurrently, but the library does not
+synchronize application-owned callback, transport, clock, or data-table state shared between
+them. Configuration is copied by value; pointers in it remain caller-owned and must outlive use.
 
 ## Documentation
 
@@ -100,10 +106,15 @@ Engineering guides are available in `docs/`:
 - [Modbus Wire Protocol Specification](docs/protocol.md) — RTU and TCP/MBAP framing, PDU formats, limits, and exception/broadcast rules.
 - [Engineering & Architectural Decisions](docs/decisions.md) — rationale and trade-offs for zero-allocation codecs, transport injection, and protocol handling.
 - [Testing, Fuzzing, and Verification Strategy](docs/testing.md) — Unity unit suites, sanitizers, libFuzzer targets, `pymodbus` interop, and CI jobs.
+- [Public API](docs/api.md) — CMake package use, feature selection, ownership, errors, client flow, and server callbacks.
+- [Compatibility and Deprecation](docs/compatibility.md) — source/API and wire-compatibility guarantees, versioning, and removal notices.
+- [Benchmark Results](docs/benchmarks.md) — recorded local codec performance and measurement environment.
+- [Releases](docs/releases.md) — tag requirements, release packages, and checksums.
+- [Changelog](CHANGELOG.md) — unreleased changes and release history.
 
 ## Protocol notes
 
-| Item | v0.1 behavior |
+| Item | v0.2 behavior |
 |---|---|
 | PDU | 1 to 253 bytes |
 | RTU ADU | `unit (1) | PDU (1..253) | CRC low (1) | CRC high (1)`, 4 to 256 bytes |
@@ -114,6 +125,7 @@ Engineering guides are available in `docs/`:
 | Read registers | 1 to 125 registers |
 | Write coils | 1 to 1968 items |
 | Write registers | 1 to 123 registers |
+| Read/write multiple registers | 1 to 125 read, 1 to 121 write |
 | RTU individual address | 1 to 247 |
 | RTU broadcast address | 0 |
 
@@ -165,6 +177,13 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
+Client, server, RTU, and TCP support can be disabled independently with
+`MODLET_ENABLE_CLIENT`, `MODLET_ENABLE_SERVER`, `MODLET_ENABLE_RTU`, and
+`MODLET_ENABLE_TCP`. All default to `ON`; a client requires at least one transport, while a
+server can be built with both transports disabled for PDU-only use. CMake propagates the selected
+values to consumers. Direct-source builds may define the same macros as `0` or `1` when compiling
+both the library and its callers; an omitted macro defaults to enabled in the public header.
+
 The `make` wrapper runs the same Debug configure, build, and test flow:
 
 ```sh
@@ -179,6 +198,21 @@ cmake -S . -B build -DBUILD_TESTING=OFF
 cmake --build build --parallel
 ```
 
+## Install with CMake
+
+Install the libraries, public headers, and CMake package:
+
+```sh
+cmake -S . -B build/install -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build/install --parallel
+cmake --install build/install --prefix "$PWD/build/prefix"
+```
+
+In a consumer project, call `find_package(modlet CONFIG REQUIRED)` and link
+`modlet::modlet`. The optional POSIX adapters are available as `modlet::modlet_posix` when the
+build includes them. See the [public API guide](docs/api.md) for feature selection, ownership,
+and error-handling details.
+
 Sanitizer build:
 
 ```sh
@@ -189,9 +223,12 @@ ctest --test-dir build/sanitize --output-on-failure
 
 ## Examples
 
-The examples expose unit 1 with 16 coils, discrete inputs, holding registers, and input
-registers. The server handles one connection (TCP) or exits after 5 seconds of serial idle
-time. The client exercises all eight supported function codes against it.
+The examples expose unit 1 with 16 coils, discrete inputs, holding registers, input registers, and
+file 0 with 16 records. The server also serves a small device identification table through FC
+`2B`/`0E`. The server handles one connection (TCP) or exits after 5 seconds of serial idle time.
+The client exercises the supported function codes against it. CMake builds each role's example
+when that role and at least one of its transport features are enabled; the same executable accepts only the
+transports enabled for that build.
 
 TCP, in two terminals:
 
@@ -216,6 +253,29 @@ Start the server on one printed path and the client on the other:
 The client prints the decoded responses and exits with status 0 when every transaction
 completes.
 
+To build either role with only one transport, disable the other transport and the unused role.
+For example, a TCP-only client:
+
+```sh
+cmake -S . -B build/client-tcp -DBUILD_TESTING=OFF \
+  -DMODLET_ENABLE_SERVER=OFF -DMODLET_ENABLE_RTU=OFF
+cmake --build build/client-tcp --target modlet_example_client
+./build/client-tcp/modlet_example_client tcp 127.0.0.1 15020
+```
+
+For a serial-only server, disable the client and TCP support:
+
+```sh
+cmake -S . -B build/server-serial -DBUILD_TESTING=OFF \
+  -DMODLET_ENABLE_CLIENT=OFF -DMODLET_ENABLE_TCP=OFF
+cmake --build build/server-serial --target modlet_example_server
+./build/server-serial/modlet_example_server serial /dev/ttyUSB0 115200
+```
+
+The corresponding `modlet_example_client` and `modlet_example_server` targets are also available
+for serial-only clients and TCP-only servers by selecting the role and transport options in the
+same way.
+
 ## API overview
 
 Include `modlet/modlet.h`. All buffers and contexts are caller-owned.
@@ -223,7 +283,7 @@ Include `modlet/modlet.h`. All buffers and contexts are caller-owned.
 | API group | Main declarations |
 |---|---|
 | Common types | `modlet_err_t`, `modlet_pdu_t`, `u8`, `u16`, `u32`, `usize` |
-| PDU codecs | `modlet_read_bits_*`, `modlet_read_registers_*`, `modlet_write_single_*`, `modlet_write_multiple_*` |
+| PDU codecs | `modlet_read_bits_*`, `modlet_read_registers_*`, `modlet_write_single_*`, `modlet_write_multiple_*`, `modlet_mask_write_register_*`, `modlet_read_write_registers_*`, `modlet_read_file_record_*`, `modlet_write_file_record_*`, `modlet_read_device_id_*` |
 | Exceptions | `modlet_exception_response_encode`, `modlet_exception_response_decode` |
 | Server | `modlet_server_t`, `modlet_server_callbacks_t`, `modlet_server_init`, `modlet_server_process` |
 | RTU framing | `modlet_rtu_adu_encode`, `modlet_rtu_adu_decode`, `modlet_crc16` |
@@ -236,19 +296,19 @@ a completed response view remains valid until the next `start` or `init`.
 
 ## Verification and footprint
 
-Measured on the v0.1 tree:
+Validation snapshot from commit `3e81775` (16 December 2026):
 
 | Check | Result |
 |---|---|
-| Unit tests | 13 suites, 175 tests, 758 assertions |
-| Coverage (`src/`) | 89.3% lines, 99.0% functions, 81.5% branches |
+| Unit tests | 19 Unity suites; 21 CTest checks including the feature probe and matrix |
+| Coverage (`src/`) | 89.4% lines, 99.3% functions, 81.6% branches |
 | pymodbus interoperability | 4/4 scenarios: client and server roles, TCP and serial |
-| Fuzzing | 3,000,000 libFuzzer executions across RTU, TCP, and PDU targets, zero findings |
-| Cortex-M0+ footprint | 5,918 bytes text, 0 bytes data, 0 bytes bss in `MinSizeRel` |
+| Fuzzing | 150,000 libFuzzer executions across RTU, TCP, and PDU targets, zero findings |
+| Cortex-M0+ footprint | 12,376 bytes text, 0 bytes data, 0 bytes bss in `MinSizeRel` |
 
 The footprint is measured with `arm-none-eabi-size -t` on the core `libmodlet.a` built with
-`-mcpu=cortex-m0plus -mthumb`. It is a compile-only measurement: v0.1 has not been validated on
-hardware.
+`-mcpu=cortex-m0plus -mthumb`. It is a compile-only measurement; no physical hardware validation
+is claimed.
 
 Run the interoperability checks with a pinned pymodbus environment:
 
@@ -263,13 +323,15 @@ Run a short fuzz smoke test with Clang:
 ```sh
 cmake -S . -B build/fuzz -DCMAKE_C_COMPILER=clang -DBUILD_TESTING=OFF -DMODLET_FUZZ=ON
 cmake --build build/fuzz --parallel
-mkdir -p build/corpus
-./build/fuzz/fuzz_rtu -runs=50000 build/corpus
+for target in pdu rtu tcp; do
+  ./build/fuzz/fuzz_$target -runs=50000
+done
 ```
 
 ## Non-goals
 
-- Modbus ASCII, TLS, file-record functions, and diagnostics (FC 08).
+- Modbus ASCII and TLS.
+- Optional function codes FC `07`, `08`, `0B`, `0C`, `11`, and `18`.
 - Multi-master arbitration.
 - Real-time guarantees on hardware.
 - Allocation, dynamic dispatch, or hidden global state in the core.

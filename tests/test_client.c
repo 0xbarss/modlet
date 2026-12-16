@@ -153,6 +153,51 @@ static void test_tcp_success(void) {
     TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_SENDING, modlet_client_state(&client));
 }
 
+static void test_client_instance_isolation(void) {
+    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const u8 first_response_pdu[] = {0x03, 0x02, 0x11, 0x11};
+    const u8 second_response_pdu[] = {0x03, 0x02, 0x22, 0x22};
+    const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
+    modlet_client_t first_client;
+    modlet_client_t second_client;
+    modlet_pdu_t first_response;
+    modlet_pdu_t second_response;
+    fake_t first_fake = {0};
+    fake_t second_fake = {0};
+    u8 frame[MODLET_MAX_TCP_ADU];
+    usize frame_len;
+
+    frame_len = make_tcp_frame(0x1111, 0x01, first_response_pdu, sizeof(first_response_pdu), frame,
+                               sizeof(frame));
+    fake_append(&first_fake, frame, frame_len);
+    frame_len = make_tcp_frame(0x2222, 0x01, second_response_pdu, sizeof(second_response_pdu),
+                               frame, sizeof(frame));
+    fake_append(&second_fake, frame, frame_len);
+    first_fake.write_limit = 2u;
+    init_client(&first_client, &first_fake, MODLET_CLIENT_TCP, 0x01, 100u);
+    init_client(&second_client, &second_fake, MODLET_CLIENT_TCP, 0x01, 100u);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&first_client, 0x1111, &request));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&second_client, 0x2222, &request));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_poll(&first_client));
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_SENDING, modlet_client_state(&first_client));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_poll(&second_client));
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_COMPLETE, modlet_client_state(&second_client));
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_response(&second_client, &second_response));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(second_response_pdu, second_response.data,
+                                 sizeof(second_response_pdu));
+    while (modlet_client_state(&first_client) == MODLET_CLIENT_SENDING) {
+        TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_poll(&first_client));
+    }
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_COMPLETE, modlet_client_state(&first_client));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_response(&first_client, &first_response));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(first_response_pdu, first_response.data,
+                                 sizeof(first_response_pdu));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(second_response_pdu, second_response.data,
+                                 sizeof(second_response_pdu));
+}
+
 static void test_tcp_wrong_transaction_id_is_discarded(void) {
     const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     const u8 wrong_pdu[] = {0x03, 0x02, 0xAA, 0xBB};
@@ -226,6 +271,134 @@ static void test_tcp_timeout_and_restart(void) {
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x0002, &request));
     TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_SENDING, modlet_client_state(&client));
+}
+
+static void test_timeout_covers_sending_and_wraparound(void) {
+    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
+    modlet_client_t client;
+    fake_t fake = {0};
+
+    fake.now = 0xFFFFFFF0u;
+    init_client(&client, &fake, MODLET_CLIENT_TCP, 0x01, 20u);
+    fake.write_limit = 1u;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x0001, &request));
+    fake.now = 0x00000003u;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_poll(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_SENDING, modlet_client_state(&client));
+    TEST_ASSERT_EQUAL_INT(1, (int)fake.tx_len);
+
+    fake.now = 0x00000004u;
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_TIMEOUT, modlet_client_poll(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_FAILED, modlet_client_state(&client));
+    TEST_ASSERT_EQUAL_INT(1, (int)fake.tx_len);
+}
+
+static void test_zero_timeout_disables_deadline(void) {
+    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const u8 response_pdu[] = {0x03, 0x02, 0x12, 0x34};
+    const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
+    modlet_client_t client;
+    fake_t fake = {0};
+    u8 frame[MODLET_MAX_TCP_ADU];
+    usize frame_len;
+
+    init_client(&client, &fake, MODLET_CLIENT_TCP, 0x01, 0u);
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x0001, &request));
+
+    fake.now = 0xFFFFFFFFu;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_poll(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_WAITING, modlet_client_state(&client));
+
+    frame_len =
+        make_tcp_frame(0x0001, 0x01, response_pdu, sizeof(response_pdu), frame, sizeof(frame));
+    fake_append(&fake, frame, frame_len);
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_poll(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_COMPLETE, modlet_client_state(&client));
+}
+
+static void test_cancel_sending_and_waiting_transactions(void) {
+    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
+    modlet_client_t client;
+    modlet_pdu_t response;
+    fake_t fake = {0};
+    usize sent;
+
+    init_client(&client, &fake, MODLET_CLIENT_TCP, 0x01, 100u);
+    fake.write_limit = 1u;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x0001, &request));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_poll(&client));
+    sent = fake.tx_len;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_cancel(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_CANCELLED, modlet_client_state(&client));
+    TEST_ASSERT_EQUAL_INT((int)sent, (int)fake.tx_len);
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_STATE, modlet_client_poll(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_STATE, modlet_client_response(&client, &response));
+
+    fake.write_limit = 0u;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x0002, &request));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_poll(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_WAITING, modlet_client_state(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_cancel(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_CANCELLED, modlet_client_state(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_STATE, modlet_client_cancel(&client));
+}
+
+static void test_tcp_late_response_is_discarded_after_restart(void) {
+    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const u8 late_pdu[] = {0x03, 0x02, 0xAA, 0xBB};
+    const u8 response_pdu[] = {0x03, 0x02, 0x11, 0x22};
+    const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
+    modlet_client_t client;
+    modlet_pdu_t response;
+    fake_t fake = {0};
+    u8 frame[MODLET_MAX_TCP_ADU];
+    usize frame_len;
+
+    init_client(&client, &fake, MODLET_CLIENT_TCP, 0x01, 10u);
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x0001, &request));
+    fake.now = 10u;
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_TIMEOUT, modlet_client_poll(&client));
+
+    frame_len = make_tcp_frame(0x0001, 0x01, late_pdu, sizeof(late_pdu), frame, sizeof(frame));
+    fake_append(&fake, frame, frame_len);
+    frame_len =
+        make_tcp_frame(0x0002, 0x01, response_pdu, sizeof(response_pdu), frame, sizeof(frame));
+    fake_append(&fake, frame, frame_len);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x0002, &request));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_poll(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_COMPLETE, modlet_client_state(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_response(&client, &response));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(response_pdu, response.data, sizeof(response_pdu));
+}
+
+static void test_rtu_late_matching_response_can_complete_restart(void) {
+    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const u8 late_pdu[] = {0x03, 0x02, 0xAA, 0xBB};
+    const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
+    modlet_client_t client;
+    modlet_pdu_t response;
+    fake_t fake = {0};
+    u8 frame[MODLET_MAX_RTU_ADU];
+    usize frame_len;
+
+    init_client(&client, &fake, MODLET_CLIENT_RTU, 0x11, 10u);
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x0001, &request));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_poll(&client));
+    fake.now = 10u;
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_TIMEOUT, modlet_client_poll(&client));
+
+    frame_len = make_rtu_frame(0x11, late_pdu, sizeof(late_pdu), frame, sizeof(frame));
+    fake_append(&fake, frame, frame_len);
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x0002, &request));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_poll(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_COMPLETE, modlet_client_state(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_response(&client, &response));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(late_pdu, response.data, sizeof(late_pdu));
 }
 
 static void test_tcp_bad_protocol_id_fails(void) {
@@ -463,6 +636,7 @@ static void test_guards(void) {
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_STATE, modlet_client_poll(&client));
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_STATE, modlet_client_response(&client, &response));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER, modlet_client_cancel(NULL));
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER, modlet_client_response(NULL, &response));
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER, modlet_client_response(&client, NULL));
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER, modlet_client_start(NULL, 1u, &request));
@@ -481,15 +655,22 @@ static void test_guards(void) {
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 1u, &request));
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_STATE, modlet_client_start(&client, 2u, &request));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_cancel(&client));
 }
 
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_tcp_success);
+    RUN_TEST(test_client_instance_isolation);
     RUN_TEST(test_tcp_wrong_transaction_id_is_discarded);
     RUN_TEST(test_tcp_wrong_unit_and_function_are_discarded);
     RUN_TEST(test_tcp_exception_response);
     RUN_TEST(test_tcp_timeout_and_restart);
+    RUN_TEST(test_timeout_covers_sending_and_wraparound);
+    RUN_TEST(test_zero_timeout_disables_deadline);
+    RUN_TEST(test_cancel_sending_and_waiting_transactions);
+    RUN_TEST(test_tcp_late_response_is_discarded_after_restart);
+    RUN_TEST(test_rtu_late_matching_response_can_complete_restart);
     RUN_TEST(test_tcp_bad_protocol_id_fails);
     RUN_TEST(test_rtu_success);
     RUN_TEST(test_rtu_wrong_unit_is_ignored);

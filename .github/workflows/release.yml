@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Linux release package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate release tag
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Release tags must use vMAJOR.MINOR.PATCH" >&2
+            exit 1
+          fi
+          version=$(sed -n 's/^project(modlet VERSION \([^ ]*\) LANGUAGES C)$/\1/p' CMakeLists.txt)
+          if [[ "$version" != "${GITHUB_REF_NAME#v}" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match CMake project version $version" >&2
+            exit 1
+          fi
+      - name: Configure
+        run: >
+          cmake -S . -B build/release
+          -DCMAKE_BUILD_TYPE=Release
+          -DBUILD_TESTING=OFF
+      - name: Build
+        run: cmake --build build/release --parallel
+      - name: Install package
+        run: |
+          cmake --install build/release --prefix "$GITHUB_WORKSPACE/build/package/root"
+          {
+            echo "Tag: $GITHUB_REF_NAME"
+            echo "Commit: $(git rev-parse HEAD)"
+            echo "Configure: cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF"
+            echo "Build: cmake --build build/release --parallel"
+            echo "Install: cmake --install build/release --prefix build/package/root"
+            echo "Runner: ubuntu-24.04"
+            echo
+            cmake --version
+            cc --version
+            uname -a
+            cat /etc/os-release
+          } > build/package/root/share/doc/modlet/release-info.txt
+      - name: Verify installed package
+        run: |
+          cmake -S tests/package_consumer -B build/package-smoke \
+            -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/build/package/root"
+          cmake --build build/package-smoke --parallel
+          ./build/package-smoke/modlet_package_consumer
+      - name: Create archive and checksum
+        run: |
+          mkdir -p build/release-assets
+          archive="modlet-${GITHUB_REF_NAME}-linux-x86_64.tar.gz"
+          source_date_epoch=$(git log -1 --format=%ct "$GITHUB_SHA")
+          tar --sort=name --mtime="@$source_date_epoch" --owner=0 --group=0 --numeric-owner \
+            -C build/package/root -cf - . \
+            | gzip -n > "build/release-assets/$archive"
+          (
+            cd build/release-assets
+            sha256sum "$archive" > "$archive.sha256"
+          )
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "build/release-assets/modlet-${GITHUB_REF_NAME}-linux-x86_64.tar.gz" \
+            "build/release-assets/modlet-${GITHUB_REF_NAME}-linux-x86_64.tar.gz.sha256" \
+            --generate-notes --verify-tag

@@ -233,6 +233,29 @@ static void test_parser_rejects_bad_framing(void) {
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_MALFORMED, modlet_tcp_parser_next(&parser, &adu));
 }
 
+static void test_parser_recovers_after_reinitialization(void) {
+    const u8 pdu[] = {0x03, 0x00, 0x02, 0x00, 0x01};
+    modlet_tcp_parser_t parser;
+    modlet_tcp_adu_t adu;
+    u8 frame[MODLET_MAX_TCP_ADU];
+    usize frame_len;
+    usize consumed;
+
+    frame_len = make_frame(0x0001, 0x01, pdu, sizeof(pdu), frame, sizeof(frame));
+    frame[3] = 0x01;
+    modlet_tcp_parser_init(&parser);
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_tcp_parser_feed(&parser, frame, frame_len, &consumed));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_PROTOCOL_ID, modlet_tcp_parser_next(&parser, &adu));
+
+    frame[3] = 0x00;
+    modlet_tcp_parser_init(&parser);
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_tcp_parser_feed(&parser, frame, frame_len, &consumed));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_tcp_parser_next(&parser, &adu));
+    TEST_ASSERT_EQUAL_HEX16(0x0001, adu.transaction_id);
+    TEST_ASSERT_EQUAL_HEX8(0x01, adu.unit);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(pdu, adu.pdu.data, sizeof(pdu));
+}
+
 static void test_parser_guards(void) {
     const u8 frame[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
     modlet_tcp_parser_t parser;
@@ -266,6 +289,7 @@ int main(void) {
     RUN_TEST(test_parser_handles_coalesced_frames);
     RUN_TEST(test_parser_handles_input_larger_than_buffer);
     RUN_TEST(test_parser_rejects_bad_framing);
+    RUN_TEST(test_parser_recovers_after_reinitialization);
     RUN_TEST(test_parser_guards);
     return UNITY_END();
 }

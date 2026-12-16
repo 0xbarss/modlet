@@ -36,6 +36,19 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+  feature-matrix:
+    name: reduced-feature build matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+      - name: Build matrix probe
+        run: cmake --build build --target modlet_feature_config_probe --parallel
+      - name: Test configurations
+        run: ctest --test-dir build --output-on-failure -R '^feature_matrix$'
+
   lint:
     name: lint
     runs-on: ubuntu-latest
@@ -51,15 +64,71 @@ jobs:
         run: |
           "$RUNNER_TEMP/clang-tools/bin/clang-format" --dry-run --Werror \
             src/*.c src/*.h include/modlet/modlet.h include/types.h tests/*.c \
-            interop/modlet_interop.c fuzz/*.c examples/*.c
+            tests/package_consumer/*.c interop/modlet_interop.c fuzz/*.c examples/*.c benchmarks/*.c
       - name: Analyze sources
         run: |
-          for file in src/*.c fuzz/*.c examples/*.c; do
+          for file in src/*.c fuzz/*.c examples/*.c benchmarks/*.c; do
             "$RUNNER_TEMP/clang-tools/bin/clang-tidy" \
               -checks='clang-analyzer-*' \
               -warnings-as-errors='clang-analyzer-*' \
               "$file" -- -std=c99 -Iinclude -Isrc -D_POSIX_C_SOURCE=200809L
           done
+
+  gcc-analyzer:
+    name: GCC static analysis (core)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: >
+          cmake -S . -B build/gcc-analyzer
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_C_COMPILER=gcc
+          -DCMAKE_C_FLAGS=-fanalyzer
+      - name: Analyze core library
+        run: cmake --build build/gcc-analyzer --target modlet --parallel
+
+  benchmarks:
+    name: reproducible benchmarks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: >
+          cmake -S . -B build/bench
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_C_COMPILER=gcc
+          -DBUILD_TESTING=OFF
+          -DMODLET_BUILD_BENCHMARKS=ON
+      - name: Build
+        run: cmake --build build/bench --target modlet_bench --parallel
+      - name: Record environment
+        run: |
+          mkdir -p build/benchmark-results
+          {
+            echo "Commit: $(git rev-parse HEAD)"
+            echo "Configure: cmake -S . -B build/bench -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc -DBUILD_TESTING=OFF -DMODLET_BUILD_BENCHMARKS=ON"
+            echo "Build: cmake --build build/bench --target modlet_bench --parallel"
+            echo "Run: ./build/bench/modlet_bench 100000 5"
+            echo "Runner image: ubuntu-24.04"
+            echo
+            cmake --version
+            gcc --version
+            uname -a
+            lscpu
+            cat /etc/os-release
+          } > build/benchmark-results/environment.txt
+      - name: Run benchmarks
+        run: |
+          set -o pipefail
+          ./build/bench/modlet_bench 100000 5 \
+            | tee build/benchmark-results/results.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: build/benchmark-results/
 
   fuzz-smoke:
     name: fuzz smoke
@@ -87,6 +156,8 @@ jobs:
           printf '\x00\x02\x00\x00\x00\x06\x01\x06\x00\x01\x00\x03' > "$corpus/tcp/write-single"
           printf '\x03\x00\x00\x00\x02' > "$corpus/pdu/read-holding"
           printf '\x06\x00\x01\x00\x03' > "$corpus/pdu/write-single"
+          printf '\x16\x00\x01\xff\x00\x00\x56' > "$corpus/pdu/mask-write-register"
+          printf '\x2b\x0e\x01\x00' > "$corpus/pdu/read-device-id"
           for name in rtu tcp pdu; do
             ./build/fuzz/fuzz_$name -runs=50000 -max_len=4096 -timeout=10 -print_final_stats=1 "$corpus/$name"
           done

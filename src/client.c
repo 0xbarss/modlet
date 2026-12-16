@@ -30,6 +30,7 @@ static int response_matches_function(u8 expected, const modlet_pdu_t *pdu) {
     return actual == expected || actual == (u8)(expected | MODLET_EXCEPTION_FLAG);
 }
 
+#if MODLET_ENABLE_TCP
 static modlet_err_t poll_tcp(modlet_client_t *client) {
     u8 chunk[MODLET_CLIENT_READ_CHUNK];
     usize received;
@@ -81,7 +82,9 @@ static modlet_err_t poll_tcp(modlet_client_t *client) {
         }
     }
 }
+#endif
 
+#if MODLET_ENABLE_RTU
 static modlet_err_t poll_rtu(modlet_client_t *client) {
     modlet_rtu_adu_t adu;
     usize available = sizeof(client->rx.rtu) - client->rx_len;
@@ -119,6 +122,7 @@ static modlet_err_t poll_rtu(modlet_client_t *client) {
     }
     return complete(client, &adu.pdu);
 }
+#endif
 
 modlet_err_t modlet_client_init(modlet_client_t *client, const modlet_client_config_t *config) {
     if (client == NULL || config == NULL) {
@@ -128,12 +132,24 @@ modlet_err_t modlet_client_init(modlet_client_t *client, const modlet_client_con
         config->clock == NULL) {
         return MODLET_ERR_INVALID_ARGUMENT;
     }
+#if MODLET_ENABLE_RTU && MODLET_ENABLE_TCP
     if (config->framing != MODLET_CLIENT_RTU && config->framing != MODLET_CLIENT_TCP) {
         return MODLET_ERR_INVALID_ARGUMENT;
     }
+#elif MODLET_ENABLE_RTU
+    if (config->framing != MODLET_CLIENT_RTU) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+#else
+    if (config->framing != MODLET_CLIENT_TCP) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+#endif
+#if MODLET_ENABLE_RTU
     if (config->framing == MODLET_CLIENT_RTU && config->unit > MODLET_MAX_RTU_UNIT) {
         return MODLET_ERR_INVALID_ARGUMENT;
     }
+#endif
 
     client->transport = config->transport;
     client->clock = config->clock;
@@ -150,7 +166,9 @@ modlet_err_t modlet_client_init(modlet_client_t *client, const modlet_client_con
     client->tx_len = 0;
     client->tx_off = 0;
     client->rx_len = 0;
+#if MODLET_ENABLE_TCP
     modlet_tcp_parser_init(&client->rx.tcp);
+#endif
     return MODLET_OK;
 }
 
@@ -174,6 +192,7 @@ modlet_err_t modlet_client_start(modlet_client_t *client, u16 transaction_id,
         return MODLET_ERR_MALFORMED;
     }
 
+#if MODLET_ENABLE_RTU && MODLET_ENABLE_TCP
     if (client->framing == MODLET_CLIENT_TCP) {
         status = modlet_tcp_adu_encode(transaction_id, client->unit, request, client->tx,
                                        sizeof(client->tx), &client->tx_len);
@@ -181,6 +200,13 @@ modlet_err_t modlet_client_start(modlet_client_t *client, u16 transaction_id,
         status = modlet_rtu_adu_encode(client->unit, request, client->tx, sizeof(client->tx),
                                        &client->tx_len);
     }
+#elif MODLET_ENABLE_TCP
+    status = modlet_tcp_adu_encode(transaction_id, client->unit, request, client->tx,
+                                   sizeof(client->tx), &client->tx_len);
+#else
+    status = modlet_rtu_adu_encode(client->unit, request, client->tx, sizeof(client->tx),
+                                   &client->tx_len);
+#endif
     if (status != MODLET_OK) {
         return status;
     }
@@ -191,9 +217,25 @@ modlet_err_t modlet_client_start(modlet_client_t *client, u16 transaction_id,
     client->rx_len = 0;
     client->response.data = NULL;
     client->response.len = 0;
+#if MODLET_ENABLE_TCP
     modlet_tcp_parser_init(&client->rx.tcp);
+#endif
     client->started_ms = client->clock(client->clock_ctx);
     client->state = MODLET_CLIENT_SENDING;
+    return MODLET_OK;
+}
+
+modlet_err_t modlet_client_cancel(modlet_client_t *client) {
+    if (client == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (client->state != MODLET_CLIENT_SENDING && client->state != MODLET_CLIENT_WAITING) {
+        return MODLET_ERR_STATE;
+    }
+
+    client->response.data = NULL;
+    client->response.len = 0;
+    client->state = MODLET_CLIENT_CANCELLED;
     return MODLET_OK;
 }
 
@@ -231,18 +273,26 @@ modlet_err_t modlet_client_poll(modlet_client_t *client) {
         if (client->tx_off < client->tx_len) {
             return MODLET_OK;
         }
+#if MODLET_ENABLE_RTU
         if (client->framing == MODLET_CLIENT_RTU && client->unit == 0u) {
             static const modlet_pdu_t empty_response = {NULL, 0u};
 
             return complete(client, &empty_response);
         }
+#endif
         client->state = MODLET_CLIENT_WAITING;
     }
 
+#if MODLET_ENABLE_RTU && MODLET_ENABLE_TCP
     if (client->framing == MODLET_CLIENT_TCP) {
         return poll_tcp(client);
     }
     return poll_rtu(client);
+#elif MODLET_ENABLE_TCP
+    return poll_tcp(client);
+#else
+    return poll_rtu(client);
+#endif
 }
 
 modlet_client_state_t modlet_client_state(const modlet_client_t *client) {

@@ -3,6 +3,26 @@
 
 #include "types.h"
 
+#ifndef MODLET_ENABLE_CLIENT
+#define MODLET_ENABLE_CLIENT 1
+#endif
+
+#ifndef MODLET_ENABLE_SERVER
+#define MODLET_ENABLE_SERVER 1
+#endif
+
+#ifndef MODLET_ENABLE_RTU
+#define MODLET_ENABLE_RTU 1
+#endif
+
+#ifndef MODLET_ENABLE_TCP
+#define MODLET_ENABLE_TCP 1
+#endif
+
+#if MODLET_ENABLE_CLIENT && !MODLET_ENABLE_RTU && !MODLET_ENABLE_TCP
+#error "MODLET_ENABLE_CLIENT requires MODLET_ENABLE_RTU or MODLET_ENABLE_TCP"
+#endif
+
 #define MODLET_MAX_PDU 253u
 #define MODLET_MAX_RTU_ADU 256u
 #define MODLET_MAX_TCP_ADU 260u
@@ -12,6 +32,13 @@
 #define MODLET_MAX_READ_REGISTERS 125u
 #define MODLET_MAX_WRITE_COILS 1968u
 #define MODLET_MAX_WRITE_REGISTERS 123u
+#define MODLET_MAX_FILE_RECORD_NUMBER 9999u
+#define MODLET_MAX_FC14_RECORDS 125u
+#define MODLET_MAX_FC15_RECORDS 120u
+#define MODLET_MAX_FC14_SUBREQUESTS ((MODLET_MAX_PDU - 2u) / 7u)
+#define MODLET_MAX_FC14_SUBRESPONSES ((MODLET_MAX_PDU - 2u) / 4u)
+#define MODLET_MAX_FC15_SUBREQUESTS ((MODLET_MAX_PDU - 2u) / 9u)
+#define MODLET_MAX_FC17_WRITE_REGISTERS 121u
 
 #define MODLET_FC_READ_COILS 0x01u
 #define MODLET_FC_READ_DISCRETE_INPUTS 0x02u
@@ -21,6 +48,32 @@
 #define MODLET_FC_WRITE_SINGLE_REGISTER 0x06u
 #define MODLET_FC_WRITE_MULTIPLE_COILS 0x0Fu
 #define MODLET_FC_WRITE_MULTIPLE_REGISTERS 0x10u
+#define MODLET_FC_READ_FILE_RECORD 0x14u
+#define MODLET_FC_WRITE_FILE_RECORD 0x15u
+#define MODLET_FC_MASK_WRITE_REGISTER 0x16u
+#define MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS 0x17u
+#define MODLET_FC_READ_DEVICE_IDENTIFICATION 0x2Bu
+
+#define MODLET_MEI_READ_DEVICE_IDENTIFICATION 0x0Eu
+#define MODLET_FILE_RECORD_REFERENCE_TYPE 0x06u
+
+#define MODLET_DEVID_BASIC 0x01u
+#define MODLET_DEVID_REGULAR 0x02u
+#define MODLET_DEVID_EXTENDED 0x03u
+#define MODLET_DEVID_SPECIFIC 0x04u
+
+#define MODLET_DEVID_VENDOR_NAME 0x00u
+#define MODLET_DEVID_PRODUCT_CODE 0x01u
+#define MODLET_DEVID_MAJOR_MINOR_REVISION 0x02u
+#define MODLET_DEVID_VENDOR_URL 0x03u
+#define MODLET_DEVID_PRODUCT_NAME 0x04u
+#define MODLET_DEVID_MODEL_NAME 0x05u
+#define MODLET_DEVID_USER_APPLICATION_NAME 0x06u
+#define MODLET_DEVID_INDIVIDUAL_ACCESS 0x80u
+
+/* Response header is seven bytes and each object adds a two-byte prefix, so a
+   conforming response object value cannot exceed 244 bytes. */
+#define MODLET_MAX_DEVICE_ID_OBJECT_LENGTH 244u
 
 #define MODLET_COIL_OFF 0x0000u
 #define MODLET_COIL_ON 0xFF00u
@@ -139,6 +192,35 @@ modlet_err_t modlet_write_single_response_encode(const modlet_write_single_respo
 modlet_err_t modlet_write_single_response_decode(const u8 *buf, usize len,
                                                  modlet_write_single_response_t *response);
 
+/* FC 16 request and response PDU: function, register address, AND mask, OR
+   mask. The response echoes the request fields. */
+typedef struct modlet_mask_write_register_request {
+    u8 function;
+    u16 address;
+    u16 and_mask;
+    u16 or_mask;
+} modlet_mask_write_register_request_t;
+
+typedef struct modlet_mask_write_register_response {
+    u8 function;
+    u16 address;
+    u16 and_mask;
+    u16 or_mask;
+} modlet_mask_write_register_response_t;
+
+modlet_err_t
+modlet_mask_write_register_request_encode(const modlet_mask_write_register_request_t *request,
+                                          u8 *buf, usize cap, usize *len);
+modlet_err_t
+modlet_mask_write_register_request_decode(const u8 *buf, usize len,
+                                          modlet_mask_write_register_request_t *request);
+modlet_err_t
+modlet_mask_write_register_response_encode(const modlet_mask_write_register_response_t *response,
+                                           u8 *buf, usize cap, usize *len);
+modlet_err_t
+modlet_mask_write_register_response_decode(const u8 *buf, usize len,
+                                           modlet_mask_write_register_response_t *response);
+
 /* FC 0F request PDU: function, starting address, quantity, packed coil
    values. The values pointer is caller-owned and is not retained. Each byte
    holds eight coils with the first coil in the least significant bit.
@@ -184,6 +266,185 @@ modlet_err_t modlet_write_multiple_response_encode(const modlet_write_multiple_r
 modlet_err_t modlet_write_multiple_response_decode(const u8 *buf, usize len,
                                                    modlet_write_multiple_response_t *response);
 
+/* FC 14 request PDU: function, byte count, then one or more file-record
+   descriptors. Each descriptor selects 1 to 125 registers in record numbers
+   0 to 9999. */
+typedef struct modlet_read_file_record_subrequest {
+    u16 file_number;
+    u16 record_number;
+    u16 record_length;
+} modlet_read_file_record_subrequest_t;
+
+typedef struct modlet_read_file_record_request {
+    u8 function;
+    u8 count;
+    const modlet_read_file_record_subrequest_t *subrequests;
+} modlet_read_file_record_request_t;
+
+/* FC 14 response subrecords contain only the returned register values. */
+typedef struct modlet_read_file_record_subresponse {
+    u16 record_length;
+    const u16 *registers;
+} modlet_read_file_record_subresponse_t;
+
+typedef struct modlet_read_file_record_response {
+    u8 function;
+    u8 count;
+    const modlet_read_file_record_subresponse_t *subresponses;
+} modlet_read_file_record_response_t;
+
+modlet_err_t
+modlet_read_file_record_request_encode(const modlet_read_file_record_request_t *request, u8 *buf,
+                                       usize cap, usize *len);
+modlet_err_t modlet_read_file_record_request_decode(
+    const u8 *buf, usize len, modlet_read_file_record_request_t *request,
+    modlet_read_file_record_subrequest_t *subrequests, usize cap);
+modlet_err_t
+modlet_read_file_record_response_encode(const modlet_read_file_record_response_t *response, u8 *buf,
+                                        usize cap, usize *len);
+modlet_err_t
+modlet_read_file_record_response_decode(const u8 *buf, usize len,
+                                        modlet_read_file_record_response_t *response,
+                                        modlet_read_file_record_subresponse_t *subresponses,
+                                        usize subresponse_cap, u16 *registers, usize register_cap);
+
+/* FC 15 request subrequests write 1 to 120 registers at record numbers 0 to
+   9999. The register arrays are caller-owned and are not retained. */
+typedef struct modlet_write_file_record_subrequest {
+    u16 file_number;
+    u16 record_number;
+    u16 record_length;
+    const u16 *registers;
+} modlet_write_file_record_subrequest_t;
+
+typedef struct modlet_write_file_record_request {
+    u8 function;
+    u8 count;
+    const modlet_write_file_record_subrequest_t *subrequests;
+} modlet_write_file_record_request_t;
+
+/* FC 15 normal responses echo every subrequest and its register values. */
+typedef struct modlet_write_file_record_response_subrequest {
+    u16 file_number;
+    u16 record_number;
+    u16 record_length;
+    const u16 *registers;
+} modlet_write_file_record_response_subrequest_t;
+
+typedef struct modlet_write_file_record_response {
+    u8 function;
+    u8 count;
+    const modlet_write_file_record_response_subrequest_t *subresponses;
+} modlet_write_file_record_response_t;
+
+modlet_err_t
+modlet_write_file_record_request_encode(const modlet_write_file_record_request_t *request, u8 *buf,
+                                        usize cap, usize *len);
+modlet_err_t
+modlet_write_file_record_request_decode(const u8 *buf, usize len,
+                                        modlet_write_file_record_request_t *request,
+                                        modlet_write_file_record_subrequest_t *subrequests,
+                                        usize subrequest_cap, u16 *registers, usize register_cap);
+modlet_err_t
+modlet_write_file_record_response_encode(const modlet_write_file_record_response_t *response,
+                                         u8 *buf, usize cap, usize *len);
+modlet_err_t modlet_write_file_record_response_decode(
+    const u8 *buf, usize len, modlet_write_file_record_response_t *response,
+    modlet_write_file_record_response_subrequest_t *subresponses, usize subresponse_cap,
+    u16 *registers, usize register_cap);
+
+/* FC 17 request PDU: read address and quantity, write address and quantity,
+   and the write register values. The values pointer is caller-owned and is
+   not retained. The read quantity is 1 to 125 registers; the write quantity
+   is 1 to 121 registers so the request stays within the PDU limit. */
+typedef struct modlet_read_write_registers_request {
+    u8 function;
+    u16 read_start;
+    u16 read_quantity;
+    u16 write_start;
+    u16 write_quantity;
+    const u16 *values;
+} modlet_read_write_registers_request_t;
+
+/* FC 17 response PDU: the read quantity and register values. The registers
+   pointer is caller-owned and is not retained. */
+typedef struct modlet_read_write_registers_response {
+    u8 function;
+    u16 quantity;
+    const u16 *registers;
+} modlet_read_write_registers_response_t;
+
+modlet_err_t
+modlet_read_write_registers_request_encode(const modlet_read_write_registers_request_t *request,
+                                           u8 *buf, usize cap, usize *len);
+modlet_err_t
+modlet_read_write_registers_request_decode(const u8 *buf, usize len,
+                                           modlet_read_write_registers_request_t *request,
+                                           u16 *values, usize cap);
+modlet_err_t
+modlet_read_write_registers_response_encode(const modlet_read_write_registers_response_t *response,
+                                            u8 *buf, usize cap, usize *len);
+modlet_err_t
+modlet_read_write_registers_response_decode(const u8 *buf, usize len,
+                                            modlet_read_write_registers_response_t *response,
+                                            u16 *registers, usize cap);
+
+/* FC 2B/0E request PDU: function, MEI type, read device ID code, and object
+   ID. The read code is 1 (basic), 2 (regular), 3 (extended), or 4 (specific).
+   For codes 1 to 3, object_id is the first object to return; for code 4 it is
+   the only object to return. */
+typedef struct modlet_read_device_id_request {
+    u8 function;
+    u8 mei;
+    u8 read_code;
+    u8 object_id;
+} modlet_read_device_id_request_t;
+
+/* One device identification object. The value pointer is application-owned
+   and is not retained. Length is 1 to MODLET_MAX_DEVICE_ID_OBJECT_LENGTH. */
+typedef struct modlet_device_id_object {
+    u8 id;
+    u8 length;
+    const u8 *value;
+} modlet_device_id_object_t;
+
+/* FC 2B/0E response PDU: header fields and an array of objects. The objects
+   pointer is caller-owned and is not retained. more_follows is 0x00 or 0xFF;
+   when set, next_object_id must be a permitted ID greater than the last object. */
+typedef struct modlet_read_device_id_response {
+    u8 function;
+    u8 mei;
+    u8 read_code;
+    u8 conformity;
+    u8 more_follows;
+    u8 next_object_id;
+    u8 count;
+    const modlet_device_id_object_t *objects;
+} modlet_read_device_id_response_t;
+
+modlet_err_t modlet_read_device_id_request_encode(const modlet_read_device_id_request_t *request,
+                                                  u8 *buf, usize cap, usize *len);
+modlet_err_t modlet_read_device_id_request_decode(const u8 *buf, usize len,
+                                                  modlet_read_device_id_request_t *request);
+modlet_err_t modlet_read_device_id_response_encode(const modlet_read_device_id_response_t *response,
+                                                   u8 *buf, usize cap, usize *len);
+/* Decoded object values point into buf and remain valid while buf is valid. */
+modlet_err_t modlet_read_device_id_response_decode(const u8 *buf, usize len,
+                                                   modlet_read_device_id_response_t *response,
+                                                   modlet_device_id_object_t *objects, usize cap);
+
+/* Application-provided device identification table. The objects array must be
+   sorted by ascending object ID and must not contain the reserved IDs 0x07 to
+   0x7F. conformity is 1 (basic), 2 (regular), or 3 (extended), and each object
+   must be supported by that level; the server advertises individual access
+   in the response. Values and the array must remain valid for the server's
+   lifetime. */
+typedef struct modlet_device_id {
+    const modlet_device_id_object_t *objects;
+    u8 count;
+    u8 conformity;
+} modlet_device_id_t;
+
 /* Exception response PDU: the request function code with
    MODLET_EXCEPTION_FLAG, and one exception code. The function field stores
    the original function code without the flag. Encode produces only the four
@@ -198,11 +459,14 @@ modlet_err_t modlet_exception_response_encode(const modlet_exception_response_t 
 modlet_err_t modlet_exception_response_decode(const u8 *buf, usize len,
                                               modlet_exception_response_t *response);
 
+#if MODLET_ENABLE_SERVER
 /* Server callbacks. Return MODLET_OK on success. MODLET_ERR_ADDRESS produces
    exception 02, MODLET_ERR_VALUE produces exception 03, and any other error
-   produces exception 04. The buffers passed to callbacks belong to the server
-   and must not be retained. read_bits fills packed values with the first value
-   in the least significant bit; padding bits are ignored. */
+   produces exception 04. ctx and device_id are borrowed; their storage must
+   remain valid while the server uses them. The buffers passed to callbacks
+   belong to the server and must not be retained. read_bits fills packed values
+   with the first value in the least significant bit; padding bits are ignored.
+   device_id may be null when device identification is not supported. */
 typedef modlet_err_t (*modlet_server_read_registers_fn)(void *ctx, u16 start, u16 quantity,
                                                         u16 *registers);
 typedef modlet_err_t (*modlet_server_read_bits_fn)(void *ctx, u16 start, u16 quantity, u8 *bits);
@@ -211,7 +475,20 @@ typedef modlet_err_t (*modlet_server_write_multiple_coils_fn)(void *ctx, u16 sta
                                                               const u8 *values);
 typedef modlet_err_t (*modlet_server_write_multiple_registers_fn)(void *ctx, u16 start,
                                                                   u16 quantity, const u16 *values);
+typedef modlet_err_t (*modlet_server_read_file_record_fn)(void *ctx, u16 file_number,
+                                                          u16 record_number, u16 record_length,
+                                                          u16 *registers);
+typedef modlet_err_t (*modlet_server_write_file_record_fn)(void *ctx, u16 file_number,
+                                                           u16 record_number, u16 record_length,
+                                                           const u16 *registers);
 
+/* FC 16 dispatch requires read_holding_registers and write_single_register.
+   The server reads one register, applies the masks, then writes the result;
+   this sequence is not atomic. FC 17 dispatch requires both
+   read_holding_registers and write_multiple_registers. It invokes the write
+   callback before the read callback, as the protocol specifies. FC 14 and
+   FC 15 invoke their respective file-record callbacks once per subrequest;
+   FC 15 writes are not atomic across subrequests. */
 typedef struct modlet_server_callbacks {
     void *ctx;
     modlet_server_read_bits_fn read_coils;
@@ -222,6 +499,9 @@ typedef struct modlet_server_callbacks {
     modlet_server_write_single_fn write_single_register;
     modlet_server_write_multiple_coils_fn write_multiple_coils;
     modlet_server_write_multiple_registers_fn write_multiple_registers;
+    modlet_server_read_file_record_fn read_file_record;
+    modlet_server_write_file_record_fn write_file_record;
+    const modlet_device_id_t *device_id;
 } modlet_server_callbacks_t;
 
 /* Internal server scratch. Callers must not access these fields. */
@@ -236,15 +516,23 @@ typedef struct modlet_server {
     modlet_server_scratch_t scratch;
 } modlet_server_t;
 
+/* Initialize with a shallow copy of callbacks. ctx, device_id, and the device
+   identification table storage remain caller-owned; see their lifetime
+   requirements above. */
 modlet_err_t modlet_server_init(modlet_server_t *server,
                                 const modlet_server_callbacks_t *callbacks);
 
 /* Process one request PDU into a response PDU. A normal or exception response
    is reported as MODLET_OK. A negative status means no response was written;
-   the request could not be identified or the response buffer is too small. */
+   the request could not be identified or the response buffer is too small.
+   A server context must not be processed concurrently or re-entered from a
+   callback. Separate contexts may be used concurrently if their callback
+   state is independently safe. */
 modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *request, u8 *buf,
                                    usize cap, usize *len);
+#endif
 
+#if MODLET_ENABLE_RTU
 /* RTU ADU. The wire layout is unit address, PDU, CRC low byte, CRC high byte.
    The CRC covers the address and PDU bytes. The decoder consumes exactly one
    complete ADU: it rejects frames shorter than 4 bytes, frames longer than 256
@@ -261,7 +549,9 @@ typedef struct modlet_rtu_adu {
 modlet_err_t modlet_rtu_adu_encode(u8 unit, const modlet_pdu_t *pdu, u8 *buf, usize cap,
                                    usize *len);
 modlet_err_t modlet_rtu_adu_decode(const u8 *buf, usize len, modlet_rtu_adu_t *adu);
+#endif
 
+#if MODLET_ENABLE_TCP
 /* TCP ADU. The MBAP header is transaction ID, protocol ID, length, and unit ID,
    all big-endian. The protocol ID is zero. The length field counts the unit ID
    and PDU, so it ranges from 2 to 254 and a complete ADU from 8 to 260 bytes.
@@ -280,12 +570,13 @@ modlet_err_t modlet_tcp_adu_encode(u16 transaction_id, u8 unit, const modlet_pdu
 modlet_err_t modlet_tcp_adu_decode(const u8 *buf, usize len, modlet_tcp_adu_t *adu);
 
 /* Streaming TCP parser. The caller owns the context, which buffers at most one
-   maximum-size ADU. feed copies as many bytes as fit and reports the count in
-   *consumed; when fewer than len bytes are consumed, drain complete frames with
-   next and feed the remaining bytes. next extracts one complete ADU and returns
-   MODLET_ERR_TRUNCATED until the buffered bytes form one. The returned PDU view
-   points into the parser buffer and remains valid until the next feed, next, or
-   init call. Reinitialize after a framing error. */
+   maximum-size ADU. A parser context must not be used concurrently or re-entered.
+   feed copies as many bytes as fit and reports the count in *consumed; when fewer
+   than len bytes are consumed, drain complete frames with next and feed the
+   remaining bytes. next extracts one complete ADU and returns MODLET_ERR_TRUNCATED
+   until the buffered bytes form one. The returned PDU view points into the parser
+   buffer and remains valid until the next feed, next, or init call. Reinitialize
+   after a framing error. */
 typedef struct modlet_tcp_parser {
     /* Internal parser storage. Callers must not access these fields. */
     u8 buffer[MODLET_MAX_TCP_ADU];
@@ -297,10 +588,13 @@ void modlet_tcp_parser_init(modlet_tcp_parser_t *parser);
 modlet_err_t modlet_tcp_parser_feed(modlet_tcp_parser_t *parser, const u8 *data, usize len,
                                     usize *consumed);
 modlet_err_t modlet_tcp_parser_next(modlet_tcp_parser_t *parser, modlet_tcp_adu_t *adu);
+#endif
 
-/* Non-blocking transport. write may write fewer than len bytes; read may
-   return zero bytes. For RTU framing, a successful read returns at most one
-   complete ADU. For TCP framing, a read may return any stream fragment. */
+#if MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP))
+/* Non-blocking transport. ctx is borrowed and must remain valid while its client
+   uses the transport. write may write fewer than len bytes; read may return zero
+   bytes. For RTU framing, a successful read returns at most one complete ADU.
+   For TCP framing, a read may return any stream fragment. */
 typedef modlet_err_t (*modlet_transport_write_fn)(void *ctx, const u8 *data, usize len,
                                                   usize *written);
 typedef modlet_err_t (*modlet_transport_read_fn)(void *ctx, u8 *data, usize cap, usize *received);
@@ -310,18 +604,21 @@ typedef struct modlet_transport {
     modlet_transport_write_fn write;
     modlet_transport_read_fn read;
 } modlet_transport_t;
+#endif
 
+#if MODLET_ENABLE_CLIENT
 /* Monotonic millisecond clock. Wrap-around is handled with unsigned arithmetic. */
 typedef u32 (*modlet_clock_fn)(void *ctx);
-
-/* CRC-16/MODBUS over data. The CRC is sent low byte first on the wire. */
-u16 modlet_crc16(const u8 *data, usize len);
 
 /* Non-blocking client framing. TCP matches responses by transaction ID; RTU
    matches responses by unit address. */
 typedef enum modlet_client_framing {
+#if MODLET_ENABLE_RTU
     MODLET_CLIENT_RTU = 0,
+#endif
+#if MODLET_ENABLE_TCP
     MODLET_CLIENT_TCP = 1
+#endif
 } modlet_client_framing_t;
 
 typedef enum modlet_client_state {
@@ -329,7 +626,8 @@ typedef enum modlet_client_state {
     MODLET_CLIENT_SENDING,
     MODLET_CLIENT_WAITING,
     MODLET_CLIENT_COMPLETE,
-    MODLET_CLIENT_FAILED
+    MODLET_CLIENT_FAILED,
+    MODLET_CLIENT_CANCELLED
 } modlet_client_state_t;
 
 typedef struct modlet_client_config {
@@ -359,27 +657,41 @@ typedef struct modlet_client {
     usize tx_len;
     usize tx_off;
     union {
+#if MODLET_ENABLE_TCP
         modlet_tcp_parser_t tcp;
+#endif
+#if MODLET_ENABLE_RTU
         u8 rtu[MODLET_MAX_RTU_ADU];
+#endif
     } rx;
     usize rx_len;
 } modlet_client_t;
 
-/* Initialize a client. The transport read and write callbacks, the clock, and
-   a valid framing mode are required. RTU unit addresses above 247 are rejected.
-   A zero timeout disables the deadline. */
+/* Initialize a client. The config is copied, but transport.ctx and clock_ctx are
+   borrowed and must remain valid while the client uses them. The transport read
+   and write callbacks, the clock, and a valid framing mode are required. RTU
+   unit addresses above 247 are rejected. A zero timeout disables the deadline.
+   A client context must not be used concurrently or re-entered from a transport
+   or clock callback; separate clients may run concurrently when their external
+   state is independently safe. */
 modlet_err_t modlet_client_init(modlet_client_t *client, const modlet_client_config_t *config);
 
-/* Encode a request PDU and begin a transaction. start is accepted from IDLE,
-   COMPLETE, and FAILED. The transaction ID is used only for TCP framing. */
+/* Encode a request PDU and begin a transaction. start is accepted from IDLE or
+   any terminal state. The transaction ID is used only for TCP framing. */
 modlet_err_t modlet_client_start(modlet_client_t *client, u16 transaction_id,
                                  const modlet_pdu_t *request);
+
+/* Stop an active transaction without further transport I/O. Cancellation is
+   local only; bytes already sent cannot be recalled. Returns MODLET_ERR_STATE
+   unless the client is SENDING or WAITING. */
+modlet_err_t modlet_client_cancel(modlet_client_t *client);
 
 /* Advance the transaction without blocking. Returns MODLET_OK while pending or
    after a normal response, MODLET_ERR_EXCEPTION after an exception response,
    and another negative status after a transport, framing, or deadline failure.
    The state is COMPLETE after a normal or exception response and FAILED after
-   an error. This call returns MODLET_ERR_STATE when no transaction is active. */
+   an error. Cancellation transitions to CANCELLED. This call returns
+   MODLET_ERR_STATE when no transaction is active. */
 modlet_err_t modlet_client_poll(modlet_client_t *client);
 
 modlet_client_state_t modlet_client_state(const modlet_client_t *client);
@@ -389,14 +701,23 @@ modlet_client_state_t modlet_client_state(const modlet_client_t *client);
    a PDU with MODLET_EXCEPTION_FLAG set in its function byte. Returns
    MODLET_ERR_STATE unless the client is COMPLETE. */
 modlet_err_t modlet_client_response(const modlet_client_t *client, modlet_pdu_t *response);
+#endif
+
+#if MODLET_ENABLE_RTU
+/* CRC-16/MODBUS over data. The CRC is sent low byte first on the wire. */
+u16 modlet_crc16(const u8 *data, usize len);
+#endif
 
 /* POSIX host ports. These declarations are optional; the core library builds
    and runs without linking them. Port contexts are caller-owned and must be
    zero-initialized before first use. */
 
+#if MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP))
 /* Monotonic millisecond clock backed by CLOCK_MONOTONIC. The context is unused. */
 u32 modlet_posix_clock(void *ctx);
+#endif
 
+#if MODLET_ENABLE_RTU && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
 /* POSIX serial port. open configures raw 8N1 mode and non-blocking I/O. baud
    sets the line speed and the RTU 3.5-character frame gap. A read returns at
    most one complete RTU frame once the line has been idle for that gap. */
@@ -414,7 +735,9 @@ typedef struct modlet_posix_serial {
 modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *path, u32 baud);
 void modlet_posix_serial_close(modlet_posix_serial_t *port);
 modlet_transport_t modlet_posix_serial_transport(modlet_posix_serial_t *port);
+#endif
 
+#if MODLET_ENABLE_TCP && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
 /* POSIX IPv4 TCP socket. The same type represents a listener and a connection.
    Host strings are dotted-quad IPv4 literals. listen binds to host, or to all
    interfaces when host is null, and accepts port 0 to choose an ephemeral
@@ -434,5 +757,6 @@ modlet_err_t modlet_posix_tcp_accept(modlet_posix_socket_t *listener,
 modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *socket, const char *host, u16 port);
 void modlet_posix_socket_close(modlet_posix_socket_t *socket);
 modlet_transport_t modlet_posix_socket_transport(modlet_posix_socket_t *socket);
+#endif
 
 #endif /* MODLET_MODLET_H */
