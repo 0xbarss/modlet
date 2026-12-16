@@ -68,17 +68,20 @@ static void test_codecs_reject_unsupported_function(void) {
 }
 
 static void test_decoders_reject_short_or_long_pdu(void) {
-    const u8 short_pdu[] = {0x16, 0x00, 0x01, 0x00, 0x02, 0x00};
+    const u8 pdu[] = {0x16, 0x00, 0x01, 0x00, 0x02, 0x00, 0x03};
     const u8 long_pdu[] = {0x16, 0x00, 0x01, 0x00, 0x02, 0x00, 0x03, 0xAA};
     modlet_mask_write_register_request_t request;
     modlet_mask_write_register_response_t response;
+    usize len;
 
-    TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRUNCATED, modlet_mask_write_register_request_decode(
-                                                    short_pdu, sizeof(short_pdu), &request));
+    for (len = 0u; len < sizeof(pdu); len++) {
+        TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRUNCATED,
+                              modlet_mask_write_register_request_decode(pdu, len, &request));
+        TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRUNCATED,
+                              modlet_mask_write_register_response_decode(pdu, len, &response));
+    }
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_MALFORMED, modlet_mask_write_register_request_decode(
                                                     long_pdu, sizeof(long_pdu), &request));
-    TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRUNCATED, modlet_mask_write_register_response_decode(
-                                                    short_pdu, sizeof(short_pdu), &response));
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_MALFORMED, modlet_mask_write_register_response_decode(
                                                     long_pdu, sizeof(long_pdu), &response));
 }

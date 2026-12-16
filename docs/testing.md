@@ -35,10 +35,10 @@ The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and buil
 | `pdu_read_registers` | [tests/test_pdu_read_registers.c](../tests/test_pdu_read_registers.c) | FC `03`/`04` encode/decode, quantity limits, address wraparound. |
 | `pdu_read_bits` | [tests/test_pdu_read_bits.c](../tests/test_pdu_read_bits.c) | FC `01`/`02` bit packing, padding-bit clearing, quantity limits. |
 | `pdu_write_single` | [tests/test_pdu_write_single.c](../tests/test_pdu_write_single.c) | FC `05`/`06` coil value validation (`0x0000`/`0xFF00`) and echo responses. |
-| `pdu_mask_write_register` | [tests/test_pdu_mask_write_register.c](../tests/test_pdu_mask_write_register.c) | FC `16` request/response encoding and decoding, exact PDU layout, malformed lengths, and buffer/null handling. |
+| `pdu_mask_write_register` | [tests/test_pdu_mask_write_register.c](../tests/test_pdu_mask_write_register.c) | FC `16` request/response encoding and decoding, exact seven-byte layout, every truncated prefix, overlong PDUs, and buffer/null handling. |
 | `pdu_write_multiple` | [tests/test_pdu_write_multiple.c](../tests/test_pdu_write_multiple.c) | FC `0F`/`10` byte counts, padding bits, quantity/address bounds. |
-| `pdu_read_write_registers` | [tests/test_pdu_read_write_registers.c](../tests/test_pdu_read_write_registers.c) | FC `17` request/response encode and decode, read/write quantity limits, byte counts, address bounds. |
-| `pdu_device_id` | [tests/test_pdu_device_id.c](../tests/test_pdu_device_id.c) | FC `2B`/`0E` request/response encode and decode, MEI/read-code validation, object ordering, object-ID ranges, maximum PDU size, continuation fields. |
+| `pdu_read_write_registers` | [tests/test_pdu_read_write_registers.c](../tests/test_pdu_read_write_registers.c) | FC `17` request/response encode and decode, minimum/maximum quantities, final-address boundary, byte counts, and every truncated prefix. |
+| `pdu_device_id` | [tests/test_pdu_device_id.c](../tests/test_pdu_device_id.c) | FC `2B`/`0E` read-code, conformity, and object-ID boundaries; 244-byte object and 253-byte PDU limits; continuation fields, object ordering, malformed lengths, and every truncated prefix. |
 | `validation` | [tests/test_validation.c](../tests/test_validation.c) | Function-code quantity and 16-bit address-range helpers. |
 | `server` | [tests/test_server.c](../tests/test_server.c) | Dispatch, exception mapping, scratch isolation, pre-callback write buffer checks, FC `16` read-mask-write semantics, and FC `2B`/`0E` table validation and continuation. |
 | `rtu` | [tests/test_rtu.c](../tests/test_rtu.c) | RTU ADU encode/decode, CRC verification, unit limits (`0..247`). |

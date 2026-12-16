@@ -166,6 +166,39 @@ static void test_request_rejects_short_or_long_pdu(void) {
                                                                      &decoded, values, 2u));
 }
 
+static void test_request_accepts_address_range_ending_at_maximum(void) {
+    const u16 values[] = {0x1234u};
+    const u8 expected[] = {0x17, 0xFF, 0xFF, 0x00, 0x01, 0xFF, 0xFF, 0x00, 0x01, 0x02, 0x12, 0x34};
+    const modlet_read_write_registers_request_t request = {
+        MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS, 0xFFFFu, 1u, 0xFFFFu, 1u, values};
+    modlet_read_write_registers_request_t decoded;
+    u16 output[1] = {0};
+    u8 pdu[sizeof(expected)];
+    usize len = 0;
+
+    TEST_ASSERT_EQUAL_INT(
+        MODLET_OK, modlet_read_write_registers_request_encode(&request, pdu, sizeof(pdu), &len));
+    TEST_ASSERT_EQUAL_INT((int)sizeof(expected), (int)len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(expected, pdu, sizeof(expected));
+    TEST_ASSERT_EQUAL_INT(
+        MODLET_OK, modlet_read_write_registers_request_decode(pdu, len, &decoded, output, 1u));
+    TEST_ASSERT_EQUAL_HEX16(0xFFFFu, decoded.read_start);
+    TEST_ASSERT_EQUAL_HEX16(0xFFFFu, decoded.write_start);
+    TEST_ASSERT_EQUAL_HEX16(0x1234u, output[0]);
+}
+
+static void test_request_rejects_each_truncated_prefix(void) {
+    const u8 pdu[] = {0x17, 0xFF, 0xFF, 0x00, 0x01, 0xFF, 0xFF, 0x00, 0x01, 0x02, 0x12, 0x34};
+    modlet_read_write_registers_request_t decoded;
+    u16 output[1];
+    usize len;
+
+    for (len = 0u; len < sizeof(pdu); len++) {
+        TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRUNCATED, modlet_read_write_registers_request_decode(
+                                                        pdu, len, &decoded, output, 1u));
+    }
+}
+
 static void test_request_encode_rejects_small_buffer(void) {
     const u16 values[] = {0x000Au, 0x0102u};
     const modlet_read_write_registers_request_t request = {
@@ -334,6 +367,31 @@ static void test_response_rejects_short_or_long_pdu(void) {
                                                                       &response, registers, 2u));
 }
 
+static void test_response_accepts_minimum_quantity_and_rejects_each_truncated_prefix(void) {
+    const u8 pdu[] = {0x17, 0x02, 0x12, 0x34};
+    const u16 input[] = {0x1234u};
+    const modlet_read_write_registers_response_t response = {
+        MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS, 1u, input};
+    modlet_read_write_registers_response_t decoded;
+    u16 output[1] = {0};
+    u8 encoded[sizeof(pdu)];
+    usize len = 0;
+    usize prefix_len;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_read_write_registers_response_encode(
+                                         &response, encoded, sizeof(encoded), &len));
+    TEST_ASSERT_EQUAL_INT((int)sizeof(pdu), (int)len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(pdu, encoded, sizeof(pdu));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_read_write_registers_response_decode(
+                                         pdu, sizeof(pdu), &decoded, output, 1u));
+    TEST_ASSERT_EQUAL_HEX16(0x1234u, output[0]);
+
+    for (prefix_len = 0u; prefix_len < sizeof(pdu); prefix_len++) {
+        TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRUNCATED, modlet_read_write_registers_response_decode(
+                                                        pdu, prefix_len, &decoded, output, 1u));
+    }
+}
+
 static void test_response_encode_rejects_small_buffer(void) {
     const u16 registers[] = {0x1234u, 0xABCDu};
     const modlet_read_write_registers_response_t response = {
@@ -411,6 +469,8 @@ int main(void) {
     RUN_TEST(test_request_rejects_address_overflow);
     RUN_TEST(test_request_rejects_byte_count_mismatch);
     RUN_TEST(test_request_rejects_short_or_long_pdu);
+    RUN_TEST(test_request_accepts_address_range_ending_at_maximum);
+    RUN_TEST(test_request_rejects_each_truncated_prefix);
     RUN_TEST(test_request_encode_rejects_small_buffer);
     RUN_TEST(test_request_decode_rejects_small_buffer);
     RUN_TEST(test_request_rejects_null_arguments);
@@ -421,6 +481,7 @@ int main(void) {
     RUN_TEST(test_response_quantity_limits);
     RUN_TEST(test_response_rejects_odd_byte_count);
     RUN_TEST(test_response_rejects_short_or_long_pdu);
+    RUN_TEST(test_response_accepts_minimum_quantity_and_rejects_each_truncated_prefix);
     RUN_TEST(test_response_encode_rejects_small_buffer);
     RUN_TEST(test_response_decode_rejects_small_buffer);
     RUN_TEST(test_response_rejects_null_arguments);
