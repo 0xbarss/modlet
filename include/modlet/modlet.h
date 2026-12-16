@@ -323,10 +323,12 @@ typedef struct modlet_write_file_record_request {
     const modlet_write_file_record_subrequest_t *subrequests;
 } modlet_write_file_record_request_t;
 
+/* FC 15 normal responses echo every subrequest and its register values. */
 typedef struct modlet_write_file_record_response_subrequest {
     u16 file_number;
     u16 record_number;
     u16 record_length;
+    const u16 *registers;
 } modlet_write_file_record_response_subrequest_t;
 
 typedef struct modlet_write_file_record_response {
@@ -348,7 +350,8 @@ modlet_write_file_record_response_encode(const modlet_write_file_record_response
                                          u8 *buf, usize cap, usize *len);
 modlet_err_t modlet_write_file_record_response_decode(
     const u8 *buf, usize len, modlet_write_file_record_response_t *response,
-    modlet_write_file_record_response_subrequest_t *subresponses, usize cap);
+    modlet_write_file_record_response_subrequest_t *subresponses, usize subresponse_cap,
+    u16 *registers, usize register_cap);
 
 /* FC 17 request PDU: read address and quantity, write address and quantity,
    and the write register values. The values pointer is caller-owned and is

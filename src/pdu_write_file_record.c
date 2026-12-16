@@ -190,9 +190,10 @@ modlet_err_t
 modlet_write_file_record_response_encode(const modlet_write_file_record_response_t *response,
                                          u8 *buf, usize cap, usize *len) {
     modlet_writer_t writer;
-    usize byte_count;
+    usize byte_count = 0u;
     usize required;
     u8 i;
+    u16 j;
 
     if (response == NULL || buf == NULL || len == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -209,6 +210,7 @@ modlet_write_file_record_response_encode(const modlet_write_file_record_response
     for (i = 0u; i < response->count; i++) {
         const modlet_write_file_record_response_subrequest_t *subresponse =
             &response->subresponses[i];
+        usize entry_size;
 
         if (!modlet_quantity_in_range(subresponse->record_length, MODLET_MAX_FC15_RECORDS)) {
             return MODLET_ERR_QUANTITY;
@@ -217,8 +219,15 @@ modlet_write_file_record_response_encode(const modlet_write_file_record_response
                                             subresponse->record_length)) {
             return MODLET_ERR_ADDRESS;
         }
+        if (subresponse->registers == NULL) {
+            return MODLET_ERR_NULL_POINTER;
+        }
+        entry_size = 7u + (usize)subresponse->record_length * 2u;
+        if (entry_size > MODLET_MAX_PDU - 2u - byte_count) {
+            return MODLET_ERR_MALFORMED;
+        }
+        byte_count += entry_size;
     }
-    byte_count = (usize)response->count * 7u;
     required = 2u + byte_count;
     if (cap < required) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
@@ -235,6 +244,9 @@ modlet_write_file_record_response_encode(const modlet_write_file_record_response
         modlet_writer_put_u16(&writer, subresponse->file_number);
         modlet_writer_put_u16(&writer, subresponse->record_number);
         modlet_writer_put_u16(&writer, subresponse->record_length);
+        for (j = 0u; j < subresponse->record_length; j++) {
+            modlet_writer_put_u16(&writer, subresponse->registers[j]);
+        }
     }
     if (modlet_writer_status(&writer) != MODLET_OK) {
         return modlet_writer_status(&writer);
@@ -246,13 +258,16 @@ modlet_write_file_record_response_encode(const modlet_write_file_record_response
 
 modlet_err_t modlet_write_file_record_response_decode(
     const u8 *buf, usize len, modlet_write_file_record_response_t *response,
-    modlet_write_file_record_response_subrequest_t *subresponses, usize cap) {
+    modlet_write_file_record_response_subrequest_t *subresponses, usize subresponse_cap,
+    u16 *registers, usize register_cap) {
     modlet_reader_t reader;
     const u8 *payload;
     u8 function;
     u8 byte_count;
-    u8 count;
-    u8 i;
+    usize offset = 0u;
+    usize count = 0u;
+    usize total_registers = 0u;
+    usize i;
 
     if (response == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -269,7 +284,7 @@ modlet_err_t modlet_write_file_record_response_decode(
     if (function != MODLET_FC_WRITE_FILE_RECORD) {
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
-    if (byte_count == 0u || byte_count % 7u != 0u || byte_count > MODLET_MAX_PDU - 2u) {
+    if (byte_count < 9u || byte_count > MODLET_MAX_PDU - 2u) {
         return MODLET_ERR_MALFORMED;
     }
 
@@ -281,38 +296,61 @@ modlet_err_t modlet_write_file_record_response_decode(
         return MODLET_ERR_MALFORMED;
     }
 
-    count = (u8)(byte_count / 7u);
-    if (count > MODLET_MAX_FC15_SUBREQUESTS) {
-        return MODLET_ERR_MALFORMED;
-    }
-    for (i = 0u; i < count; i++) {
-        const u8 *subresponse = payload + (usize)i * 7u;
-        u16 record_number = modlet_be16_get(subresponse + 3u);
-        u16 record_length = modlet_be16_get(subresponse + 5u);
-        modlet_err_t status =
-            validate_write_subrequest(subresponse[0], record_number, record_length);
+    while (offset < byte_count) {
+        const u8 *subresponse;
+        u16 record_number;
+        u16 record_length;
+        usize entry_size;
+        modlet_err_t status;
 
+        if ((usize)byte_count - offset < 7u) {
+            return MODLET_ERR_MALFORMED;
+        }
+        subresponse = payload + offset;
+        record_number = modlet_be16_get(subresponse + 3u);
+        record_length = modlet_be16_get(subresponse + 5u);
+        status = validate_write_subrequest(subresponse[0], record_number, record_length);
         if (status != MODLET_OK) {
             return status;
         }
+        entry_size = 7u + (usize)record_length * 2u;
+        if (entry_size > (usize)byte_count - offset) {
+            return MODLET_ERR_MALFORMED;
+        }
+        count++;
+        if (count > MODLET_MAX_FC15_SUBREQUESTS) {
+            return MODLET_ERR_MALFORMED;
+        }
+        total_registers += record_length;
+        offset += entry_size;
     }
-    if (subresponses == NULL) {
+    if (subresponses == NULL || registers == NULL) {
         return MODLET_ERR_NULL_POINTER;
     }
-    if ((usize)count > cap) {
+    if (count > subresponse_cap || total_registers > register_cap) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
     }
 
+    offset = 0u;
+    total_registers = 0u;
     for (i = 0u; i < count; i++) {
-        const u8 *subresponse = payload + (usize)i * 7u;
+        const u8 *subresponse = payload + offset;
+        u16 record_length = modlet_be16_get(subresponse + 5u);
+        u16 j;
 
         subresponses[i].file_number = modlet_be16_get(subresponse + 1u);
         subresponses[i].record_number = modlet_be16_get(subresponse + 3u);
-        subresponses[i].record_length = modlet_be16_get(subresponse + 5u);
+        subresponses[i].record_length = record_length;
+        subresponses[i].registers = registers + total_registers;
+        for (j = 0u; j < record_length; j++) {
+            registers[total_registers + j] = modlet_be16_get(subresponse + 7u + (usize)j * 2u);
+        }
+        total_registers += record_length;
+        offset += 7u + (usize)record_length * 2u;
     }
 
     response->function = function;
-    response->count = count;
+    response->count = (u8)count;
     response->subresponses = subresponses;
     return MODLET_OK;
 }

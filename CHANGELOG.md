@@ -11,6 +11,7 @@
   retry, and late-response semantics.
 - FC `0x16` Mask Write Register codecs and server support using the holding-register read and
   single-register write callbacks.
+- FC `0x14` Read File Record and FC `0x15` Write File Record codecs and server callbacks.
 
 ### Changed
 

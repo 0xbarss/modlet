@@ -27,7 +27,8 @@ Dependencies point strictly inward. Lower layers have no knowledge of higher lay
 +-----------------------------------------------------------------------+
 |                              PDU Codecs                               |
 |  pdu_read_bits.c | pdu_read_registers.c | pdu_write_single.c          |
-|  pdu_write_multiple.c | pdu_read_write_registers.c | pdu_exception.c |
+|  pdu_write_multiple.c | pdu_read_file_record.c | pdu_write_file_record.c |
+|  pdu_read_write_registers.c | pdu_exception.c |
 |  validate.c                                                           |
 +-------------------------------------+---------------------------------+
                                       |
@@ -59,8 +60,8 @@ Optional Edge Layer (libmodlet_posix.a):
    - `modlet_reader_t` and `modlet_writer_t` carry position, capacity, and a sticky `modlet_err_t` status (`MODLET_ERR_TRUNCATED` on read underrun, `MODLET_ERR_BUFFER_TOO_SMALL` on write overflow).
    - Once an error occurs, subsequent cursor reads/writes become no-ops and preserve the first error.
 3. **PDU Codecs (`src/pdu_*.c`, `src/validate.c`)**
-   - Pure encode/decode functions for FC `01`, `02`, `03`, `04`, `05`, `06`, `0F`, `10`, `17`, `2B`/`0E`, and exception PDUs.
-   - Enforces function-specific quantity limits (`MODLET_MAX_READ_COILS`, `MODLET_MAX_READ_REGISTERS`, `MODLET_MAX_WRITE_COILS`, `MODLET_MAX_WRITE_REGISTERS`, `MODLET_MAX_FC17_WRITE_REGISTERS`) and 16-bit address wraparound checks (`modlet_address_range_valid`).
+   - Pure encode/decode functions for FC `01`, `02`, `03`, `04`, `05`, `06`, `0F`, `10`, `14`, `15`, `16`, `17`, `2B`/`0E`, and exception PDUs.
+   - Enforces function-specific quantity limits and address ranges, including file-record numbers `0..9999` and aggregate PDU-size limits.
    - Validates FC `2B`/`0E` MEI type, read code, object-ID ranges (`modlet_device_id_object_allowed`), object lengths, count, and the `MODLET_MAX_PDU` response limit.
 4. **ADU Framing (`src/rtu.c`, `src/tcp.c`)**
    - Wraps/unwraps PDUs with RTU (1-byte unit + 2-byte little-endian CRC) or TCP (6-byte MBAP header + 1-byte unit).
@@ -128,8 +129,8 @@ COMPLETE, FAILED, CANCELLED --start()--> SENDING
 1. **Pre-dispatch checks**: Rejects null pointers, empty PDUs (`MODLET_ERR_TRUNCATED`), oversized PDUs (`> MODLET_MAX_PDU`, `MODLET_ERR_MALFORMED`), or requests with `MODLET_EXCEPTION_FLAG` already set.
 2. **PDU decoding**: Validates length, function code, quantity bounds, and 16-bit address range. Mapping errors produce Modbus exception PDUs (`01`, `02`, or `03`) via `respond_request_error`.
 3. **Callback lookup**: If the corresponding callback pointer in `modlet_server_callbacks_t` is `NULL`, responds with `MODLET_EXC_ILLEGAL_FUNCTION` (`01`).
-4. **Response buffer pre-validation**: Checks the complete response size before invoking callbacks: FC `01`/`02` and `03`/`04` use the requested quantity, write callbacks (`05`, `06`, `0F`, `10`) require `cap >= 5u`, FC `16` requires `cap >= 7u`, and FC `17` requires `cap >= 2 + 2 * read_quantity`. A short buffer therefore cannot trigger a callback before response encoding fails with `MODLET_ERR_BUFFER_TOO_SMALL`.
-5. **Callback execution & response encoding**: Invokes the callback using `server->scratch` (for reads/multiple writes), maps callback errors (`MODLET_ERR_ADDRESS` -> `02`, `MODLET_ERR_VALUE` -> `03`, other -> `04`), or encodes the normal response PDU. FC `16` reads one holding register, applies its masks, then writes the result through `write_single_register`; the pair is not atomic. FC `17` requires both `read_holding_registers` and `write_multiple_registers` and calls the write callback before the read callback. FC `2B`/`0E` reads directly from the application-owned `modlet_device_id_t` table (no scratch storage), emits objects from the requested ID onward, and sets `more_follows` / `next_object_id` when the response reaches `MODLET_MAX_PDU` or the caller's capacity.
+4. **Response buffer pre-validation**: Checks the complete response size before invoking callbacks: FC `01`/`02` and `03`/`04` use the requested quantity, write callbacks (`05`, `06`, `0F`, `10`) require `cap >= 5u`, FC `14` uses `2 + sum(2 + 2 * record_length)`, FC `15` echoes the request length, FC `16` requires `cap >= 7u`, and FC `17` requires `cap >= 2 + 2 * read_quantity`. An FC `14` aggregate larger than `MODLET_MAX_PDU` is rejected with exception `03`. A short buffer therefore cannot trigger a callback before response encoding fails with `MODLET_ERR_BUFFER_TOO_SMALL`.
+5. **Callback execution & response encoding**: Invokes callbacks using `server->scratch` (for reads/multiple writes), maps callback errors (`MODLET_ERR_ADDRESS` -> `02`, `MODLET_ERR_VALUE` -> `03`, other -> `04`), or encodes the normal response PDU. FC `14` and `15` callbacks run once per file-record subrequest. FC `15` writes are not atomic across subrequests; a later callback failure can follow earlier successful writes. FC `16` reads one holding register, applies its masks, then writes the result through `write_single_register`; the pair is not atomic. FC `17` requires both `read_holding_registers` and `write_multiple_registers` and calls the write callback before the read callback. FC `2B`/`0E` reads directly from the application-owned `modlet_device_id_t` table (no scratch storage), emits objects from the requested ID onward, and sets `more_follows` / `next_object_id` when the response reaches `MODLET_MAX_PDU` or the caller's capacity.
 
 Unit-address routing and ADU framing remain wrapper responsibilities. The example TCP server
 processes only its configured unit; the serial example processes its configured unit and supported

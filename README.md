@@ -34,13 +34,13 @@ keeps the PDU codec independent from framing, and framing independent from the h
 supplies buffers, a transport, and a millisecond clock. The same core builds for a POSIX host
 and cross-compiles for a Cortex-M0+ target.
 
-The v0.1 API covers the common read, write, and diagnostics-free server/client operations. It
-is intentionally smaller than libraries that implement every Modbus function code.
+The v0.1 API covers common read/write operations, file records, and server/client functions. It is
+intentionally smaller than libraries that implement every Modbus function code.
 
 ## Features
 
 - C99 core with no `malloc`, no global mutable state, and no I/O.
-- Function codes 01, 02, 03, 04, 05, 06, 0F, 10, 16, 17, and 2B/0E.
+- Function codes 01, 02, 03, 04, 05, 06, 0F, 10, 14, 15, 16, 17, and 2B/0E.
 - Server role that decodes requests, validates them, calls application callbacks, and returns
   normal or exception responses.
 - Non-blocking client with injected transport and clock; TCP matches transaction IDs, unit IDs,
@@ -220,11 +220,11 @@ ctest --test-dir build/sanitize --output-on-failure
 
 ## Examples
 
-The examples expose unit 1 with 16 coils, discrete inputs, holding registers, and input
-registers. The server also serves a small device identification table through FC `2B`/`0E`. The
-server handles one connection (TCP) or exits after 5 seconds of serial idle time. The client
-exercises the supported function codes against it. CMake builds each role's example when that
-role and at least one of its transport features are enabled; the same executable accepts only the
+The examples expose unit 1 with 16 coils, discrete inputs, holding registers, input registers, and
+file 0 with 16 records. The server also serves a small device identification table through FC
+`2B`/`0E`. The server handles one connection (TCP) or exits after 5 seconds of serial idle time.
+The client exercises the supported function codes against it. CMake builds each role's example
+when that role and at least one of its transport features are enabled; the same executable accepts only the
 transports enabled for that build.
 
 TCP, in two terminals:
@@ -297,7 +297,7 @@ Measured on the v0.1 tree:
 
 | Check | Result |
 |---|---|
-| Unit tests | 15 suites, 238 tests |
+| Unit tests | 19 suites, 285 tests |
 | Coverage (`src/`) | 89.3% lines, 99.1% functions, 78.4% branches |
 | pymodbus interoperability | 4/4 scenarios: client and server roles, TCP and serial |
 | Fuzzing | 3,000,000 libFuzzer executions across RTU, TCP, and PDU targets, zero findings |

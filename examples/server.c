@@ -20,6 +20,7 @@ typedef struct demo_data {
     u8 discrete[DEMO_POINTS];
     u16 holding[DEMO_POINTS];
     u16 input[DEMO_POINTS];
+    u16 file_records[DEMO_POINTS];
 } demo_data_t;
 
 static const u8 demo_vendor[] = "modlet";
@@ -148,6 +149,36 @@ static modlet_err_t write_multiple_registers(void *ctx, u16 start, u16 quantity,
     return MODLET_OK;
 }
 
+static modlet_err_t read_file_record(void *ctx, u16 file_number, u16 record_number,
+                                     u16 record_length, u16 *registers) {
+    demo_data_t *data = (demo_data_t *)ctx;
+    u16 i;
+
+    if (file_number != 0u || record_number > DEMO_POINTS ||
+        record_length > DEMO_POINTS - record_number) {
+        return MODLET_ERR_ADDRESS;
+    }
+    for (i = 0u; i < record_length; i++) {
+        registers[i] = data->file_records[record_number + i];
+    }
+    return MODLET_OK;
+}
+
+static modlet_err_t write_file_record(void *ctx, u16 file_number, u16 record_number,
+                                      u16 record_length, const u16 *registers) {
+    demo_data_t *data = (demo_data_t *)ctx;
+    u16 i;
+
+    if (file_number != 0u || record_number > DEMO_POINTS ||
+        record_length > DEMO_POINTS - record_number) {
+        return MODLET_ERR_ADDRESS;
+    }
+    for (i = 0u; i < record_length; i++) {
+        data->file_records[record_number + i] = registers[i];
+    }
+    return MODLET_OK;
+}
+
 static void data_init(demo_data_t *data) {
     u16 i;
 
@@ -157,11 +188,12 @@ static void data_init(demo_data_t *data) {
         data->discrete[i] = (u8)(i % 2u == 0u ? 1u : 0u);
         data->holding[i] = (u16)(100u + i);
         data->input[i] = (u16)(1000u + i);
+        data->file_records[i] = (u16)(2000u + i);
     }
 }
 
 static modlet_err_t server_init(modlet_server_t *server, demo_data_t *data) {
-    modlet_server_callbacks_t callbacks;
+    modlet_server_callbacks_t callbacks = {0};
 
     callbacks.ctx = data;
     callbacks.read_coils = read_coils;
@@ -172,6 +204,8 @@ static modlet_err_t server_init(modlet_server_t *server, demo_data_t *data) {
     callbacks.write_single_register = write_single_register;
     callbacks.write_multiple_coils = write_multiple_coils;
     callbacks.write_multiple_registers = write_multiple_registers;
+    callbacks.read_file_record = read_file_record;
+    callbacks.write_file_record = write_file_record;
     callbacks.device_id = &demo_device_id;
     return modlet_server_init(server, &callbacks);
 }

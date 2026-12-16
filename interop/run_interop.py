@@ -10,6 +10,7 @@ Usage:
 import asyncio
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,7 @@ from pathlib import Path
 from pymodbus import ModbusDeviceIdentification
 from pymodbus.client import AsyncModbusSerialClient, AsyncModbusTcpClient
 from pymodbus.framer import FramerType
+from pymodbus.pdu.file_message import FileRecord
 from pymodbus.server import ModbusSerialServer, ModbusTcpServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 
@@ -225,6 +227,37 @@ async def run_pymodbus_suite(client, label):
         "read after read/write multiple registers",
     )
     assert response.registers == [9, 0x1111, 0x2222, 0x1256]
+    response = checked(
+        await client.read_file_record(
+            [FileRecord(file_number=0, record_number=0, record_length=4)],
+            device_id=UNIT,
+        ),
+        "read file record",
+    )
+    assert struct.unpack(">2H", response.records[0].record_data) == (3000, 3001)
+    written_file_record = struct.pack(">2H", 0x1111, 0x2222)
+    response = checked(
+        await client.write_file_record(
+            [
+                FileRecord(
+                    file_number=0,
+                    record_number=2,
+                    record_data=written_file_record,
+                )
+            ],
+            device_id=UNIT,
+        ),
+        "write file record",
+    )
+    assert response.records[0].record_data == written_file_record
+    response = checked(
+        await client.read_file_record(
+            [FileRecord(file_number=0, record_number=2, record_length=4)],
+            device_id=UNIT,
+        ),
+        "read written file record",
+    )
+    assert struct.unpack(">2H", response.records[0].record_data) == (0x1111, 0x2222)
     expected = {key: value.encode() for key, value in IDENTITY.items()}
     response = checked(
         await client.read_device_information(read_code=1, object_id=0, device_id=UNIT),

@@ -89,6 +89,18 @@ static modlet_err_t write_registers(void *ctx, u16 start, u16 quantity, const u1
     return MODLET_OK;
 }
 
+static modlet_err_t read_file_record(void *ctx, u16 file_number, u16 record_number,
+                                     u16 record_length, u16 *registers) {
+    (void)file_number;
+    return read_registers(ctx, record_number, record_length, registers);
+}
+
+static modlet_err_t write_file_record(void *ctx, u16 file_number, u16 record_number,
+                                      u16 record_length, const u16 *registers) {
+    (void)file_number;
+    return write_registers(ctx, record_number, record_length, registers);
+}
+
 static void fuzz_read_registers(const u8 *data, usize len, u8 function) {
     modlet_read_registers_request_t request;
     modlet_read_registers_response_t response;
@@ -230,6 +242,75 @@ static void fuzz_read_write_registers(const u8 *data, usize len) {
     }
 }
 
+static void fuzz_read_file_record(const u8 *data, usize len) {
+    modlet_read_file_record_request_t request;
+    modlet_read_file_record_subrequest_t subrequests[MODLET_MAX_FC14_SUBREQUESTS];
+    modlet_read_file_record_response_t response;
+    modlet_read_file_record_subresponse_t subresponses[MODLET_MAX_FC14_SUBREQUESTS];
+    modlet_read_file_record_subresponse_t decoded_subresponses[MODLET_MAX_FC14_SUBRESPONSES];
+    u16 decoded_registers[MODLET_MAX_READ_REGISTERS];
+    u8 encoded[MODLET_MAX_PDU];
+    usize encoded_len = 0u;
+    usize i;
+
+    if (modlet_read_file_record_request_decode(data, len, &request, subrequests,
+                                               MODLET_MAX_FC14_SUBREQUESTS) == MODLET_OK) {
+        response.function = request.function;
+        response.count = request.count;
+        response.subresponses = subresponses;
+        for (i = 0u; i < request.count; i++) {
+            subresponses[i].record_length = request.subrequests[i].record_length;
+            subresponses[i].registers = register_data;
+        }
+        if (modlet_read_file_record_response_encode(&response, encoded, sizeof(encoded),
+                                                    &encoded_len) == MODLET_OK) {
+            (void)modlet_read_file_record_response_decode(
+                encoded, encoded_len, &response, decoded_subresponses, MODLET_MAX_FC14_SUBRESPONSES,
+                decoded_registers, MODLET_MAX_READ_REGISTERS);
+        }
+    }
+    (void)modlet_read_file_record_response_decode(data, len, &response, decoded_subresponses,
+                                                  MODLET_MAX_FC14_SUBRESPONSES, decoded_registers,
+                                                  MODLET_MAX_READ_REGISTERS);
+}
+
+static void fuzz_write_file_record(const u8 *data, usize len) {
+    modlet_write_file_record_request_t request;
+    modlet_write_file_record_subrequest_t subrequests[MODLET_MAX_FC15_SUBREQUESTS];
+    modlet_write_file_record_response_t response;
+    modlet_write_file_record_response_subrequest_t subresponses[MODLET_MAX_FC15_SUBREQUESTS];
+    u16 registers[MODLET_MAX_FC15_RECORDS];
+    modlet_write_file_record_response_subrequest_t
+        decoded_subresponses[MODLET_MAX_FC15_SUBREQUESTS];
+    u16 decoded_registers[MODLET_MAX_FC15_RECORDS];
+    u8 encoded[MODLET_MAX_PDU];
+    usize encoded_len = 0u;
+    usize i;
+
+    if (modlet_write_file_record_request_decode(data, len, &request, subrequests,
+                                                MODLET_MAX_FC15_SUBREQUESTS, registers,
+                                                MODLET_MAX_FC15_RECORDS) == MODLET_OK) {
+        response.function = request.function;
+        response.count = request.count;
+        response.subresponses = subresponses;
+        for (i = 0u; i < request.count; i++) {
+            subresponses[i].file_number = request.subrequests[i].file_number;
+            subresponses[i].record_number = request.subrequests[i].record_number;
+            subresponses[i].record_length = request.subrequests[i].record_length;
+            subresponses[i].registers = request.subrequests[i].registers;
+        }
+        if (modlet_write_file_record_response_encode(&response, encoded, sizeof(encoded),
+                                                     &encoded_len) == MODLET_OK) {
+            (void)modlet_write_file_record_response_decode(
+                encoded, encoded_len, &response, decoded_subresponses, MODLET_MAX_FC15_SUBREQUESTS,
+                decoded_registers, MODLET_MAX_FC15_RECORDS);
+        }
+    }
+    (void)modlet_write_file_record_response_decode(data, len, &response, decoded_subresponses,
+                                                   MODLET_MAX_FC15_SUBREQUESTS, decoded_registers,
+                                                   MODLET_MAX_FC15_RECORDS);
+}
+
 static void fuzz_device_id(const u8 *data, usize len) {
     modlet_read_device_id_request_t request;
     modlet_read_device_id_response_t response;
@@ -277,6 +358,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     callbacks.write_single_register = write_single;
     callbacks.write_multiple_coils = write_coils;
     callbacks.write_multiple_registers = write_registers;
+    callbacks.read_file_record = read_file_record;
+    callbacks.write_file_record = write_file_record;
     callbacks.device_id = &fuzz_device_table;
     if (modlet_server_init(&server, &callbacks) == MODLET_OK) {
         (void)modlet_server_process(&server, &pdu, response, sizeof(response), &response_len);
@@ -309,6 +392,12 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         break;
     case MODLET_FC_WRITE_MULTIPLE_REGISTERS:
         fuzz_write_registers(data, (usize)size);
+        break;
+    case MODLET_FC_READ_FILE_RECORD:
+        fuzz_read_file_record(data, (usize)size);
+        break;
+    case MODLET_FC_WRITE_FILE_RECORD:
+        fuzz_write_file_record(data, (usize)size);
         break;
     case MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS:
         fuzz_read_write_registers(data, (usize)size);

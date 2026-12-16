@@ -394,15 +394,16 @@ static modlet_err_t process_write_file_record(modlet_server_t *server, u8 functi
         return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
     }
 
-    required = 2u + (usize)decoded.count * 7u;
+    required = request->len;
     if (cap < required) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
     }
     modlet_writer_init(&writer, buf, cap);
     modlet_writer_put_u8(&writer, function);
-    modlet_writer_put_u8(&writer, (u8)(decoded.count * 7u));
+    modlet_writer_put_u8(&writer, (u8)(required - 2u));
     for (i = 0u; i < decoded.count; i++) {
         const modlet_write_file_record_subrequest_t *subrequest = &decoded.subrequests[i];
+        u16 j;
 
         status = server->callbacks.write_file_record(
             server->callbacks.ctx, subrequest->file_number, subrequest->record_number,
@@ -414,6 +415,9 @@ static modlet_err_t process_write_file_record(modlet_server_t *server, u8 functi
         modlet_writer_put_u16(&writer, subrequest->file_number);
         modlet_writer_put_u16(&writer, subrequest->record_number);
         modlet_writer_put_u16(&writer, subrequest->record_length);
+        for (j = 0u; j < subrequest->record_length; j++) {
+            modlet_writer_put_u16(&writer, subrequest->registers[j]);
+        }
     }
     if (modlet_writer_status(&writer) != MODLET_OK) {
         return modlet_writer_status(&writer);

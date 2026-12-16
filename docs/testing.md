@@ -47,7 +47,7 @@ guarantee.
 
 ## 3. Unit Test Suites (`tests/`)
 
-The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and builds 17 standalone test executables with `-Wall -Wextra -Wpedantic -Werror`:
+The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and builds 19 standalone test executables with `-Wall -Wextra -Wpedantic -Werror`:
 
 | CTest Name | Source | Scope Covered |
 | :--- | :--- | :--- |
@@ -61,8 +61,10 @@ The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and buil
 | `pdu_write_multiple` | [tests/test_pdu_write_multiple.c](../tests/test_pdu_write_multiple.c) | FC `0F`/`10` byte counts, padding bits, quantity/address bounds. |
 | `pdu_read_write_registers` | [tests/test_pdu_read_write_registers.c](../tests/test_pdu_read_write_registers.c) | FC `17` request/response encode and decode, minimum/maximum quantities, final-address boundary, byte counts, and every truncated prefix. |
 | `pdu_device_id` | [tests/test_pdu_device_id.c](../tests/test_pdu_device_id.c) | FC `2B`/`0E` read-code, conformity, and object-ID boundaries; 244-byte object and 253-byte PDU limits; continuation fields, object ordering, malformed lengths, and every truncated prefix. |
+| `pdu_read_file_record` | [tests/test_pdu_read_file_record.c](../tests/test_pdu_read_file_record.c) | FC `14` request/response layouts, record ranges, reference type, malformed subresponses, and aggregate PDU limits. |
+| `pdu_write_file_record` | [tests/test_pdu_write_file_record.c](../tests/test_pdu_write_file_record.c) | FC `15` request/response layouts, echoed register data, record limits, malformed payloads, and output-capacity checks. |
 | `validation` | [tests/test_validation.c](../tests/test_validation.c) | Function-code quantity and 16-bit address-range helpers. |
-| `server` | [tests/test_server.c](../tests/test_server.c) | Dispatch, exception mapping, malformed PDU handling, scratch isolation, pre-callback write buffer checks, FC `16` read-mask-write semantics, and FC `2B`/`0E` table validation and continuation. |
+| `server` | [tests/test_server.c](../tests/test_server.c) | Dispatch, exception mapping, malformed PDU handling, scratch isolation, pre-callback capacity checks, FC `14`/`15` callback behavior and aggregate limits, FC `16` read-mask-write semantics, and FC `2B`/`0E` table validation and continuation. |
 | `server_broadcast` | [tests/test_server_broadcast.c](../tests/test_server_broadcast.c) | Example server unit routing and supported RTU broadcast processing without responses. |
 | `rtu` | [tests/test_rtu.c](../tests/test_rtu.c) | RTU ADU length/CRC validation, encoder unit limits (`0..247`), and decoder unit pass-through. |
 | `tcp` | [tests/test_tcp.c](../tests/test_tcp.c) | TCP ADU encode/decode, malformed MBAP rejection, fragmented/coalesced stream parsing, and recovery after parser reinitialization. |
@@ -75,7 +77,7 @@ The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and buil
 
 Three Clang libFuzzer harnesses run with `-fsanitize=fuzzer,address,undefined`:
 
-- `fuzz_pdu` ([fuzz/fuzz_pdu.c](../fuzz/fuzz_pdu.c)): Exercises PDU request/response decoders (including FC `16`, FC `17`, and FC `2B`/`0E`) and `modlet_server_process` against arbitrary byte payloads.
+- `fuzz_pdu` ([fuzz/fuzz_pdu.c](../fuzz/fuzz_pdu.c)): Exercises PDU request/response decoders (including FC `14`, `15`, `16`, `17`, and `2B`/`0E`) and `modlet_server_process` against arbitrary byte payloads.
 - `fuzz_rtu` ([fuzz/fuzz_rtu.c](../fuzz/fuzz_rtu.c)): Exercises `modlet_rtu_adu_decode` and round-trip encode invariants.
 - `fuzz_tcp` ([fuzz/fuzz_tcp.c](../fuzz/fuzz_tcp.c)): Exercises `modlet_tcp_adu_decode` and chunked `modlet_tcp_parser_feed` / `modlet_tcp_parser_next`.
 
@@ -89,7 +91,7 @@ cmake --build build/fuzz --parallel
 
 ## 5. Interoperability Testing (`interop/`)
 
-[interop/run_interop.py](../interop/run_interop.py) pairs the `modlet_interop` C binary ([interop/modlet_interop.c](../interop/modlet_interop.c)) against `pymodbus[serial]==3.16.3` (pinned in [interop/requirements.txt](../interop/requirements.txt)) over both TCP sockets and POSIX PTY serial pairs, testing `modlet` as both client and server across supported function codes, including FC `16` mask writes and FC `2B`/`0E` basic, regular, extended, and specific reads.
+[interop/run_interop.py](../interop/run_interop.py) pairs the `modlet_interop` C binary ([interop/modlet_interop.c](../interop/modlet_interop.c)) against `pymodbus[serial]==3.16.3` (pinned in [interop/requirements.txt](../interop/requirements.txt)) over both TCP sockets and POSIX PTY serial pairs, testing `modlet` as both client and server across supported function codes, including FC `14`/`15` file records, FC `16` mask writes, and FC `2B`/`0E` identification reads.
 
 ---
 

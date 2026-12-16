@@ -43,8 +43,8 @@ the library and its callers. If omitted, the public header enables each feature 
 | Client | `modlet_client_init`, `modlet_client_start`, `modlet_client_poll`, `modlet_client_response`, `modlet_client_cancel` | Drive one non-blocking request transaction over an injected transport. |
 | POSIX ports | `modlet_posix_*` | Optional host clock, non-blocking serial, and TCP socket adapters. |
 
-PDU codecs support function codes `01`, `02`, `03`, `04`, `05`, `06`, `0F`, `10`, `16`,
-`17`, and `2B/0E`. Quantity limits, wire formats, and exception behavior are listed in the
+PDU codecs support function codes `01`, `02`, `03`, `04`, `05`, `06`, `0F`, `10`, `14`, `15`,
+`16`, `17`, and `2B/0E`. Quantity limits, wire formats, and exception behavior are listed in the
 [protocol guide](protocol.md).
 
 ## Buffers and ownership
@@ -103,6 +103,10 @@ The server validates response-buffer capacity before invoking callbacks that may
 application state. FC `16` uses holding-register read and single-register write callbacks; the
 read-mask-write sequence is not atomic. FC `17` uses multiple-register write and holding-register
 read callbacks, in protocol-defined write-then-read order; that pair is not atomic either.
+FC `14` invokes `read_file_record` once per subrequest after validating the combined response size
+and output capacity. FC `15` invokes `write_file_record` once per subrequest and echoes the full
+request, including data, in its response. The callbacks are not an atomic batch: if a later
+subrequest fails, earlier writes may already have succeeded.
 
 The core processes PDUs and does not route unit addresses. Applications using RTU or TCP framing
 must decode ADUs, apply their own unit-address policy, call `modlet_server_process` with the PDU,

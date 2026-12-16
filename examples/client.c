@@ -297,6 +297,106 @@ static int read_write_registers(modlet_client_t *client, u16 read_start, u16 rea
     return 0;
 }
 
+static int read_file_record(modlet_client_t *client, u16 file_number, u16 record_number,
+                            u16 record_length) {
+    u8 req_buf[MODLET_MAX_PDU];
+    u16 registers[MODLET_MAX_READ_REGISTERS];
+    modlet_read_file_record_subrequest_t subrequest = {
+        file_number,
+        record_number,
+        record_length,
+    };
+    modlet_read_file_record_request_t request = {
+        MODLET_FC_READ_FILE_RECORD,
+        1u,
+        &subrequest,
+    };
+    modlet_read_file_record_response_t decoded;
+    modlet_read_file_record_subresponse_t subresponses[MODLET_MAX_FC14_SUBRESPONSES];
+    modlet_pdu_t pdu;
+    modlet_pdu_t response;
+    usize req_len = 0u;
+    usize i;
+    modlet_err_t err;
+
+    err = modlet_read_file_record_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode read file record request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &response);
+    if (err != MODLET_OK) {
+        return fail("read file record transaction");
+    }
+    err = modlet_read_file_record_response_decode(response.data, response.len, &decoded,
+                                                  subresponses, MODLET_MAX_FC14_SUBRESPONSES,
+                                                  registers, MODLET_MAX_READ_REGISTERS);
+    if (err != MODLET_OK || decoded.function != request.function || decoded.count != 1u ||
+        subresponses[0].record_length != record_length) {
+        return fail("decode read file record response");
+    }
+    printf("client: fc14 file=%u record=%u length=%u:", (unsigned)file_number,
+           (unsigned)record_number, (unsigned)record_length);
+    for (i = 0u; i < record_length; i++) {
+        printf(" 0x%04x", (unsigned)registers[i]);
+    }
+    printf("\n");
+    return 0;
+}
+
+static int write_file_record(modlet_client_t *client, u16 file_number, u16 record_number,
+                             u16 record_length, const u16 *registers) {
+    u8 req_buf[MODLET_MAX_PDU];
+    u16 echoed_registers[MODLET_MAX_FC15_RECORDS];
+    modlet_write_file_record_subrequest_t subrequest = {
+        file_number,
+        record_number,
+        record_length,
+        registers,
+    };
+    modlet_write_file_record_request_t request = {
+        MODLET_FC_WRITE_FILE_RECORD,
+        1u,
+        &subrequest,
+    };
+    modlet_write_file_record_response_t decoded;
+    modlet_write_file_record_response_subrequest_t subresponses[MODLET_MAX_FC15_SUBREQUESTS];
+    modlet_pdu_t pdu;
+    modlet_pdu_t response;
+    usize req_len = 0u;
+    usize i;
+    modlet_err_t err;
+
+    err = modlet_write_file_record_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
+    if (err != MODLET_OK) {
+        return fail("encode write file record request");
+    }
+    pdu.data = req_buf;
+    pdu.len = req_len;
+    err = transact(client, &pdu, &response);
+    if (err != MODLET_OK) {
+        return fail("write file record transaction");
+    }
+    err = modlet_write_file_record_response_decode(response.data, response.len, &decoded,
+                                                   subresponses, MODLET_MAX_FC15_SUBREQUESTS,
+                                                   echoed_registers, MODLET_MAX_FC15_RECORDS);
+    if (err != MODLET_OK || decoded.function != request.function || decoded.count != 1u ||
+        subresponses[0].file_number != file_number ||
+        subresponses[0].record_number != record_number ||
+        subresponses[0].record_length != record_length) {
+        return fail("decode write file record response");
+    }
+    for (i = 0u; i < record_length; i++) {
+        if (echoed_registers[i] != registers[i]) {
+            return fail("write file record response data mismatch");
+        }
+    }
+    printf("client: fc15 file=%u record=%u length=%u\n", (unsigned)file_number,
+           (unsigned)record_number, (unsigned)record_length);
+    return 0;
+}
+
 static int read_device_id(modlet_client_t *client, u8 read_code, u8 object_id) {
     u8 req_buf[8];
     usize req_len = 0;
@@ -339,6 +439,7 @@ static int read_device_id(modlet_client_t *client, u8 read_code, u8 object_id) {
 
 static int run_suite(modlet_client_t *client) {
     static const u16 written_registers[3] = {0xAAAAu, 0xBBBBu, 0xCCCCu};
+    static const u16 written_file_records[2] = {0x1234u, 0x5678u};
     static const u8 written_coils[4] = {1u, 0u, 1u, 0u};
 
     if (read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 4u) ||
@@ -350,6 +451,9 @@ static int run_suite(modlet_client_t *client) {
     if (write_single(client, MODLET_FC_WRITE_SINGLE_REGISTER, 0u, 0x1234u) ||
         mask_write_register(client, 0u, 0xFF00u, 0x0056u) ||
         read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 1u) ||
+        read_file_record(client, 0u, 0u, 4u) ||
+        write_file_record(client, 0u, 2u, 2u, written_file_records) ||
+        read_file_record(client, 0u, 0u, 4u) ||
         write_single(client, MODLET_FC_WRITE_SINGLE_COIL, 0u, MODLET_COIL_ON) ||
         write_registers(client, 2u, 3u, written_registers) ||
         write_coils(client, 1u, 4u, written_coils) ||
