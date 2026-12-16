@@ -44,10 +44,10 @@
     },
     {
       "label": {
-        "en": "v0.1 Release Tag",
-        "tr": "v0.1 Sürüm Etiketi"
+        "en": "v0.1.0 Release Tag",
+        "tr": "v0.1.0 Sürüm Etiketi"
       },
-      "url": "https://github.com/0xbarss/modlet/releases/tag/v0.1"
+      "url": "https://github.com/0xbarss/modlet/releases/tag/v0.1.0"
     }
   ],
   "blocks": [
