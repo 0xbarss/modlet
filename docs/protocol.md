@@ -1,6 +1,6 @@
 # Modbus Wire Protocol Specification
 
-This document specifies the exact wire layouts, PDU formats, framing rules, validation limits, and error/exception mappings implemented by `modlet` (`v0.1`).
+This document specifies the exact wire layouts, PDU formats, framing rules, validation limits, and error/exception mappings implemented by `modlet` (`v0.2`).
 
 ---
 

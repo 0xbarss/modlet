@@ -25,7 +25,7 @@ typedef struct demo_data {
 
 static const u8 demo_vendor[] = "modlet";
 static const u8 demo_product[] = "modlet-demo";
-static const u8 demo_revision[] = "0.1.0";
+static const u8 demo_revision[] = "0.2.0";
 static const u8 demo_url[] = "https://example.com/modlet";
 static const u8 demo_name[] = "modlet example server";
 static const u8 demo_model[] = "demo";

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/0xbarss/modlet/actions/workflows/ci.yml/badge.svg)](https://github.com/0xbarss/modlet/actions/workflows/ci.yml)
 ![C99](https://img.shields.io/badge/C-C99-blue)
-![Version](https://img.shields.io/badge/version-v0.1-blue)
+![Version](https://img.shields.io/badge/version-v0.2.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 modlet is a portable, allocation-free Modbus RTU/TCP library in C99. The core has no
@@ -114,7 +114,7 @@ Engineering guides are available in `docs/`:
 
 ## Protocol notes
 
-| Item | v0.1 behavior |
+| Item | v0.2 behavior |
 |---|---|
 | PDU | 1 to 253 bytes |
 | RTU ADU | `unit (1) | PDU (1..253) | CRC low (1) | CRC high (1)`, 4 to 256 bytes |

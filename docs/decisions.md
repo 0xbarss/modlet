@@ -1,6 +1,6 @@
 # Engineering & Architectural Decisions
 
-This document records the key architectural and protocol decisions in `modlet`, the alternatives considered, and the trade-offs accepted for `v0.1`.
+This document records the key architectural and protocol decisions in `modlet`, the alternatives considered, and the trade-offs accepted for `v0.2`.
 
 ---
 

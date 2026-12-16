@@ -2,21 +2,32 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
 ### Added
 
-- Documented source/API and wire-compatibility guarantees, versioning, and deprecation rules.
-- Default-on CMake and public compile-time switches for independent client, server, RTU, and TCP
-  selection, with adapter exclusion and configuration-matrix tests.
-- Client transaction cancellation with an explicit `CANCELLED` state and documented timeout,
-  retry, and late-response semantics.
-- FC `0x16` Mask Write Register codecs and server support using the holding-register read and
-  single-register write callbacks.
+- FC `0x17` Read/Write Multiple Registers codecs and server dispatch, with client example,
+  fuzzing, and interoperability coverage.
+- FC `0x2B`/`0x0E` Read Device Identification using an application-provided object table.
+- FC `0x16` Mask Write Register codecs and server support using existing register callbacks.
 - FC `0x14` Read File Record and FC `0x15` Write File Record codecs and server callbacks.
+- Default-on CMake and public compile-time switches for independent client, server, RTU, and TCP
+  selection, with reduced-feature configuration tests.
+- Client transaction cancellation and documented timeout, retry, and late-response semantics.
+- CMake package exports and release archives with checksums.
+- Reproducible codec benchmarks and expanded protocol conformance, fuzzing, and interoperability
+  coverage.
 
 ### Changed
 
-- Install the tracked documentation set under `share/doc/modlet/docs` so packaged README links
-  resolve, and refresh supported-function and verification details.
-- Documented server unit-address filtering, broadcast handling, and malformed-frame behavior.
-- Validate complete read-response capacity before invoking server read callbacks.
-- Document context concurrency, callback reentrancy, and borrowed configuration lifetimes.
+- Build examples for single-transport configurations.
+- Update the example server's reported device revision to `0.2.0`.
+- Validate response capacity before invoking server callbacks that may modify application state.
+- Define server unit routing, RTU broadcast behavior, malformed-frame recovery, context ownership,
+  concurrency, callback reentrancy, and compatibility policy.
+- Install the tracked documentation set under `share/doc/modlet/docs` and refresh versioned
+  protocol and verification information.
+
+### Fixed
+
+- Process supported FC `0x16` writes addressed to RTU broadcast unit `0` without replying.
