@@ -128,3 +128,11 @@ COMPLETE, FAILED, CANCELLED --start()--> SENDING
 3. **Callback lookup**: If the corresponding callback pointer in `modlet_server_callbacks_t` is `NULL`, responds with `MODLET_EXC_ILLEGAL_FUNCTION` (`01`).
 4. **Response buffer pre-validation (writes)**: Before invoking any write callback (`05`, `06`, `0F`, `10`), verifies `cap >= 5u`. FC `16` requires `cap >= 7u` before either callback, and FC `17` verifies `cap >= 2 + 2 * read_quantity` before the write callback. This prevents mutation when the server would subsequently fail to encode the response with `MODLET_ERR_BUFFER_TOO_SMALL`.
 5. **Callback execution & response encoding**: Invokes the callback using `server->scratch` (for reads/multiple writes), maps callback errors (`MODLET_ERR_ADDRESS` -> `02`, `MODLET_ERR_VALUE` -> `03`, other -> `04`), or encodes the normal response PDU. FC `16` reads one holding register, applies its masks, then writes the result through `write_single_register`; the pair is not atomic. FC `17` requires both `read_holding_registers` and `write_multiple_registers` and calls the write callback before the read callback. FC `2B`/`0E` reads directly from the application-owned `modlet_device_id_t` table (no scratch storage), emits objects from the requested ID onward, and sets `more_follows` / `next_object_id` when the response reaches `MODLET_MAX_PDU` or the caller's capacity.
+
+Unit-address routing and ADU framing remain wrapper responsibilities. The example TCP server
+processes only its configured unit; the serial example processes its configured unit and supported
+unit-0 write broadcasts. Both ignore other unit addresses. The serial example discards malformed
+RTU frames and continues, while malformed TCP framing is fatal to the example server because the
+stream parser requires reinitialization after a framing error. PDU validation failures that map to
+Modbus exceptions produce exception PDUs; other `modlet_server_process` errors produce no response
+in the examples.

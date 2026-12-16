@@ -25,7 +25,7 @@ ctest --test-dir build/san --output-on-failure
 
 ## 2. Unit Test Suites (`tests/`)
 
-The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and builds 16 standalone test executables with `-Wall -Wextra -Wpedantic -Werror`:
+The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and builds 17 standalone test executables with `-Wall -Wextra -Wpedantic -Werror`:
 
 | CTest Name | Source | Scope Covered |
 | :--- | :--- | :--- |
@@ -40,9 +40,10 @@ The CMake test suite uses **Unity v2.7.0** (fetched via `FetchContent`) and buil
 | `pdu_read_write_registers` | [tests/test_pdu_read_write_registers.c](../tests/test_pdu_read_write_registers.c) | FC `17` request/response encode and decode, minimum/maximum quantities, final-address boundary, byte counts, and every truncated prefix. |
 | `pdu_device_id` | [tests/test_pdu_device_id.c](../tests/test_pdu_device_id.c) | FC `2B`/`0E` read-code, conformity, and object-ID boundaries; 244-byte object and 253-byte PDU limits; continuation fields, object ordering, malformed lengths, and every truncated prefix. |
 | `validation` | [tests/test_validation.c](../tests/test_validation.c) | Function-code quantity and 16-bit address-range helpers. |
-| `server` | [tests/test_server.c](../tests/test_server.c) | Dispatch, exception mapping, scratch isolation, pre-callback write buffer checks, FC `16` read-mask-write semantics, and FC `2B`/`0E` table validation and continuation. |
-| `rtu` | [tests/test_rtu.c](../tests/test_rtu.c) | RTU ADU encode/decode, CRC verification, unit limits (`0..247`). |
-| `tcp` | [tests/test_tcp.c](../tests/test_tcp.c) | TCP ADU encode/decode, MBAP validation, fragmented/coalesced stream parsing. |
+| `server` | [tests/test_server.c](../tests/test_server.c) | Dispatch, exception mapping, malformed PDU handling, scratch isolation, pre-callback write buffer checks, FC `16` read-mask-write semantics, and FC `2B`/`0E` table validation and continuation. |
+| `server_broadcast` | [tests/test_server_broadcast.c](../tests/test_server_broadcast.c) | Example server unit routing and supported RTU broadcast processing without responses. |
+| `rtu` | [tests/test_rtu.c](../tests/test_rtu.c) | RTU ADU length/CRC validation, encoder unit limits (`0..247`), and decoder unit pass-through. |
+| `tcp` | [tests/test_tcp.c](../tests/test_tcp.c) | TCP ADU encode/decode, malformed MBAP rejection, fragmented/coalesced stream parsing, and recovery after parser reinitialization. |
 | `client` | [tests/test_client.c](../tests/test_client.c) | Non-blocking TCP/RTU lifecycles, unit/function matching, RTU broadcast, total and disabled deadlines, cancellation, restart, and late-response correlation. |
 | `port` | [tests/test_port.c](../tests/test_port.c) | POSIX monotonic clock, loopback TCP, PTY serial framing and overflow discard. |
 

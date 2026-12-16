@@ -2,6 +2,7 @@
 
 #include "modlet/modlet.h"
 #include "server_broadcast.h"
+#include "server_units.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -263,7 +264,7 @@ static int serve_tcp(const char *host, const char *port_text) {
                 if (err != MODLET_OK) {
                     return fail("parse TCP frame");
                 }
-                if (adu.unit != DEMO_UNIT) {
+                if (!modlet_example_should_process_tcp_unit(adu.unit, DEMO_UNIT)) {
                     printf("server: ignored frame for unit %u\n", (unsigned)adu.unit);
                     continue;
                 }
@@ -334,7 +335,7 @@ static int serve_serial(const char *path, const char *baud_text) {
             printf("server: ignored malformed RTU frame\n");
             continue;
         }
-        if (adu.unit != DEMO_UNIT && adu.unit != 0u) {
+        if (!modlet_example_should_process_serial_unit(adu.unit, DEMO_UNIT)) {
             printf("server: ignored frame for unit %u\n", (unsigned)adu.unit);
             continue;
         }

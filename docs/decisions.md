@@ -93,3 +93,18 @@ This document records the key architectural and protocol decisions in `modlet`, 
   - No automatic retry is performed. Callers may restart from terminal states but own the ambiguity and duplicate-effect policy.
   - TCP late responses are correlated by transaction ID, unit, and function; callers should not reuse an ID while an old response can arrive. RTU cannot distinguish a late matching response from the current transaction, so the caller owns stale-input draining/quarantine.
 - **Rationale**: A timeout or local cancellation cannot determine whether a peer already executed a request, especially a write. RTU has no transaction identifier, and adding retries or transport flushing in the core would make unsafe assumptions about application semantics and port behavior.
+
+## 14. Server Unit Routing and Malformed Frames
+
+- **Decision**: The protocol core decodes RTU/TCP framing and processes PDUs, but does not choose
+  which unit address a server accepts. The example TCP server ignores units other than its
+  configured unit. The serial example ignores units other than its configured unit and unit-0
+  supported write broadcasts. Invalid RTU ADUs are discarded; malformed TCP framing is fatal to
+  the example server. Invalid request fields for a recognized function map to Modbus exception
+  PDUs, while other server processing errors produce no response.
+- **Rationale**: Unit identity is application-specific, and RTU frame boundaries belong to the
+  transport. Keeping address routing in the wrapper avoids imposing a server identity or
+  resynchronization policy on every library user.
+- **Trade-off**: The examples use different recovery policies after malformed framing: serial
+  input resumes after discarding the current frame, while TCP framing errors end the connection
+  loop because the parser needs reinitialization.

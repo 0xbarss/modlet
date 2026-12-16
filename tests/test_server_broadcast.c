@@ -1,4 +1,5 @@
 #include "server_broadcast.h"
+#include "server_units.h"
 #include "unity.h"
 
 void setUp(void) {}
@@ -44,6 +45,24 @@ static void test_supported_broadcast_writes(void) {
     }
 }
 
+static void test_tcp_unit_filtering(void) {
+    TEST_ASSERT_TRUE(modlet_example_should_process_tcp_unit(1u, 1u));
+    TEST_ASSERT_FALSE(modlet_example_should_process_tcp_unit(0u, 1u));
+    TEST_ASSERT_FALSE(modlet_example_should_process_tcp_unit(2u, 1u));
+    TEST_ASSERT_FALSE(modlet_example_should_process_tcp_unit(247u, 1u));
+    TEST_ASSERT_FALSE(modlet_example_should_process_tcp_unit(248u, 1u));
+    TEST_ASSERT_FALSE(modlet_example_should_process_tcp_unit(255u, 1u));
+}
+
+static void test_serial_unit_filtering(void) {
+    TEST_ASSERT_TRUE(modlet_example_should_process_serial_unit(1u, 1u));
+    TEST_ASSERT_TRUE(modlet_example_should_process_serial_unit(0u, 1u));
+    TEST_ASSERT_FALSE(modlet_example_should_process_serial_unit(2u, 1u));
+    TEST_ASSERT_FALSE(modlet_example_should_process_serial_unit(247u, 1u));
+    TEST_ASSERT_FALSE(modlet_example_should_process_serial_unit(248u, 1u));
+    TEST_ASSERT_FALSE(modlet_example_should_process_serial_unit(255u, 1u));
+}
+
 static void test_mask_write_broadcast_is_processed_without_response(void) {
     broadcast_app_t app = {0x1234u, 0u, 0u};
     modlet_server_callbacks_t callbacks = {0};
@@ -84,6 +103,8 @@ static void test_non_write_and_invalid_pdus_are_not_broadcast_writes(void) {
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_supported_broadcast_writes);
+    RUN_TEST(test_tcp_unit_filtering);
+    RUN_TEST(test_serial_unit_filtering);
     RUN_TEST(test_mask_write_broadcast_is_processed_without_response);
     RUN_TEST(test_non_write_and_invalid_pdus_are_not_broadcast_writes);
     return UNITY_END();

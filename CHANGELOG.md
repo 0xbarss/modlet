@@ -8,3 +8,7 @@
   retry, and late-response semantics.
 - FC `0x16` Mask Write Register codecs and server support using the holding-register read and
   single-register write callbacks.
+
+### Changed
+
+- Documented server unit-address filtering, broadcast handling, and malformed-frame behavior.
