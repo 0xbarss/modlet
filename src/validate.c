@@ -32,6 +32,10 @@ int modlet_address_range_valid(u16 start, u16 quantity) {
     return (u32)start + (u32)quantity <= 0x10000u;
 }
 
+int modlet_file_record_range_valid(u16 start, u16 quantity) {
+    return quantity != 0u && (u32)start + (u32)quantity <= (u32)MODLET_MAX_FILE_RECORD_NUMBER + 1u;
+}
+
 int modlet_device_id_object_allowed(u8 read_code, u8 object_id) {
     switch (read_code) {
     case MODLET_DEVID_BASIC:

@@ -13,6 +13,9 @@ int modlet_quantity_in_range(u16 quantity, u16 limit);
 /* True when start + quantity stays inside the 16-bit address space. */
 int modlet_address_range_valid(u16 start, u16 quantity);
 
+/* True when a file-record interval stays within record numbers 0 to 9999. */
+int modlet_file_record_range_valid(u16 start, u16 quantity);
+
 /* True when the object ID is valid for the read code. Basic covers 0x00 to
    0x02, regular covers 0x00 to 0x06, and extended or specific access covers
    0x00 to 0x06 plus the private range 0x80 to 0xFF. IDs 0x07 to 0x7F are

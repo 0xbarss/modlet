@@ -32,6 +32,12 @@
 #define MODLET_MAX_READ_REGISTERS 125u
 #define MODLET_MAX_WRITE_COILS 1968u
 #define MODLET_MAX_WRITE_REGISTERS 123u
+#define MODLET_MAX_FILE_RECORD_NUMBER 9999u
+#define MODLET_MAX_FC14_RECORDS 125u
+#define MODLET_MAX_FC15_RECORDS 120u
+#define MODLET_MAX_FC14_SUBREQUESTS ((MODLET_MAX_PDU - 2u) / 7u)
+#define MODLET_MAX_FC14_SUBRESPONSES ((MODLET_MAX_PDU - 2u) / 4u)
+#define MODLET_MAX_FC15_SUBREQUESTS ((MODLET_MAX_PDU - 2u) / 9u)
 #define MODLET_MAX_FC17_WRITE_REGISTERS 121u
 
 #define MODLET_FC_READ_COILS 0x01u
@@ -42,11 +48,14 @@
 #define MODLET_FC_WRITE_SINGLE_REGISTER 0x06u
 #define MODLET_FC_WRITE_MULTIPLE_COILS 0x0Fu
 #define MODLET_FC_WRITE_MULTIPLE_REGISTERS 0x10u
+#define MODLET_FC_READ_FILE_RECORD 0x14u
+#define MODLET_FC_WRITE_FILE_RECORD 0x15u
 #define MODLET_FC_MASK_WRITE_REGISTER 0x16u
 #define MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS 0x17u
 #define MODLET_FC_READ_DEVICE_IDENTIFICATION 0x2Bu
 
 #define MODLET_MEI_READ_DEVICE_IDENTIFICATION 0x0Eu
+#define MODLET_FILE_RECORD_REFERENCE_TYPE 0x06u
 
 #define MODLET_DEVID_BASIC 0x01u
 #define MODLET_DEVID_REGULAR 0x02u
@@ -256,6 +265,48 @@ modlet_err_t modlet_write_multiple_response_encode(const modlet_write_multiple_r
                                                    u8 *buf, usize cap, usize *len);
 modlet_err_t modlet_write_multiple_response_decode(const u8 *buf, usize len,
                                                    modlet_write_multiple_response_t *response);
+
+/* FC 14 request PDU: function, byte count, then one or more file-record
+   descriptors. Each descriptor selects 1 to 125 registers in record numbers
+   0 to 9999. */
+typedef struct modlet_read_file_record_subrequest {
+    u16 file_number;
+    u16 record_number;
+    u16 record_length;
+} modlet_read_file_record_subrequest_t;
+
+typedef struct modlet_read_file_record_request {
+    u8 function;
+    u8 count;
+    const modlet_read_file_record_subrequest_t *subrequests;
+} modlet_read_file_record_request_t;
+
+/* FC 14 response subrecords contain only the returned register values. */
+typedef struct modlet_read_file_record_subresponse {
+    u16 record_length;
+    const u16 *registers;
+} modlet_read_file_record_subresponse_t;
+
+typedef struct modlet_read_file_record_response {
+    u8 function;
+    u8 count;
+    const modlet_read_file_record_subresponse_t *subresponses;
+} modlet_read_file_record_response_t;
+
+modlet_err_t
+modlet_read_file_record_request_encode(const modlet_read_file_record_request_t *request, u8 *buf,
+                                       usize cap, usize *len);
+modlet_err_t modlet_read_file_record_request_decode(
+    const u8 *buf, usize len, modlet_read_file_record_request_t *request,
+    modlet_read_file_record_subrequest_t *subrequests, usize cap);
+modlet_err_t
+modlet_read_file_record_response_encode(const modlet_read_file_record_response_t *response, u8 *buf,
+                                        usize cap, usize *len);
+modlet_err_t
+modlet_read_file_record_response_decode(const u8 *buf, usize len,
+                                        modlet_read_file_record_response_t *response,
+                                        modlet_read_file_record_subresponse_t *subresponses,
+                                        usize subresponse_cap, u16 *registers, usize register_cap);
 
 /* FC 17 request PDU: read address and quantity, write address and quantity,
    and the write register values. The values pointer is caller-owned and is
