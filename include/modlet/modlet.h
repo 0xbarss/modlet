@@ -472,12 +472,20 @@ typedef modlet_err_t (*modlet_server_write_multiple_coils_fn)(void *ctx, u16 sta
                                                               const u8 *values);
 typedef modlet_err_t (*modlet_server_write_multiple_registers_fn)(void *ctx, u16 start,
                                                                   u16 quantity, const u16 *values);
+typedef modlet_err_t (*modlet_server_read_file_record_fn)(void *ctx, u16 file_number,
+                                                          u16 record_number, u16 record_length,
+                                                          u16 *registers);
+typedef modlet_err_t (*modlet_server_write_file_record_fn)(void *ctx, u16 file_number,
+                                                           u16 record_number, u16 record_length,
+                                                           const u16 *registers);
 
 /* FC 16 dispatch requires read_holding_registers and write_single_register.
    The server reads one register, applies the masks, then writes the result;
    this sequence is not atomic. FC 17 dispatch requires both
    read_holding_registers and write_multiple_registers. It invokes the write
-   callback before the read callback, as the protocol specifies. */
+   callback before the read callback, as the protocol specifies. FC 14 and
+   FC 15 invoke their respective file-record callbacks once per subrequest;
+   FC 15 writes are not atomic across subrequests. */
 typedef struct modlet_server_callbacks {
     void *ctx;
     modlet_server_read_bits_fn read_coils;
@@ -488,6 +496,8 @@ typedef struct modlet_server_callbacks {
     modlet_server_write_single_fn write_single_register;
     modlet_server_write_multiple_coils_fn write_multiple_coils;
     modlet_server_write_multiple_registers_fn write_multiple_registers;
+    modlet_server_read_file_record_fn read_file_record;
+    modlet_server_write_file_record_fn write_file_record;
     const modlet_device_id_t *device_id;
 } modlet_server_callbacks_t;
 

@@ -89,6 +89,59 @@ static modlet_err_t write_registers_cb(void *ctx, u16 start, u16 quantity, const
     return MODLET_OK;
 }
 
+typedef struct file_record_app {
+    u16 read_files[MODLET_MAX_FC14_SUBREQUESTS];
+    u16 read_records[MODLET_MAX_FC14_SUBREQUESTS];
+    u16 read_lengths[MODLET_MAX_FC14_SUBREQUESTS];
+    u16 write_files[MODLET_MAX_FC15_SUBREQUESTS];
+    u16 write_records[MODLET_MAX_FC15_SUBREQUESTS];
+    u16 write_lengths[MODLET_MAX_FC15_SUBREQUESTS];
+    u16 written[MODLET_MAX_FC15_SUBREQUESTS][MODLET_MAX_FC15_RECORDS];
+    u16 written_count[MODLET_MAX_FC15_SUBREQUESTS];
+    int read_count;
+    int write_count;
+    int fail_write_call;
+    modlet_err_t read_status;
+    modlet_err_t write_status;
+} file_record_app_t;
+
+static modlet_err_t read_file_record_cb(void *ctx, u16 file_number, u16 record_number,
+                                        u16 record_length, u16 *registers) {
+    file_record_app_t *app = (file_record_app_t *)ctx;
+    int call = app->read_count++;
+    u16 i;
+
+    app->read_files[call] = file_number;
+    app->read_records[call] = record_number;
+    app->read_lengths[call] = record_length;
+    if (app->read_status != MODLET_OK) {
+        return app->read_status;
+    }
+    for (i = 0u; i < record_length; i++) {
+        registers[i] = (u16)(file_number + record_number + i);
+    }
+    return MODLET_OK;
+}
+
+static modlet_err_t write_file_record_cb(void *ctx, u16 file_number, u16 record_number,
+                                         u16 record_length, const u16 *registers) {
+    file_record_app_t *app = (file_record_app_t *)ctx;
+    int call = app->write_count++;
+    u16 i;
+
+    app->write_files[call] = file_number;
+    app->write_records[call] = record_number;
+    app->write_lengths[call] = record_length;
+    app->written_count[call] = record_length;
+    for (i = 0u; i < record_length; i++) {
+        app->written[call][i] = registers[i];
+    }
+    if (app->fail_write_call != 0 && call + 1 == app->fail_write_call) {
+        return app->write_status;
+    }
+    return MODLET_OK;
+}
+
 static modlet_err_t fill_bits_cb(void *ctx, u16 start, u16 quantity, u8 *bits) {
     usize i;
 
@@ -614,6 +667,114 @@ static void test_read_write_registers_request_errors(void) {
     TEST_ASSERT_EQUAL_INT(0, app.write_count);
 }
 
+static void test_read_file_record_dispatch(void) {
+    file_record_app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 request[] = {0x14, 0x0E, 0x06, 0x00, 0x02, 0x00, 0x0A, 0x00,
+                          0x02, 0x06, 0x00, 0x03, 0x00, 0x04, 0x00, 0x01};
+    const u8 response[] = {0x14, 0x0A, 0x05, 0x06, 0x00, 0x0C, 0x00, 0x0D, 0x03, 0x06, 0x00, 0x07};
+
+    callbacks.ctx = &app;
+    callbacks.read_file_record = read_file_record_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    expect_response(&server, request, sizeof(request), response, sizeof(response));
+    TEST_ASSERT_EQUAL_INT(2, app.read_count);
+    TEST_ASSERT_EQUAL_UINT16(2u, app.read_files[0]);
+    TEST_ASSERT_EQUAL_UINT16(10u, app.read_records[0]);
+    TEST_ASSERT_EQUAL_UINT16(2u, app.read_lengths[0]);
+    TEST_ASSERT_EQUAL_UINT16(3u, app.read_files[1]);
+    TEST_ASSERT_EQUAL_UINT16(4u, app.read_records[1]);
+    TEST_ASSERT_EQUAL_UINT16(1u, app.read_lengths[1]);
+}
+
+static void test_read_file_record_rejects_oversized_aggregate(void) {
+    file_record_app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 request[] = {
+        0x14, 0x15, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00, 0x7D, 0x06, 0x00, 0x02,
+        0x00, 0x00, 0x00, 0x7D, 0x06, 0x00, 0x03, 0x00, 0x00, 0x00, 0x7D,
+    };
+    const u8 response[] = {0x94, MODLET_EXC_ILLEGAL_DATA_VALUE};
+
+    callbacks.ctx = &app;
+    callbacks.read_file_record = read_file_record_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    expect_response(&server, request, sizeof(request), response, sizeof(response));
+    TEST_ASSERT_EQUAL_INT(0, app.read_count);
+}
+
+static void test_read_file_record_missing_callback_and_small_buffer(void) {
+    file_record_app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    modlet_pdu_t request;
+    const u8 pdu[] = {0x14, 0x07, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01};
+    const u8 unsupported[] = {0x94, MODLET_EXC_ILLEGAL_FUNCTION};
+    u8 output[5] = {0};
+    usize len = 0u;
+
+    callbacks.ctx = &app;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    expect_response(&server, pdu, sizeof(pdu), unsupported, sizeof(unsupported));
+    callbacks.read_file_record = read_file_record_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    request.data = pdu;
+    request.len = sizeof(pdu);
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_BUFFER_TOO_SMALL,
+                          modlet_server_process(&server, &request, output, sizeof(output), &len));
+    TEST_ASSERT_EQUAL_INT(0, app.read_count);
+}
+
+static void test_write_file_record_dispatch(void) {
+    file_record_app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 request[] = {0x15, 0x14, 0x06, 0x12, 0x34, 0x00, 0x10, 0x00, 0x02, 0x12, 0x34,
+                          0x56, 0x78, 0x06, 0xAB, 0xCD, 0x01, 0x02, 0x00, 0x01, 0xAB, 0xCD};
+    const u8 response[] = {0x15, 0x0E, 0x06, 0x12, 0x34, 0x00, 0x10, 0x00,
+                           0x02, 0x06, 0xAB, 0xCD, 0x01, 0x02, 0x00, 0x01};
+
+    callbacks.ctx = &app;
+    callbacks.write_file_record = write_file_record_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    expect_response(&server, request, sizeof(request), response, sizeof(response));
+    TEST_ASSERT_EQUAL_INT(2, app.write_count);
+    TEST_ASSERT_EQUAL_UINT16(0x1234u, app.write_files[0]);
+    TEST_ASSERT_EQUAL_UINT16(0x0010u, app.write_records[0]);
+    TEST_ASSERT_EQUAL_UINT16(2u, app.write_lengths[0]);
+    TEST_ASSERT_EQUAL_UINT16(0x1234u, app.written[0][0]);
+    TEST_ASSERT_EQUAL_UINT16(0x5678u, app.written[0][1]);
+    TEST_ASSERT_EQUAL_UINT16(0xABCDu, app.written[1][0]);
+}
+
+static void test_write_file_record_prevalidation_and_callback_errors(void) {
+    file_record_app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    modlet_pdu_t request;
+    const u8 pdu[] = {0x15, 0x14, 0x06, 0x12, 0x34, 0x00, 0x10, 0x00, 0x02, 0x12, 0x34,
+                      0x56, 0x78, 0x06, 0xAB, 0xCD, 0x01, 0x02, 0x00, 0x01, 0xAB, 0xCD};
+    const u8 failure[] = {0x95, MODLET_EXC_ILLEGAL_DATA_VALUE};
+    u8 output[15] = {0};
+    usize len = 0u;
+
+    callbacks.ctx = &app;
+    callbacks.write_file_record = write_file_record_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    request.data = pdu;
+    request.len = sizeof(pdu);
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_BUFFER_TOO_SMALL,
+                          modlet_server_process(&server, &request, output, sizeof(output), &len));
+    TEST_ASSERT_EQUAL_INT(0, app.write_count);
+
+    app.fail_write_call = 2;
+    app.write_status = MODLET_ERR_VALUE;
+    expect_response(&server, pdu, sizeof(pdu), failure, sizeof(failure));
+    TEST_ASSERT_EQUAL_INT(2, app.write_count);
+}
+
 static void test_mask_write_register_dispatch(void) {
     mask_app_t app = {0};
     modlet_server_callbacks_t callbacks = {0};
@@ -1060,6 +1221,11 @@ int main(void) {
     RUN_TEST(test_read_write_registers_small_buffer_skips_callbacks);
     RUN_TEST(test_read_write_registers_callback_errors);
     RUN_TEST(test_read_write_registers_request_errors);
+    RUN_TEST(test_read_file_record_dispatch);
+    RUN_TEST(test_read_file_record_rejects_oversized_aggregate);
+    RUN_TEST(test_read_file_record_missing_callback_and_small_buffer);
+    RUN_TEST(test_write_file_record_dispatch);
+    RUN_TEST(test_write_file_record_prevalidation_and_callback_errors);
     RUN_TEST(test_mask_write_register_dispatch);
     RUN_TEST(test_mask_write_register_requires_both_callbacks);
     RUN_TEST(test_mask_write_register_small_buffer_skips_callbacks);
