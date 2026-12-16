@@ -308,6 +308,48 @@ modlet_read_file_record_response_decode(const u8 *buf, usize len,
                                         modlet_read_file_record_subresponse_t *subresponses,
                                         usize subresponse_cap, u16 *registers, usize register_cap);
 
+/* FC 15 request subrequests write 1 to 120 registers at record numbers 0 to
+   9999. The register arrays are caller-owned and are not retained. */
+typedef struct modlet_write_file_record_subrequest {
+    u16 file_number;
+    u16 record_number;
+    u16 record_length;
+    const u16 *registers;
+} modlet_write_file_record_subrequest_t;
+
+typedef struct modlet_write_file_record_request {
+    u8 function;
+    u8 count;
+    const modlet_write_file_record_subrequest_t *subrequests;
+} modlet_write_file_record_request_t;
+
+typedef struct modlet_write_file_record_response_subrequest {
+    u16 file_number;
+    u16 record_number;
+    u16 record_length;
+} modlet_write_file_record_response_subrequest_t;
+
+typedef struct modlet_write_file_record_response {
+    u8 function;
+    u8 count;
+    const modlet_write_file_record_response_subrequest_t *subresponses;
+} modlet_write_file_record_response_t;
+
+modlet_err_t
+modlet_write_file_record_request_encode(const modlet_write_file_record_request_t *request, u8 *buf,
+                                        usize cap, usize *len);
+modlet_err_t
+modlet_write_file_record_request_decode(const u8 *buf, usize len,
+                                        modlet_write_file_record_request_t *request,
+                                        modlet_write_file_record_subrequest_t *subrequests,
+                                        usize subrequest_cap, u16 *registers, usize register_cap);
+modlet_err_t
+modlet_write_file_record_response_encode(const modlet_write_file_record_response_t *response,
+                                         u8 *buf, usize cap, usize *len);
+modlet_err_t modlet_write_file_record_response_decode(
+    const u8 *buf, usize len, modlet_write_file_record_response_t *response,
+    modlet_write_file_record_response_subrequest_t *subresponses, usize cap);
+
 /* FC 17 request PDU: read address and quantity, write address and quantity,
    and the write register values. The values pointer is caller-owned and is
    not retained. The read quantity is 1 to 125 registers; the write quantity

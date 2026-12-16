@@ -40,6 +40,7 @@ set(MODLET_SOURCES
   src/pdu_write_multiple.c
   src/pdu_read_write_registers.c
   src/pdu_read_file_record.c
+  src/pdu_write_file_record.c
   src/pdu_device_id.c
   src/pdu_exception.c
 )
@@ -235,6 +236,10 @@ if(BUILD_TESTING)
   add_executable(modlet_test_pdu_read_file_record tests/test_pdu_read_file_record.c)
   target_link_libraries(modlet_test_pdu_read_file_record PRIVATE unity modlet modlet_build_options)
   add_test(NAME pdu_read_file_record COMMAND modlet_test_pdu_read_file_record)
+
+  add_executable(modlet_test_pdu_write_file_record tests/test_pdu_write_file_record.c)
+  target_link_libraries(modlet_test_pdu_write_file_record PRIVATE unity modlet modlet_build_options)
+  add_test(NAME pdu_write_file_record COMMAND modlet_test_pdu_write_file_record)
 
   add_executable(modlet_test_validation tests/test_validation.c)
   target_link_libraries(modlet_test_validation PRIVATE unity modlet modlet_build_options)
