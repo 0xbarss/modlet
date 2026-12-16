@@ -74,6 +74,21 @@ jobs:
               "$file" -- -std=c99 -Iinclude -Isrc -D_POSIX_C_SOURCE=200809L
           done
 
+  gcc-analyzer:
+    name: GCC static analysis (core)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: >
+          cmake -S . -B build/gcc-analyzer
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_C_COMPILER=gcc
+          -DCMAKE_C_FLAGS=-fanalyzer
+      - name: Analyze core library
+        run: cmake --build build/gcc-analyzer --target modlet --parallel
+
   fuzz-smoke:
     name: fuzz smoke
     runs-on: ubuntu-latest

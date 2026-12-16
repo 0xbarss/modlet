@@ -73,11 +73,12 @@ cmake --build build/fuzz --parallel
 
 ## 5. CI Pipeline (`.github/workflows/ci.yml`)
 
-Every push to `main` and pull request runs six CI jobs:
+Every push to `main` and pull request runs seven CI jobs:
 
 1. **`test`**: Matrix of `gcc` and `clang` with `MODLET_SANITIZE` both `OFF` and `ON`.
 2. **`feature-matrix`**: Configures, builds, and runs linked probes for reduced client, server, RTU, and TCP configurations. It also builds the client and server examples in single-transport configurations, including PDU-only builds and rejection of a client with no transport.
 3. **`lint`**: `clang-format --dry-run --Werror` across all C/H sources and `clang-tidy` (`clang-analyzer-*` as errors).
-4. **`fuzz-smoke`**: Builds Clang libFuzzer targets and runs `50,000` iterations per target from seed corpora.
-5. **`coverage`**: Builds with `--coverage -O0` and generates `gcovr` HTML/text reports over `src/`.
-6. **`arm`**: Cross-compiles `libmodlet.a` with `arm-none-eabi-gcc` (`-mcpu=cortex-m0plus -mthumb -Os`) to verify bare-metal portability and code/data footprint.
+4. **`gcc-analyzer`**: Builds the portable core library with GCC's `-fanalyzer`, complementing Clang static analysis while avoiding platform-adapter ownership diagnostics.
+5. **`fuzz-smoke`**: Builds Clang libFuzzer targets and runs `50,000` iterations per target from seed corpora.
+6. **`coverage`**: Builds with `--coverage -O0` and generates `gcovr` HTML/text reports over `src/`.
+7. **`arm`**: Cross-compiles `libmodlet.a` with `arm-none-eabi-gcc` (`-mcpu=cortex-m0plus -mthumb -Os`) to verify bare-metal portability and code/data footprint.
