@@ -108,3 +108,30 @@ This document records the key architectural and protocol decisions in `modlet`, 
 - **Trade-off**: The examples use different recovery policies after malformed framing: serial
   input resumes after discarding the current frame, while TCP framing errors end the connection
   loop because the parser needs reinitialization.
+
+## 15. Role and Transport Feature Selection
+
+- **Decision**: Add independent `MODLET_ENABLE_CLIENT`, `MODLET_ENABLE_SERVER`,
+  `MODLET_ENABLE_RTU`, and `MODLET_ENABLE_TCP` switches, all enabled by default to preserve current
+  builds. CMake options and public compile definitions use the same names; direct-source
+  integrations can set the definitions explicitly and receive the same defaults when omitted.
+  Disabled roles and transports are excluded from the library rather than replaced with runtime
+  stubs. A client build must enable at least one transport; a server-only PDU build may disable
+  both transports.
+- **Source boundaries**: The client and server implementations are separate translation units,
+  so role selection can omit `src/client.c` or `src/server.c`. RTU framing is isolated in
+  `src/rtu.c` and depends on `src/crc16.c`; TCP framing and its stream parser are isolated in
+  `src/tcp.c`. `src/client.c` currently calls both framing implementations and must condition its
+  framing paths on the matching options. PDU codecs remain shared because they are independently
+  public and the server dispatcher in `src/server.c` calls them.
+- **Port boundary**: `src/port_posix.c` combines serial and socket adapters. Transport selection
+  must also prevent the disabled adapter and its platform dependencies from entering
+  `modlet_posix`; split the file or use narrowly scoped compile guards before claiming complete
+  transport exclusion.
+- **Rationale**: The four defaults preserve source and build behavior for existing consumers while
+  allowing applications to remove unused roles and framing protocols independently. Compile-time
+  source exclusion avoids retaining inactive implementations and unresolved references.
+- **Trade-off**: Public declarations and implementation must share one configuration. CMake must
+  propagate its selected values to consumers, and direct-source users must compile the library and
+  its callers with matching definitions. This decision defines the boundary and defaults; the
+  switches and their configuration-matrix validation are not implemented yet.
