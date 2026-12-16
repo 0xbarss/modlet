@@ -36,6 +36,19 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+  feature-matrix:
+    name: reduced-feature build matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+      - name: Build matrix probe
+        run: cmake --build build --target modlet_feature_config_probe --parallel
+      - name: Test configurations
+        run: ctest --test-dir build --output-on-failure -R '^feature_matrix$'
+
   lint:
     name: lint
     runs-on: ubuntu-latest
