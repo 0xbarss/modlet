@@ -88,12 +88,14 @@ All multi-byte integers in PDUs and MBAP headers are **big-endian** (network byt
 - **Response (`2 + byte_count` bytes)**: `[fc (1)] [byte_count (1)] [packed_bits (byte_count)]`
   - `byte_count = (quantity + 7) / 8`.
   - LSB-first packing: coil `start + i` maps to bit `(i % 8)` of byte `i / 8`. Unused trailing bits in the final byte are cleared to `0` on encode and masked on decode.
+  - The server checks capacity for the full response before invoking the read callback.
 
 ### FC `03` (Read Holding Registers) & FC `04` (Read Input Registers)
 
 - **Request (5 bytes)**: `[fc (1)] [start (2)] [quantity (2)]` (`quantity` in `1..125`).
 - **Response (`2 + 2 * quantity` bytes)**: `[fc (1)] [byte_count (1)] [reg_0 (2)] ... [reg_{q-1} (2)]`
   - `byte_count = 2 * quantity`.
+  - The server checks capacity for the full response before invoking the read callback.
 
 ### FC `05` (Write Single Coil) & FC `06` (Write Single Register)
 

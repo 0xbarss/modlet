@@ -12,3 +12,4 @@
 ### Changed
 
 - Documented server unit-address filtering, broadcast handling, and malformed-frame behavior.
+- Validate complete read-response capacity before invoking server read callbacks.

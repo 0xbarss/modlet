@@ -72,6 +72,7 @@ static modlet_err_t process_read_bits(modlet_server_t *server, u8 function,
     modlet_read_bits_request_t decoded;
     modlet_read_bits_response_t response;
     modlet_server_read_bits_fn callback;
+    usize required;
     modlet_err_t status;
 
     status = modlet_read_bits_request_decode(request->data, request->len, &decoded);
@@ -83,7 +84,8 @@ static modlet_err_t process_read_bits(modlet_server_t *server, u8 function,
     if (callback == NULL) {
         return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
     }
-    if (cap < 5u) {
+    required = 2u + modlet_bit_byte_count(decoded.quantity);
+    if (cap < required) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
     }
 
@@ -104,6 +106,7 @@ static modlet_err_t process_read_registers(modlet_server_t *server, u8 function,
     modlet_read_registers_request_t decoded;
     modlet_read_registers_response_t response;
     modlet_server_read_registers_fn callback;
+    usize required;
     modlet_err_t status;
 
     status = modlet_read_registers_request_decode(request->data, request->len, &decoded);
@@ -115,7 +118,8 @@ static modlet_err_t process_read_registers(modlet_server_t *server, u8 function,
     if (callback == NULL) {
         return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
     }
-    if (cap < 5u) {
+    required = 2u + (usize)decoded.quantity * 2u;
+    if (cap < required) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
     }
 
