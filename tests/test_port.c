@@ -549,6 +549,53 @@ static void test_posix_socket_fd(void) {
     modlet_posix_socket_close(&client_socket);
 }
 
+static void test_tcp_connect_timeout(void) {
+    modlet_posix_socket_t socket = {0};
+
+    /* Connect to a closed port on localhost with a short connect timeout.
+       The peer is reachable but not listening, so connect fails quickly.
+       Verifies the connect_timeout_ms field is honoured and no fd leaks. */
+    socket.connect_timeout_ms = 100u;
+    TEST_ASSERT_NOT_EQUAL_INT(MODLET_OK,
+                              modlet_posix_tcp_connect(&socket, "127.0.0.1", 1u));
+    /* No fd leak: socket must not be open after a failed connect. */
+    TEST_ASSERT_EQUAL_INT(0, socket.open);
+}
+
+static void test_tcp_connect_success_with_timeout(void) {
+    modlet_posix_socket_t listener = {0};
+    modlet_posix_socket_t client = {0};
+    u16 port = 0;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_TRUE(port != 0u);
+
+    client.connect_timeout_ms = 5000u;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_connect(&client, "127.0.0.1", port));
+
+    modlet_posix_socket_close(&client);
+    modlet_posix_socket_close(&listener);
+}
+
+static void test_tcp_connect_default_timeout_still_works(void) {
+    modlet_posix_socket_t listener = {0};
+    modlet_posix_socket_t client = {0};
+    u16 port = 0;
+
+    /* Zero connect_timeout_ms means blocking connect (existing behavior). */
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_TRUE(port != 0u);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_connect(&client, "127.0.0.1", port));
+
+    modlet_posix_socket_close(&client);
+    modlet_posix_socket_close(&listener);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_clock_is_monotonic);
@@ -560,6 +607,9 @@ int main(void) {
     RUN_TEST(test_serial_rs485_default_none);
     RUN_TEST(test_posix_serial_fd);
     RUN_TEST(test_posix_socket_fd);
+    RUN_TEST(test_tcp_connect_timeout);
+    RUN_TEST(test_tcp_connect_success_with_timeout);
+    RUN_TEST(test_tcp_connect_default_timeout_still_works);
     RUN_TEST(test_serial_rs485_manual_direction_toggle);
     RUN_TEST(test_guards);
     return UNITY_END();

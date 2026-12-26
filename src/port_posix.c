@@ -27,6 +27,7 @@
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <poll.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/types.h>
@@ -499,13 +500,83 @@ modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *connection, const c
     if (fd < 0) {
         return MODLET_ERR_TRANSPORT;
     }
-    do {
-        result = connect(fd, (struct sockaddr *)&address, sizeof(address));
-    } while (result != 0 && errno == EINTR);
-    if (result != 0) {
-        close(fd);
-        return MODLET_ERR_TRANSPORT;
+
+    if (connection->connect_timeout_ms > 0u) {
+        /* Non-blocking connect with an application-level timeout. Set the
+           socket non-blocking first so connect() returns EINPROGRESS instead
+           of blocking for the OS default timeout. Then poll() with POLLOUT
+           until the connection completes or the configured deadline expires. */
+        if (set_nonblocking(fd) != MODLET_OK) {
+            close(fd);
+            return MODLET_ERR_TRANSPORT;
+        }
+        do {
+            result = connect(fd, (struct sockaddr *)&address, sizeof(address));
+        } while (result != 0 && errno == EINTR);
+        if (result != 0 && errno != EINPROGRESS) {
+            close(fd);
+            return MODLET_ERR_TRANSPORT;
+        }
+
+        if (result != 0) {
+            /* Connection in progress; wait for it to complete. */
+            struct pollfd pfd;
+            u32 deadline;
+            u32 now;
+            int err;
+            socklen_t errlen = sizeof(err);
+
+            memset(&pfd, 0, sizeof(pfd));
+            pfd.fd = fd;
+            pfd.events = POLLOUT;
+
+            deadline = modlet_posix_clock(NULL) + connection->connect_timeout_ms;
+
+            for (;;) {
+                now = modlet_posix_clock(NULL);
+                if ((u32)(deadline - now) == 0u) {
+                    close(fd);
+                    return MODLET_ERR_TIMEOUT;
+                }
+                {
+                    int timeout_ms = (int)(deadline - now);
+                    if (timeout_ms > 1000) {
+                        timeout_ms = 1000;
+                    }
+                    result = poll(&pfd, 1, timeout_ms);
+                }
+                if (result < 0) {
+                    if (errno == EINTR) {
+                        continue;
+                    }
+                    close(fd);
+                    return MODLET_ERR_TRANSPORT;
+                }
+                if (result == 0) {
+                    close(fd);
+                    return MODLET_ERR_TIMEOUT;
+                }
+
+                /* Socket is writable: connect completed. Check SO_ERROR to
+                   distinguish success from failure (e.g. ECONNREFUSED). */
+                if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &errlen) != 0 || err != 0) {
+                    close(fd);
+                    return MODLET_ERR_TRANSPORT;
+                }
+                break;
+            }
+        }
+    } else {
+        /* Blocking connect (default, zero timeout). */
+        do {
+            result = connect(fd, (struct sockaddr *)&address, sizeof(address));
+        } while (result != 0 && errno == EINTR);
+        if (result != 0) {
+            close(fd);
+            return MODLET_ERR_TRANSPORT;
+        }
     }
+
     if (set_nonblocking(fd) != MODLET_OK) {
         close(fd);
         return MODLET_ERR_TRANSPORT;

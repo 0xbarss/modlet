@@ -985,6 +985,10 @@ int modlet_posix_serial_fd(modlet_posix_serial_t *port);
    null. accept and connect block during setup; the resulting transport is
    non-blocking. */
 typedef struct modlet_posix_socket {
+    /* Connect timeout in milliseconds. Zero (default) means blocking connect
+       with no application-level timeout. Set before calling
+       modlet_posix_tcp_connect. */
+    u32 connect_timeout_ms;
     /* Internal socket storage. Callers must not access these fields. */
     int fd;
     int open;
