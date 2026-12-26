@@ -2,8 +2,6 @@
 
 #include "modlet/modlet.h"
 
-#define MODLET_CLIENT_READ_CHUNK 32u
-
 static modlet_err_t fail(modlet_client_t *client, modlet_err_t status) {
     client->state = MODLET_CLIENT_FAILED;
     client->response.data = NULL;
@@ -32,52 +30,55 @@ static int response_matches_function(u8 expected, const modlet_pdu_t *pdu) {
 
 #if MODLET_ENABLE_TCP
 static modlet_err_t poll_tcp(modlet_client_t *client) {
-    u8 chunk[MODLET_CLIENT_READ_CHUNK];
     usize received;
-    usize offset;
-    usize consumed;
+    usize free;
+    usize i;
     modlet_tcp_adu_t adu;
     modlet_err_t status;
 
     for (;;) {
+        /* Compact unconsumed bytes to the front of the parser buffer so the
+           next read can use the full contiguous space at the end. */
+        if (client->rx.tcp.start > 0u) {
+            usize remaining = client->rx.tcp.end - client->rx.tcp.start;
+
+            for (i = 0; i < remaining; i++) {
+                client->rx.tcp.buffer[i] = client->rx.tcp.buffer[client->rx.tcp.start + i];
+            }
+            client->rx.tcp.start = 0;
+            client->rx.tcp.end = remaining;
+        }
+
+        free = sizeof(client->rx.tcp.buffer) - client->rx.tcp.end;
+        if (free == 0u) {
+            return fail(client, MODLET_ERR_MALFORMED);
+        }
+
+        /* Read directly into the parser buffer instead of a temporary stack
+           buffer, so no bytes are lost between reads. */
         received = 0;
-        status = client->transport.read(client->transport.ctx, chunk, sizeof(chunk), &received);
+        status = client->transport.read(client->transport.ctx,
+                                        client->rx.tcp.buffer + client->rx.tcp.end, free,
+                                        &received);
         if (status != MODLET_OK) {
             return fail(client, status);
-        }
-        if (received > sizeof(chunk)) {
-            return fail(client, MODLET_ERR_TRANSPORT);
         }
         if (received == 0u) {
             return MODLET_OK;
         }
+        client->rx.tcp.end += received;
 
-        offset = 0;
-        while (offset < received) {
-            consumed = 0;
-            status = modlet_tcp_parser_feed(&client->rx.tcp, chunk + offset, received - offset,
-                                            &consumed);
+        for (;;) {
+            status = modlet_tcp_parser_next(&client->rx.tcp, &adu);
+            if (status == MODLET_ERR_TRUNCATED) {
+                break;
+            }
             if (status != MODLET_OK) {
                 return fail(client, status);
             }
-            offset += consumed;
-
-            for (;;) {
-                status = modlet_tcp_parser_next(&client->rx.tcp, &adu);
-                if (status == MODLET_ERR_TRUNCATED) {
-                    break;
-                }
-                if (status != MODLET_OK) {
-                    return fail(client, status);
-                }
-                if (adu.transaction_id == client->transaction_id && adu.unit == client->unit &&
-                    response_matches_function(client->request_function, &adu.pdu)) {
-                    return complete(client, &adu.pdu);
-                }
-            }
-
-            if (consumed == 0u) {
-                return fail(client, MODLET_ERR_MALFORMED);
+            if (adu.transaction_id == client->transaction_id && adu.unit == client->unit &&
+                response_matches_function(client->request_function, &adu.pdu)) {
+                return complete(client, &adu.pdu);
             }
         }
     }
