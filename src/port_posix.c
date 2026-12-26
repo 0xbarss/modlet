@@ -21,6 +21,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/types.h>
@@ -306,6 +307,15 @@ static modlet_err_t set_nonblocking(int fd) {
     return MODLET_OK;
 }
 
+static modlet_err_t set_tcp_nodelay(int fd) {
+    int one = 1;
+
+    if (setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one)) != 0) {
+        return MODLET_ERR_TRANSPORT;
+    }
+    return MODLET_OK;
+}
+
 static int fill_address(const char *host, u16 port, int passive, struct sockaddr_in *address) {
     memset(address, 0, sizeof(*address));
     address->sin_family = AF_INET;
@@ -339,7 +349,8 @@ modlet_err_t modlet_posix_tcp_listen(modlet_posix_socket_t *listener, const char
     if (fd < 0) {
         return MODLET_ERR_TRANSPORT;
     }
-    if (setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0 ||
+    if (set_tcp_nodelay(fd) != MODLET_OK ||
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0 ||
         bind(fd, (struct sockaddr *)&address, sizeof(address)) != 0 || listen(fd, 8) != 0) {
         close(fd);
         return MODLET_ERR_TRANSPORT;
@@ -378,6 +389,10 @@ modlet_err_t modlet_posix_tcp_accept(modlet_posix_socket_t *listener,
         close(fd);
         return MODLET_ERR_TRANSPORT;
     }
+    if (set_tcp_nodelay(fd) != MODLET_OK) {
+        close(fd);
+        return MODLET_ERR_TRANSPORT;
+    }
 
     connection->fd = fd;
     connection->open = 1;
@@ -409,6 +424,10 @@ modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *connection, const c
         return MODLET_ERR_TRANSPORT;
     }
     if (set_nonblocking(fd) != MODLET_OK) {
+        close(fd);
+        return MODLET_ERR_TRANSPORT;
+    }
+    if (set_tcp_nodelay(fd) != MODLET_OK) {
         close(fd);
         return MODLET_ERR_TRANSPORT;
     }
