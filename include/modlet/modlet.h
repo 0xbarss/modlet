@@ -31,13 +31,16 @@
 /* CRC-16 mode selection. Nibble-table mode (32-byte table) is the default;
    it is ~2.3x faster than bitwise on x86_64 -O2 while producing identical
    results. Bitwise mode uses no table (0 B) and is available for size- or
-   simplicity-constrained targets. */
+   simplicity-constrained targets. Full-table mode uses a 512-byte (256-entry)
+   table and is the fastest host mode (~431 MB/s on x86_64) at the cost of
+   flash size; prefer nibble or bitwise on embedded targets. */
 #ifndef MODLET_CRC_MODE
 #define MODLET_CRC_MODE MODLET_CRC_MODE_NIBBLE
 #endif
 
 #define MODLET_CRC_MODE_BITWISE 0
 #define MODLET_CRC_MODE_NIBBLE 1
+#define MODLET_CRC_MODE_TABLE 2
 
 #define MODLET_MAX_READ_COILS 2000u
 #define MODLET_MAX_READ_REGISTERS 125u
@@ -748,6 +751,10 @@ u16 modlet_crc16_bitwise(const u8 *data, usize len);
 /* CRC-16/MODBUS using the nibble-table (32-byte table) implementation.
    Always available regardless of MODLET_CRC_MODE. */
 u16 modlet_crc16_nibble(const u8 *data, usize len);
+
+/* CRC-16/MODBUS using the full-table (512-byte table) implementation.
+   Always available regardless of MODLET_CRC_MODE. */
+u16 modlet_crc16_table(const u8 *data, usize len);
 #endif
 
 /* POSIX host ports. These declarations are optional; the core library builds

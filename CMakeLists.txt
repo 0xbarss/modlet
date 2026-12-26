@@ -80,13 +80,13 @@ option(
 set(
   MODLET_CRC_MODE
   "nibble"
-  CACHE STRING "CRC-16 mode: bitwise or nibble (nibble default, 32-byte table)"
+  CACHE STRING "CRC-16 mode: bitwise, nibble (32-byte table), or table (512-byte table)"
 )
 
-set_property(CACHE MODLET_CRC_MODE PROPERTY STRINGS "bitwise" "nibble")
+set_property(CACHE MODLET_CRC_MODE PROPERTY STRINGS "bitwise" "nibble" "table")
 
-if(NOT MODLET_CRC_MODE STREQUAL "bitwise" AND NOT MODLET_CRC_MODE STREQUAL "nibble")
-  message(FATAL_ERROR "Invalid MODLET_CRC_MODE '${MODLET_CRC_MODE}'; must be 'bitwise' or 'nibble'")
+if(NOT MODLET_CRC_MODE STREQUAL "bitwise" AND NOT MODLET_CRC_MODE STREQUAL "nibble" AND NOT MODLET_CRC_MODE STREQUAL "table")
+  message(FATAL_ERROR "Invalid MODLET_CRC_MODE '${MODLET_CRC_MODE}'; must be 'bitwise', 'nibble', or 'table'")
 endif()
 
 set(MODLET_SOURCES
@@ -137,7 +137,9 @@ target_compile_definitions(modlet PUBLIC
   MODLET_ENABLE_DEVICE_ID=$<BOOL:${MODLET_ENABLE_DEVICE_ID}>
 )
 
-if(MODLET_CRC_MODE STREQUAL "nibble")
+if(MODLET_CRC_MODE STREQUAL "table")
+  target_compile_definitions(modlet PUBLIC MODLET_CRC_MODE=2)
+elseif(MODLET_CRC_MODE STREQUAL "nibble")
   target_compile_definitions(modlet PUBLIC MODLET_CRC_MODE=1)
 else()
   target_compile_definitions(modlet PUBLIC MODLET_CRC_MODE=0)
