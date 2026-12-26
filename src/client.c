@@ -218,9 +218,14 @@ modlet_err_t modlet_client_start(modlet_client_t *client, u16 transaction_id,
     client->rx_len = 0;
     client->response.data = NULL;
     client->response.len = 0;
-#if MODLET_ENABLE_TCP
-    modlet_tcp_parser_init(&client->rx.tcp);
-#endif
+    /*
+     * For TCP framing, the parser state (client->rx.tcp) is preserved across
+     * transactions so that any coalesced next-frame bytes remain available to
+     * the following poll. The parser is (re)initialized by modlet_client_init
+     * when a new connection is started and reset after a framing error; it must
+     * not be reset here, or buffered bytes from a previous transaction would
+     * be discarded.
+     */
     client->started_ms = client->clock(client->clock_ctx);
     client->state = MODLET_CLIENT_SENDING;
     return MODLET_OK;
