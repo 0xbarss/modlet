@@ -53,8 +53,11 @@ static modlet_err_t poll_tcp(modlet_client_t *client) {
     usize received;
     usize free;
     usize i;
+    usize bytes_read;        /* total bytes read in this poll_tcp invocation */
     modlet_tcp_adu_t adu;
     modlet_err_t status;
+
+    bytes_read = 0u;
 
     for (;;) {
         /* Compact unconsumed bytes to the front of the parser buffer so the
@@ -69,9 +72,18 @@ static modlet_err_t poll_tcp(modlet_client_t *client) {
             client->rx.tcp.end = remaining;
         }
 
+        /* Bound the total bytes read per poll_tcp call so that continuous
+           non-matching traffic cannot spin the loop indefinitely and starve
+           the caller's event loop. Cap the read to the remaining allowance. */
+        if (bytes_read >= MODLET_CLIENT_TCP_READ_BOUND) {
+            return fail(client, MODLET_ERR_TIMEOUT);
+        }
         free = sizeof(client->rx.tcp.buffer) - client->rx.tcp.end;
         if (free == 0u) {
             return fail(client, MODLET_ERR_MALFORMED);
+        }
+        if (free > MODLET_CLIENT_TCP_READ_BOUND - bytes_read) {
+            free = MODLET_CLIENT_TCP_READ_BOUND - bytes_read;
         }
 
         /* Read directly into the parser buffer instead of a temporary stack
@@ -86,6 +98,7 @@ static modlet_err_t poll_tcp(modlet_client_t *client) {
         if (received == 0u) {
             return MODLET_OK;
         }
+        bytes_read += received;
         client->rx.tcp.end += received;
 
         for (;;) {

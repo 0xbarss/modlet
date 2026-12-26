@@ -4,7 +4,7 @@
 void setUp(void) {}
 void tearDown(void) {}
 
-#define FAKE_CAP 512u
+#define FAKE_CAP 2048u
 
 typedef struct fake {
     u8 rx[FAKE_CAP];
@@ -605,6 +605,40 @@ static void test_tcp_wrong_unit_and_function_are_discarded(void) {
 }
 #endif
 
+#if MODLET_ENABLE_TCP
+static void test_tcp_continuous_non_matching_traffic_hits_read_bound(void) {
+    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const u8 response_pdu[] = {0x03, 0x02, 0x11, 0x22};
+    const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
+    modlet_client_t client;
+    modlet_pdu_t response;
+    fake_t fake = {0};
+    u8 frame[MODLET_MAX_TCP_ADU];
+    usize frame_len;
+    usize i;
+
+    /* Build a valid frame whose transaction ID never matches the client's, so
+       every parsed ADU is discarded and poll_tcp keeps reading until the read
+       bound is reached. */
+    frame_len =
+        make_tcp_frame(0x9999, 0x11, response_pdu, sizeof(response_pdu), frame, sizeof(frame));
+
+    /* 100 frames of 11 bytes = 1100 bytes > MODLET_CLIENT_TCP_READ_BOUND (1040). */
+    for (i = 0; i < 100u; i++) {
+        TEST_ASSERT_TRUE(fake.rx_len + frame_len <= sizeof(fake.rx));
+        fake_append(&fake, frame, frame_len);
+    }
+    init_client(&client, &fake, MODLET_CLIENT_TCP, 0x11, 0u);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x1111, &request));
+    /* Continuous non-matching traffic is bounded: poll_tcp stops reading and
+       reports the limit as a timeout instead of spinning indefinitely. */
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_TIMEOUT, modlet_client_poll(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_FAILED, modlet_client_state(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_STATE, modlet_client_response(&client, &response));
+}
+#endif
+
 static void test_rtu_wrong_function_is_ignored(void) {
     const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     const u8 wrong_pdu[] = {0x04, 0x02, 0xAA, 0xBB};
@@ -1082,6 +1116,7 @@ int main(void) {
     RUN_TEST(test_client_instance_isolation);
     RUN_TEST(test_tcp_wrong_transaction_id_is_discarded);
     RUN_TEST(test_tcp_wrong_unit_and_function_are_discarded);
+    RUN_TEST(test_tcp_continuous_non_matching_traffic_hits_read_bound);
     RUN_TEST(test_tcp_exception_response);
     RUN_TEST(test_tcp_timeout_and_restart);
     RUN_TEST(test_timeout_covers_sending_and_wraparound);

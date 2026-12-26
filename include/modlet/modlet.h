@@ -28,6 +28,12 @@
 #define MODLET_MAX_TCP_ADU 260u
 #define MODLET_MAX_RTU_UNIT 247u
 
+/* Maximum bytes the TCP client reads in a single modlet_client_poll() call.
+ * Bounds the poll_tcp read loop so a peer sending continuous non-matching
+ * traffic cannot spin indefinitely and starve the caller's event loop. When
+ * the bound is reached, poll_tcp returns MODLET_ERR_TIMEOUT. */
+#define MODLET_CLIENT_TCP_READ_BOUND (MODLET_MAX_TCP_ADU * 4u)
+
 /* CRC-16 mode selection. Nibble-table mode (32-byte table) is the default;
    it is ~2.3x faster than bitwise on x86_64 -O2 while producing identical
    results. Bitwise mode uses no table (0 B) and is available for size- or
