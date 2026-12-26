@@ -372,6 +372,7 @@ static int expect_exception(modlet_client_t *client, u8 function, u16 start, u16
     return 0;
 }
 
+#if MODLET_ENABLE_DEVICE_ID
 static int read_device_id(modlet_client_t *client, u8 read_code, u8 object_id,
                           const u8 *expected_ids, u8 expected_count) {
     u8 req_buf[8];
@@ -432,6 +433,7 @@ static int read_device_id(modlet_client_t *client, u8 read_code, u8 object_id,
            (unsigned)object_id, (unsigned)expected_count);
     return 0;
 }
+#endif
 
 static int read_file_record(modlet_client_t *client, u16 file_number, u16 record_number,
                             u16 record_length, const u16 *expected) {
@@ -591,6 +593,7 @@ static int run_client_suite(modlet_client_t *client) {
             return 1;
         }
     }
+#if MODLET_ENABLE_DEVICE_ID
     if (read_device_id(client, MODLET_DEVID_BASIC, MODLET_DEVID_VENDOR_NAME, basic_ids, 3u) ||
         read_device_id(client, MODLET_DEVID_REGULAR, MODLET_DEVID_VENDOR_NAME, regular_ids, 7u) ||
         read_device_id(client, MODLET_DEVID_SPECIFIC, MODLET_DEVID_PRODUCT_NAME, specific_ids,
@@ -598,6 +601,7 @@ static int run_client_suite(modlet_client_t *client) {
         read_device_id(client, MODLET_DEVID_EXTENDED, MODLET_DEVID_VENDOR_NAME, regular_ids, 7u)) {
         return 1;
     }
+#endif
     return expect_exception(client, MODLET_FC_READ_HOLDING_REGISTERS, 1000u, 1u, 2u);
 }
 

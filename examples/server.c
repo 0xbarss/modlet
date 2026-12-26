@@ -23,6 +23,7 @@ typedef struct demo_data {
     u16 file_records[DEMO_POINTS];
 } demo_data_t;
 
+#if MODLET_ENABLE_DEVICE_ID
 static const u8 demo_vendor[] = "modlet";
 static const u8 demo_product[] = "modlet-demo";
 static const u8 demo_revision[] = "0.2.0";
@@ -42,6 +43,7 @@ static const modlet_device_id_object_t demo_device_objects[] = {
 static const modlet_device_id_t demo_device_id = {
     demo_device_objects, (u8)(sizeof(demo_device_objects) / sizeof(demo_device_objects[0])),
     MODLET_DEVID_EXTENDED};
+#endif
 
 static void sleep_ms(long ms) {
     struct timespec ts;
@@ -212,7 +214,9 @@ static modlet_err_t server_init(modlet_server_t *server, demo_data_t *data) {
     callbacks.read_file_record = read_file_record;
     callbacks.write_file_record = write_file_record;
 #endif
+#if MODLET_ENABLE_DEVICE_ID
     callbacks.device_id = &demo_device_id;
+#endif
     return modlet_server_init(server, &callbacks);
 }
 

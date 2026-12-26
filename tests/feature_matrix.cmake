@@ -1,6 +1,9 @@
-function(check_configuration name client server rtu tcp filerecords)
+function(check_configuration name client server rtu tcp filerecords deviceid)
   if(NOT filerecords)
     set(filerecords ON)
+  endif()
+  if(NOT deviceid)
+    set(deviceid ON)
   endif()
   set(binary_dir "${MODLET_MATRIX_BINARY_DIR}/${name}")
   execute_process(
@@ -13,6 +16,7 @@ function(check_configuration name client server rtu tcp filerecords)
       "-DMODLET_ENABLE_RTU=${rtu}"
       "-DMODLET_ENABLE_TCP=${tcp}"
       "-DMODLET_ENABLE_FILE_RECORDS=${filerecords}"
+      "-DMODLET_ENABLE_DEVICE_ID=${deviceid}"
       -DBUILD_TESTING=ON
       -DMODLET_FEATURE_MATRIX_CHILD=ON
     RESULT_VARIABLE configure_result
@@ -46,15 +50,16 @@ function(check_configuration name client server rtu tcp filerecords)
   endif()
 endfunction()
 
-check_configuration(client_rtu ON OFF ON OFF ON modlet_example_client)
-check_configuration(client_tcp ON OFF OFF ON ON modlet_example_client)
-check_configuration(server_rtu OFF ON ON OFF ON modlet_example_server)
-check_configuration(server_tcp OFF ON OFF ON ON modlet_example_server)
-check_configuration(rtu_only OFF OFF ON OFF ON)
-check_configuration(tcp_only OFF OFF OFF ON ON)
-check_configuration(server_pdu_only OFF ON OFF OFF ON)
-check_configuration(pdu_only OFF OFF OFF OFF ON)
-check_configuration(server_no_file_records OFF ON OFF OFF OFF)
+check_configuration(client_rtu ON OFF ON OFF ON ON modlet_example_client)
+check_configuration(client_tcp ON OFF OFF ON ON ON modlet_example_client)
+check_configuration(server_rtu OFF ON ON OFF ON ON modlet_example_server)
+check_configuration(server_tcp OFF ON OFF ON ON ON modlet_example_server)
+check_configuration(rtu_only OFF OFF ON OFF ON ON)
+check_configuration(tcp_only OFF OFF OFF ON ON ON)
+check_configuration(server_pdu_only OFF ON OFF OFF ON ON)
+check_configuration(pdu_only OFF OFF OFF OFF ON ON)
+check_configuration(server_no_file_records OFF ON OFF OFF OFF ON)
+check_configuration(server_no_device_id OFF ON OFF OFF ON OFF)
 
 set(invalid_dir "${MODLET_MATRIX_BINARY_DIR}/client_without_transport")
 execute_process(

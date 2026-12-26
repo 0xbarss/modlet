@@ -401,6 +401,7 @@ static int write_file_record(modlet_client_t *client, u16 file_number, u16 recor
 }
 #endif
 
+#if MODLET_ENABLE_DEVICE_ID
 static int read_device_id(modlet_client_t *client, u8 read_code, u8 object_id) {
     u8 req_buf[8];
     usize req_len = 0;
@@ -440,6 +441,7 @@ static int read_device_id(modlet_client_t *client, u8 read_code, u8 object_id) {
     }
     return 0;
 }
+#endif
 
 static int run_suite(modlet_client_t *client) {
     static const u16 written_registers[3] = {0xAAAAu, 0xBBBBu, 0xCCCCu};
@@ -466,12 +468,14 @@ static int run_suite(modlet_client_t *client) {
         read_write_registers(client, 0u, 4u, 2u, 2u, written_registers)) {
         return 1;
     }
+#if MODLET_ENABLE_DEVICE_ID
     if (read_device_id(client, MODLET_DEVID_BASIC, MODLET_DEVID_VENDOR_NAME) ||
         read_device_id(client, MODLET_DEVID_REGULAR, MODLET_DEVID_VENDOR_NAME) ||
         read_device_id(client, MODLET_DEVID_SPECIFIC, MODLET_DEVID_PRODUCT_NAME) ||
         read_device_id(client, MODLET_DEVID_EXTENDED, MODLET_DEVID_VENDOR_NAME)) {
         return 1;
     }
+#endif
     if (read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 5u) ||
         read_bits(client, MODLET_FC_READ_COILS, 0u, 8u)) {
         return 1;

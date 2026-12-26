@@ -884,6 +884,7 @@ static void test_mask_write_register_callback_errors(void) {
     TEST_ASSERT_EQUAL_HEX16(0x1234u, app.value);
 }
 
+#if MODLET_ENABLE_DEVICE_ID
 static const u8 dev_vendor[] = {'m', 'o', 'd', 'l', 'e', 't'};
 static const u8 dev_product[] = {'m', 'o', 'd', 'l', 'e', 't', '-', 'i', 'o'};
 static const u8 dev_revision[] = {'0', '.', '2', '.', '0'};
@@ -1202,6 +1203,7 @@ static void test_read_device_id_small_buffer(void) {
                           modlet_server_process(&server, &request, output, 14u, &len));
     TEST_ASSERT_EQUAL_HEX8(0, output[0]);
 }
+#endif
 
 static void test_guards(void) {
     modlet_server_callbacks_t callbacks = {0};
@@ -1276,6 +1278,7 @@ int main(void) {
     RUN_TEST(test_mask_write_register_requires_both_callbacks);
     RUN_TEST(test_mask_write_register_small_buffer_skips_callbacks);
     RUN_TEST(test_mask_write_register_callback_errors);
+#if MODLET_ENABLE_DEVICE_ID
     RUN_TEST(test_read_device_id_basic);
     RUN_TEST(test_read_device_id_regular_and_extended);
     RUN_TEST(test_read_device_id_specific);
@@ -1288,6 +1291,7 @@ int main(void) {
     RUN_TEST(test_read_device_id_invalid_table);
     RUN_TEST(test_read_device_id_request_errors);
     RUN_TEST(test_read_device_id_small_buffer);
+#endif
     RUN_TEST(test_guards);
     return UNITY_END();
 }

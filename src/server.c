@@ -430,6 +430,7 @@ static modlet_err_t process_write_file_record(modlet_server_t *server, u8 functi
 }
 #endif
 
+#if MODLET_ENABLE_DEVICE_ID
 static int device_id_table_valid(const modlet_device_id_t *device_id) {
     u8 previous_id = 0u;
     u8 i;
@@ -455,7 +456,9 @@ static int device_id_table_valid(const modlet_device_id_t *device_id) {
     }
     return 1;
 }
+#endif
 
+#if MODLET_ENABLE_DEVICE_ID
 static modlet_err_t process_read_device_id(modlet_server_t *server, u8 function,
                                            const modlet_pdu_t *request, u8 *buf, usize cap,
                                            usize *len) {
@@ -565,6 +568,7 @@ static modlet_err_t process_read_device_id(modlet_server_t *server, u8 function,
     response.objects = &objects[start];
     return modlet_read_device_id_response_encode(&response, buf, cap, len);
 }
+#endif
 
 modlet_err_t modlet_server_init(modlet_server_t *server,
                                 const modlet_server_callbacks_t *callbacks) {
@@ -622,8 +626,10 @@ modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *
 #endif
     case MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS:
         return process_read_write_registers(server, function, request, buf, cap, len);
+#if MODLET_ENABLE_DEVICE_ID
     case MODLET_FC_READ_DEVICE_IDENTIFICATION:
         return process_read_device_id(server, function, request, buf, cap, len);
+#endif
     default:
         return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
     }

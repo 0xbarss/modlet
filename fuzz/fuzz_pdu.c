@@ -311,6 +311,7 @@ static void fuzz_write_file_record(const u8 *data, usize len) {
                                                    MODLET_MAX_FC15_RECORDS);
 }
 
+#if MODLET_ENABLE_DEVICE_ID
 static void fuzz_device_id(const u8 *data, usize len) {
     modlet_read_device_id_request_t request;
     modlet_read_device_id_response_t response;
@@ -335,6 +336,7 @@ static void fuzz_device_id(const u8 *data, usize len) {
     }
     (void)modlet_read_device_id_response_decode(data, len, &response, objects, 8u);
 }
+#endif
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     modlet_server_callbacks_t callbacks;
@@ -402,9 +404,11 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     case MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS:
         fuzz_read_write_registers(data, (usize)size);
         break;
+#if MODLET_ENABLE_DEVICE_ID
     case MODLET_FC_READ_DEVICE_IDENTIFICATION:
         fuzz_device_id(data, (usize)size);
         break;
+#endif
     default:
         break;
     }

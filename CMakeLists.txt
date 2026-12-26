@@ -71,6 +71,12 @@ option(
   ON
 )
 
+option(
+  MODLET_ENABLE_DEVICE_ID
+  "Build FC 2B/0E device-identification codec and server dispatch"
+  ON
+)
+
 set(MODLET_SOURCES
   src/cursor.c
   src/validate.c
@@ -80,9 +86,12 @@ set(MODLET_SOURCES
   src/pdu_mask_write_register.c
   src/pdu_write_multiple.c
   src/pdu_read_write_registers.c
-  src/pdu_device_id.c
   src/pdu_exception.c
 )
+
+if(MODLET_ENABLE_DEVICE_ID)
+  list(APPEND MODLET_SOURCES src/pdu_device_id.c)
+endif()
 
 if(MODLET_ENABLE_FILE_RECORDS)
   list(APPEND MODLET_SOURCES src/pdu_read_file_record.c src/pdu_write_file_record.c)
@@ -113,6 +122,7 @@ target_compile_definitions(modlet PUBLIC
   MODLET_ENABLE_RTU=$<BOOL:${MODLET_ENABLE_RTU}>
   MODLET_ENABLE_TCP=$<BOOL:${MODLET_ENABLE_TCP}>
   MODLET_ENABLE_FILE_RECORDS=$<BOOL:${MODLET_ENABLE_FILE_RECORDS}>
+  MODLET_ENABLE_DEVICE_ID=$<BOOL:${MODLET_ENABLE_DEVICE_ID}>
 )
 target_link_libraries(modlet PRIVATE $<BUILD_INTERFACE:modlet_build_options>)
 
@@ -149,6 +159,7 @@ if(MODLET_FUZZ)
     MODLET_ENABLE_SERVER=$<BOOL:${MODLET_ENABLE_SERVER}>
     MODLET_ENABLE_RTU=$<BOOL:${MODLET_ENABLE_RTU}>
     MODLET_ENABLE_TCP=$<BOOL:${MODLET_ENABLE_TCP}>
+    MODLET_ENABLE_DEVICE_ID=$<BOOL:${MODLET_ENABLE_DEVICE_ID}>
   )
   target_link_libraries(modlet_fuzz_support PRIVATE modlet_build_options)
   target_compile_options(modlet_fuzz_support PRIVATE ${MODLET_FUZZ_FLAGS})
@@ -349,12 +360,14 @@ if(BUILD_TESTING)
     COMMAND modlet_test_pdu_read_write_registers
   )
 
-  add_executable(modlet_test_pdu_device_id tests/test_pdu_device_id.c)
-  target_link_libraries(
-    modlet_test_pdu_device_id
-    PRIVATE unity modlet modlet_build_options
-  )
-  add_test(NAME pdu_device_id COMMAND modlet_test_pdu_device_id)
+  if(MODLET_ENABLE_DEVICE_ID)
+    add_executable(modlet_test_pdu_device_id tests/test_pdu_device_id.c)
+    target_link_libraries(
+      modlet_test_pdu_device_id
+      PRIVATE unity modlet modlet_build_options
+    )
+    add_test(NAME pdu_device_id COMMAND modlet_test_pdu_device_id)
+  endif()
 
   if(MODLET_ENABLE_FILE_RECORDS)
     add_executable(
@@ -438,7 +451,7 @@ if(BUILD_TESTING)
     )
     add_test(NAME port COMMAND modlet_test_port)
 
-    if(MODLET_ENABLE_FILE_RECORDS)
+    if(MODLET_ENABLE_FILE_RECORDS AND MODLET_ENABLE_DEVICE_ID)
       add_executable(modlet_interop interop/modlet_interop.c)
       target_link_libraries(
         modlet_interop

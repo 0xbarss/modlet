@@ -237,6 +237,18 @@ cmake --build build/norecords --parallel
 When OFF, FC 14 and FC 15 requests return exception 01 (illegal function), and the
 file-record codec translation units are not compiled.
 
+FC 2B/0E device-identification handling is enabled by default via
+`MODLET_ENABLE_DEVICE_ID=ON`. Disable it to omit device-identification handling from
+size-constrained builds:
+
+```sh
+cmake -S . -B build/nodeviceid -DCMAKE_BUILD_TYPE=Release -DMODLET_ENABLE_DEVICE_ID=OFF
+cmake --build build/nodeviceid --parallel
+```
+
+When OFF, FC 2B requests return exception 01 (illegal function), and the device-ID
+codec translation unit is not compiled.
+
 Sanitizer build:
 
 ```sh
