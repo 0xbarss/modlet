@@ -763,6 +763,115 @@ modlet_client_state_t modlet_client_state(const modlet_client_t *client);
    a PDU with MODLET_EXCEPTION_FLAG set in its function byte. Returns
    MODLET_ERR_STATE unless the client is COMPLETE. */
 modlet_err_t modlet_client_response(const modlet_client_t *client, modlet_pdu_t *response);
+
+/* --- Typed client request helpers -------------------------------------- */
+
+/* Build an FC 03 (read holding registers) request PDU. The function code is
+   set automatically; the caller supplies start address and quantity. */
+modlet_err_t modlet_client_read_holding_registers_build(u16 start, u16 quantity,
+                                                        u8 *buf, usize cap, usize *len);
+
+/* Validate and decode an FC 03 response PDU. Checks that the response function
+   code matches, quantity matches, and decodes the register values. Returns
+   MODLET_ERR_EXCEPTION for exception responses. The starting address is not
+   echoed in FC 03 responses and cannot be validated here. */
+modlet_err_t modlet_client_read_holding_registers_validate(
+    const modlet_pdu_t *response, u16 expected_quantity,
+    u16 *registers, usize cap);
+
+/* Build an FC 04 (read input registers) request PDU. */
+modlet_err_t modlet_client_read_input_registers_build(u16 start, u16 quantity,
+                                                      u8 *buf, usize cap, usize *len);
+
+/* Validate and decode an FC 04 response PDU. The starting address is not
+   echoed in FC 04 responses and cannot be validated here. */
+modlet_err_t modlet_client_read_input_registers_validate(
+    const modlet_pdu_t *response, u16 expected_quantity,
+    u16 *registers, usize cap);
+
+/* Build an FC 01 (read coils) request PDU. */
+modlet_err_t modlet_client_read_coils_build(u16 start, u16 quantity,
+                                            u8 *buf, usize cap, usize *len);
+
+/* Validate and decode an FC 01 response PDU. The bits buffer holds packed
+   coil values (one bit per coil, LSB first). The starting address is not
+   echoed in FC 01 responses and cannot be validated here. */
+modlet_err_t modlet_client_read_coils_validate(const modlet_pdu_t *response,
+                                                u16 expected_quantity,
+                                                u8 *bits, usize cap);
+
+/* Build an FC 02 (read discrete inputs) request PDU. */
+modlet_err_t modlet_client_read_discrete_inputs_build(u16 start, u16 quantity,
+                                                       u8 *buf, usize cap, usize *len);
+
+/* Validate and decode an FC 02 response PDU. The bits buffer holds packed
+   discrete input values (one bit per input, LSB first). The starting address is
+   not echoed in FC 02 responses and cannot be validated here. */
+modlet_err_t modlet_client_read_discrete_inputs_validate(const modlet_pdu_t *response,
+                                                          u16 expected_quantity,
+                                                          u8 *bits, usize cap);
+
+/* Build an FC 05 (write single coil) request PDU. value must be MODLET_COIL_OFF
+   or MODLET_COIL_ON. */
+modlet_err_t modlet_client_write_single_coil_build(u16 address, u16 value,
+                                                    u8 *buf, usize cap, usize *len);
+
+/* Validate and decode an FC 05 response PDU. Checks that address and value are
+   echoed back correctly. */
+modlet_err_t modlet_client_write_single_coil_validate(const modlet_pdu_t *response,
+                                                        u16 expected_address, u16 expected_value);
+
+/* Build an FC 06 (write single register) request PDU. */
+modlet_err_t modlet_client_write_single_register_build(u16 address, u16 value,
+                                                        u8 *buf, usize cap, usize *len);
+
+/* Validate and decode an FC 06 response PDU. Checks that address and value are
+   echoed back correctly. */
+modlet_err_t modlet_client_write_single_register_validate(const modlet_pdu_t *response,
+                                                            u16 expected_address, u16 expected_value);
+
+/* Build an FC 0F (write multiple coils) request PDU. values holds packed coil
+   values (one bit per coil, LSB first). */
+modlet_err_t modlet_client_write_multiple_coils_build(u16 start, u16 quantity,
+                                                       const u8 *values,
+                                                       u8 *buf, usize cap, usize *len);
+
+/* Validate and decode an FC 0F response PDU. Checks that start and quantity are
+   echoed back correctly. */
+modlet_err_t modlet_client_write_multiple_coils_validate(const modlet_pdu_t *response,
+                                                          u16 expected_start, u16 expected_quantity);
+
+/* Build an FC 10 (write multiple registers) request PDU. */
+modlet_err_t modlet_client_write_multiple_registers_build(u16 start, u16 quantity,
+                                                           const u16 *values,
+                                                           u8 *buf, usize cap, usize *len);
+
+/* Validate and decode an FC 10 response PDU. Checks that start and quantity are
+   echoed back correctly. */
+modlet_err_t modlet_client_write_multiple_registers_validate(const modlet_pdu_t *response,
+                                                              u16 expected_start, u16 expected_quantity);
+
+/* Build an FC 16 (mask write register) request PDU. */
+modlet_err_t modlet_client_mask_write_register_build(u16 address, u16 and_mask, u16 or_mask,
+                                                      u8 *buf, usize cap, usize *len);
+
+/* Validate and decode an FC 16 response PDU. Checks that address, AND mask, and
+   OR mask are echoed back correctly. */
+modlet_err_t modlet_client_mask_write_register_validate(const modlet_pdu_t *response,
+                                                         u16 expected_address, u16 expected_and_mask,
+                                                         u16 expected_or_mask);
+
+/* Build an FC 17 (read/write multiple registers) request PDU. */
+modlet_err_t modlet_client_read_write_registers_build(u16 read_start, u16 read_quantity,
+                                                       u16 write_start, u16 write_quantity,
+                                                       const u16 *values,
+                                                       u8 *buf, usize cap, usize *len);
+
+/* Validate and decode an FC 17 response PDU. Checks that read quantity matches
+   and decodes the read register values. */
+modlet_err_t modlet_client_read_write_registers_validate(const modlet_pdu_t *response,
+                                                          u16 expected_read_quantity,
+                                                          u16 *registers, usize cap);
 #endif
 
 #if MODLET_ENABLE_RTU

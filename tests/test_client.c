@@ -678,6 +678,281 @@ static void test_rtu_broadcast_read_rejected(void) {
 }
 
 #if MODLET_ENABLE_TCP && MODLET_ENABLE_RTU
+#if MODLET_ENABLE_CLIENT
+static void test_typed_read_holding_registers_build_and_validate(void) {
+    u8 req_buf[8];
+    usize req_len = 0;
+    u8 resp_pdu[] = {0x03, 0x04, 0x12, 0x34, 0xAB, 0xCD};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+    u16 registers[4];
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_client_read_holding_registers_build(0x0010u, 2u,
+                                                                      req_buf, sizeof(req_buf), &req_len));
+    TEST_ASSERT_EQUAL_INT(5, (int)req_len);
+    TEST_ASSERT_EQUAL_HEX8(0x03u, req_buf[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, req_buf[1]);
+    TEST_ASSERT_EQUAL_HEX8(0x10u, req_buf[2]);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, req_buf[3]);
+    TEST_ASSERT_EQUAL_HEX8(0x02u, req_buf[4]);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_client_read_holding_registers_validate(&response, 2u,
+                                                                        registers, 4u));
+    TEST_ASSERT_EQUAL_HEX16(0x1234, registers[0]);
+    TEST_ASSERT_EQUAL_HEX16(0xABCD, registers[1]);
+}
+
+static void test_typed_read_holding_registers_wrong_quantity(void) {
+    u8 resp_pdu[] = {0x03, 0x02, 0x12, 0x34};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+    u16 registers[4];
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                          modlet_client_read_holding_registers_validate(&response, 3u,
+                                                                        registers, 4u));
+}
+
+static void test_typed_read_holding_registers_exception(void) {
+    u8 resp_pdu[] = {0x83, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+    u16 registers[4];
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_EXCEPTION,
+                          modlet_client_read_holding_registers_validate(&response, 1u,
+                                                                        registers, 4u));
+}
+
+static void test_typed_read_coils_build_and_validate(void) {
+    u8 req_buf[8];
+    usize req_len = 0;
+    u8 resp_pdu[] = {0x01, 0x01, 0x05};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+    u8 bits[8];
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_client_read_coils_build(0x0000u, 8u,
+                                                          req_buf, sizeof(req_buf), &req_len));
+    TEST_ASSERT_EQUAL_INT(5, (int)req_len);
+    TEST_ASSERT_EQUAL_HEX8(0x01u, req_buf[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, req_buf[1]);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, req_buf[2]);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, req_buf[3]);
+    TEST_ASSERT_EQUAL_HEX8(0x08u, req_buf[4]);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_client_read_coils_validate(&response, 8u, bits, 8u));
+    TEST_ASSERT_EQUAL_HEX8(0x05u, bits[0]);
+}
+
+static void test_typed_read_coils_wrong_quantity(void) {
+    u8 resp_pdu[] = {0x01, 0x01, 0x05};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+    u8 bits[8];
+
+    /* Response has byte_count=1 (fits up to 8 coils); expecting 16 needs 2 bytes. */
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_MALFORMED,
+                          modlet_client_read_coils_validate(&response, 16u, bits, 8u));
+}
+
+static void test_typed_read_coils_exception(void) {
+    u8 resp_pdu[] = {0x81, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+    u8 bits[8];
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_EXCEPTION,
+                          modlet_client_read_coils_validate(&response, 8u, bits, 8u));
+}
+
+static void test_typed_write_single_register_build_and_validate(void) {
+    u8 req_buf[8];
+    usize req_len = 0;
+    u8 resp_pdu[] = {0x06, 0x00, 0x20, 0x12, 0x34};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_client_write_single_register_build(0x0020u, 0x1234u,
+                                                                     req_buf, sizeof(req_buf), &req_len));
+    TEST_ASSERT_EQUAL_INT(5, (int)req_len);
+    TEST_ASSERT_EQUAL_HEX8(0x06u, req_buf[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, req_buf[1]);
+    TEST_ASSERT_EQUAL_HEX8(0x20u, req_buf[2]);
+    TEST_ASSERT_EQUAL_HEX8(0x12u, req_buf[3]);
+    TEST_ASSERT_EQUAL_HEX8(0x34u, req_buf[4]);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_client_write_single_register_validate(&response, 0x0020u, 0x1234u));
+}
+
+static void test_typed_write_single_register_wrong_address(void) {
+    u8 resp_pdu[] = {0x06, 0x00, 0x20, 0x12, 0x34};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                          modlet_client_write_single_register_validate(&response, 0x0030u, 0x1234u));
+}
+
+static void test_typed_write_single_register_wrong_value(void) {
+    u8 resp_pdu[] = {0x06, 0x00, 0x20, 0x12, 0x34};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                          modlet_client_write_single_register_validate(&response, 0x0020u, 0x5678u));
+}
+
+static void test_typed_write_single_register_exception(void) {
+    u8 resp_pdu[] = {0x86, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_EXCEPTION,
+                          modlet_client_write_single_register_validate(&response, 0x0020u, 0x1234u));
+}
+
+static void test_typed_write_multiple_registers_build_and_validate(void) {
+    static const u16 values[3] = {0x1111u, 0x2222u, 0x3333u};
+    u8 req_buf[MODLET_MAX_PDU];
+    usize req_len = 0;
+    u8 resp_pdu[] = {0x10, 0x00, 0x02, 0x00, 0x03};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_client_write_multiple_registers_build(0x0002u, 3u, values,
+                                                                        req_buf, sizeof(req_buf), &req_len));
+    TEST_ASSERT_EQUAL_INT(12, (int)req_len);
+    TEST_ASSERT_EQUAL_HEX8(0x10u, req_buf[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, req_buf[1]);
+    TEST_ASSERT_EQUAL_HEX8(0x02u, req_buf[2]);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, req_buf[3]);
+    TEST_ASSERT_EQUAL_HEX8(0x03u, req_buf[4]);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_client_write_multiple_registers_validate(&response, 0x0002u, 3u));
+}
+
+static void test_typed_write_multiple_registers_wrong_start(void) {
+    u8 resp_pdu[] = {0x10, 0x00, 0x02, 0x00, 0x03};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                          modlet_client_write_multiple_registers_validate(&response, 0x0003u, 3u));
+}
+
+static void test_typed_write_multiple_registers_exception(void) {
+    u8 resp_pdu[] = {0x90, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_EXCEPTION,
+                          modlet_client_write_multiple_registers_validate(&response, 0x0002u, 3u));
+}
+
+static void test_typed_mask_write_register_build_and_validate(void) {
+    u8 req_buf[8];
+    usize req_len = 0;
+    u8 resp_pdu[] = {0x16, 0x00, 0x0A, 0xFF, 0x00, 0x00, 0x56};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_client_mask_write_register_build(0x000Au, 0xFF00u, 0x0056u,
+                                                                   req_buf, sizeof(req_buf), &req_len));
+    TEST_ASSERT_EQUAL_INT(7, (int)req_len);
+    TEST_ASSERT_EQUAL_HEX8(0x16u, req_buf[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, req_buf[1]);
+    TEST_ASSERT_EQUAL_HEX8(0x0Au, req_buf[2]);
+    TEST_ASSERT_EQUAL_HEX8(0xFFu, req_buf[3]);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, req_buf[4]);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, req_buf[5]);
+    TEST_ASSERT_EQUAL_HEX8(0x56u, req_buf[6]);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_client_mask_write_register_validate(&response, 0x000Au, 0xFF00u, 0x0056u));
+}
+
+static void test_typed_mask_write_register_wrong_and_mask(void) {
+    u8 resp_pdu[] = {0x16, 0x00, 0x0A, 0xFF, 0x00, 0x00, 0x56};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                          modlet_client_mask_write_register_validate(&response, 0x000Au, 0x00FFu, 0x0056u));
+}
+
+static void test_typed_mask_write_register_exception(void) {
+    u8 resp_pdu[] = {0x96, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_EXCEPTION,
+                          modlet_client_mask_write_register_validate(&response, 0x000Au, 0xFF00u, 0x0056u));
+}
+
+static void test_typed_read_write_registers_build_and_validate(void) {
+    static const u16 values[2] = {0xAAAAu, 0xBBBBu};
+    u8 req_buf[MODLET_MAX_PDU];
+    usize req_len = 0;
+    u8 resp_pdu[] = {0x17, 0x08, 0x11, 0x11, 0x22, 0x22, 0x33, 0x33, 0x44, 0x44};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+    u16 registers[4];
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_client_read_write_registers_build(0x0000u, 4u, 0x0002u, 2u, values,
+                                                                    req_buf, sizeof(req_buf), &req_len));
+    TEST_ASSERT_EQUAL_INT(14, (int)req_len);
+    TEST_ASSERT_EQUAL_HEX8(0x17u, req_buf[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, req_buf[1]);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, req_buf[2]);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, req_buf[3]);
+    TEST_ASSERT_EQUAL_HEX8(0x04u, req_buf[4]);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, req_buf[5]);
+    TEST_ASSERT_EQUAL_HEX8(0x02u, req_buf[6]);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_client_read_write_registers_validate(&response, 4u, registers, 4u));
+    TEST_ASSERT_EQUAL_HEX16(0x1111, registers[0]);
+    TEST_ASSERT_EQUAL_HEX16(0x2222, registers[1]);
+    TEST_ASSERT_EQUAL_HEX16(0x3333, registers[2]);
+    TEST_ASSERT_EQUAL_HEX16(0x4444, registers[3]);
+}
+
+static void test_typed_read_write_registers_wrong_quantity(void) {
+    u8 resp_pdu[] = {0x17, 0x02, 0x11, 0x11};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+    u16 registers[4];
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                          modlet_client_read_write_registers_validate(&response, 4u, registers, 4u));
+}
+
+static void test_typed_read_write_registers_exception(void) {
+    u8 resp_pdu[] = {0x97, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+    u16 registers[4];
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_EXCEPTION,
+                          modlet_client_read_write_registers_validate(&response, 4u, registers, 4u));
+}
+
+static void test_typed_null_pointer_guards(void) {
+    u8 buf[8];
+    usize len = 0;
+    u8 resp_pdu[] = {0x03, 0x02, 0x12, 0x34};
+    const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
+    u16 registers[4];
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_client_read_holding_registers_build(0u, 1u, NULL, 8u, &len));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_client_read_holding_registers_build(0u, 1u, buf, 8u, NULL));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_client_read_holding_registers_validate(NULL, 1u, registers, 4u));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_client_read_holding_registers_validate(&response, 1u, NULL, 4u));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_client_write_single_register_build(0u, 0u, NULL, 8u, &len));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_client_write_single_register_build(0u, 0u, buf, 8u, NULL));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_client_write_single_register_validate(NULL, 0u, 0u));
+}
+#endif
+
 static void test_guards(void) {
     const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
@@ -764,6 +1039,28 @@ int main(void) {
     RUN_TEST(test_rtu_broadcast_completes_after_send);
     RUN_TEST(test_rtu_broadcast_read_rejected);
     RUN_TEST(test_rtu_bad_crc_fails);
+#if MODLET_ENABLE_CLIENT
+    RUN_TEST(test_typed_read_holding_registers_build_and_validate);
+    RUN_TEST(test_typed_read_holding_registers_wrong_quantity);
+    RUN_TEST(test_typed_read_holding_registers_exception);
+    RUN_TEST(test_typed_read_coils_build_and_validate);
+    RUN_TEST(test_typed_read_coils_wrong_quantity);
+    RUN_TEST(test_typed_read_coils_exception);
+    RUN_TEST(test_typed_write_single_register_build_and_validate);
+    RUN_TEST(test_typed_write_single_register_wrong_address);
+    RUN_TEST(test_typed_write_single_register_wrong_value);
+    RUN_TEST(test_typed_write_single_register_exception);
+    RUN_TEST(test_typed_write_multiple_registers_build_and_validate);
+    RUN_TEST(test_typed_write_multiple_registers_wrong_start);
+    RUN_TEST(test_typed_write_multiple_registers_exception);
+    RUN_TEST(test_typed_mask_write_register_build_and_validate);
+    RUN_TEST(test_typed_mask_write_register_wrong_and_mask);
+    RUN_TEST(test_typed_mask_write_register_exception);
+    RUN_TEST(test_typed_read_write_registers_build_and_validate);
+    RUN_TEST(test_typed_read_write_registers_wrong_quantity);
+    RUN_TEST(test_typed_read_write_registers_exception);
+    RUN_TEST(test_typed_null_pointer_guards);
+#endif
 #if MODLET_ENABLE_TCP && MODLET_ENABLE_RTU
     RUN_TEST(test_guards);
 #endif

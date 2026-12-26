@@ -379,3 +379,393 @@ modlet_err_t modlet_client_response(const modlet_client_t *client, modlet_pdu_t 
     *response = client->response;
     return MODLET_OK;
 }
+
+#if MODLET_ENABLE_CLIENT
+/* --- Typed client request helpers -------------------------------------- */
+
+/* FC 03: Read Holding Registers */
+modlet_err_t modlet_client_read_holding_registers_build(u16 start, u16 quantity,
+                                                        u8 *buf, usize cap, usize *len) {
+    modlet_read_registers_request_t request = {MODLET_FC_READ_HOLDING_REGISTERS, start, quantity};
+
+    if (buf == NULL || len == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    return modlet_read_registers_request_encode(&request, buf, cap, len);
+}
+
+modlet_err_t modlet_client_read_holding_registers_validate(
+    const modlet_pdu_t *response, u16 expected_quantity,
+    u16 *registers, usize cap) {
+    modlet_read_registers_response_t decoded;
+
+    if (response == NULL || registers == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (response->len == 0u) {
+        return MODLET_ERR_TRUNCATED;
+    }
+    if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
+        return MODLET_ERR_EXCEPTION;
+    }
+    if (modlet_read_registers_response_decode(response->data, response->len, &decoded,
+                                              registers, cap) != MODLET_OK) {
+        return MODLET_ERR_MALFORMED;
+    }
+    if (decoded.function != MODLET_FC_READ_HOLDING_REGISTERS) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    if (decoded.quantity != expected_quantity) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    return MODLET_OK;
+}
+
+/* FC 04: Read Input Registers */
+modlet_err_t modlet_client_read_input_registers_build(u16 start, u16 quantity,
+                                                      u8 *buf, usize cap, usize *len) {
+    modlet_read_registers_request_t request = {MODLET_FC_READ_INPUT_REGISTERS, start, quantity};
+
+    if (buf == NULL || len == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    return modlet_read_registers_request_encode(&request, buf, cap, len);
+}
+
+modlet_err_t modlet_client_read_input_registers_validate(
+    const modlet_pdu_t *response, u16 expected_quantity,
+    u16 *registers, usize cap) {
+    modlet_read_registers_response_t decoded;
+
+    if (response == NULL || registers == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (response->len == 0u) {
+        return MODLET_ERR_TRUNCATED;
+    }
+    if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
+        return MODLET_ERR_EXCEPTION;
+    }
+    if (modlet_read_registers_response_decode(response->data, response->len, &decoded,
+                                              registers, cap) != MODLET_OK) {
+        return MODLET_ERR_MALFORMED;
+    }
+    if (decoded.function != MODLET_FC_READ_INPUT_REGISTERS) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    if (decoded.quantity != expected_quantity) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    return MODLET_OK;
+}
+
+/* FC 01: Read Coils */
+modlet_err_t modlet_client_read_coils_build(u16 start, u16 quantity,
+                                            u8 *buf, usize cap, usize *len) {
+    modlet_read_bits_request_t request = {MODLET_FC_READ_COILS, start, quantity};
+
+    if (buf == NULL || len == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    return modlet_read_bits_request_encode(&request, buf, cap, len);
+}
+
+modlet_err_t modlet_client_read_coils_validate(const modlet_pdu_t *response,
+                                                u16 expected_quantity,
+                                                u8 *bits, usize cap) {
+    modlet_read_bits_response_t decoded;
+
+    if (response == NULL || bits == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (response->len == 0u) {
+        return MODLET_ERR_TRUNCATED;
+    }
+    if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
+        return MODLET_ERR_EXCEPTION;
+    }
+    if (modlet_read_bits_response_decode(response->data, response->len, &decoded,
+                                         expected_quantity, bits, cap) != MODLET_OK) {
+        return MODLET_ERR_MALFORMED;
+    }
+    if (decoded.function != MODLET_FC_READ_COILS) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    if (decoded.quantity != expected_quantity) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    return MODLET_OK;
+}
+
+/* FC 02: Read Discrete Inputs */
+modlet_err_t modlet_client_read_discrete_inputs_build(u16 start, u16 quantity,
+                                                       u8 *buf, usize cap, usize *len) {
+    modlet_read_bits_request_t request = {MODLET_FC_READ_DISCRETE_INPUTS, start, quantity};
+
+    if (buf == NULL || len == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    return modlet_read_bits_request_encode(&request, buf, cap, len);
+}
+
+modlet_err_t modlet_client_read_discrete_inputs_validate(const modlet_pdu_t *response,
+                                                          u16 expected_quantity,
+                                                          u8 *bits, usize cap) {
+    modlet_read_bits_response_t decoded;
+
+    if (response == NULL || bits == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (response->len == 0u) {
+        return MODLET_ERR_TRUNCATED;
+    }
+    if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
+        return MODLET_ERR_EXCEPTION;
+    }
+    if (modlet_read_bits_response_decode(response->data, response->len, &decoded,
+                                         expected_quantity, bits, cap) != MODLET_OK) {
+        return MODLET_ERR_MALFORMED;
+    }
+    if (decoded.function != MODLET_FC_READ_DISCRETE_INPUTS) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    if (decoded.quantity != expected_quantity) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    return MODLET_OK;
+}
+
+/* FC 05: Write Single Coil */
+modlet_err_t modlet_client_write_single_coil_build(u16 address, u16 value,
+                                                    u8 *buf, usize cap, usize *len) {
+    modlet_write_single_request_t request = {MODLET_FC_WRITE_SINGLE_COIL, address, value};
+
+    if (buf == NULL || len == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    return modlet_write_single_request_encode(&request, buf, cap, len);
+}
+
+modlet_err_t modlet_client_write_single_coil_validate(const modlet_pdu_t *response,
+                                                        u16 expected_address, u16 expected_value) {
+    modlet_write_single_response_t decoded;
+
+    if (response == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (response->len == 0u) {
+        return MODLET_ERR_TRUNCATED;
+    }
+    if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
+        return MODLET_ERR_EXCEPTION;
+    }
+    if (modlet_write_single_response_decode(response->data, response->len, &decoded) !=
+        MODLET_OK) {
+        return MODLET_ERR_MALFORMED;
+    }
+    if (decoded.function != MODLET_FC_WRITE_SINGLE_COIL) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    if (decoded.address != expected_address || decoded.value != expected_value) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    return MODLET_OK;
+}
+
+/* FC 06: Write Single Register */
+modlet_err_t modlet_client_write_single_register_build(u16 address, u16 value,
+                                                        u8 *buf, usize cap, usize *len) {
+    modlet_write_single_request_t request = {MODLET_FC_WRITE_SINGLE_REGISTER, address, value};
+
+    if (buf == NULL || len == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    return modlet_write_single_request_encode(&request, buf, cap, len);
+}
+
+modlet_err_t modlet_client_write_single_register_validate(const modlet_pdu_t *response,
+                                                            u16 expected_address, u16 expected_value) {
+    modlet_write_single_response_t decoded;
+
+    if (response == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (response->len == 0u) {
+        return MODLET_ERR_TRUNCATED;
+    }
+    if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
+        return MODLET_ERR_EXCEPTION;
+    }
+    if (modlet_write_single_response_decode(response->data, response->len, &decoded) !=
+        MODLET_OK) {
+        return MODLET_ERR_MALFORMED;
+    }
+    if (decoded.function != MODLET_FC_WRITE_SINGLE_REGISTER) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    if (decoded.address != expected_address || decoded.value != expected_value) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    return MODLET_OK;
+}
+
+/* FC 0F: Write Multiple Coils */
+modlet_err_t modlet_client_write_multiple_coils_build(u16 start, u16 quantity,
+                                                       const u8 *values,
+                                                       u8 *buf, usize cap, usize *len) {
+    modlet_write_multiple_coils_request_t request = {
+        MODLET_FC_WRITE_MULTIPLE_COILS, start, quantity, values};
+
+    if (buf == NULL || len == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    return modlet_write_multiple_coils_request_encode(&request, buf, cap, len);
+}
+
+modlet_err_t modlet_client_write_multiple_coils_validate(const modlet_pdu_t *response,
+                                                          u16 expected_start, u16 expected_quantity) {
+    modlet_write_multiple_response_t decoded;
+
+    if (response == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (response->len == 0u) {
+        return MODLET_ERR_TRUNCATED;
+    }
+    if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
+        return MODLET_ERR_EXCEPTION;
+    }
+    if (modlet_write_multiple_response_decode(response->data, response->len, &decoded) !=
+        MODLET_OK) {
+        return MODLET_ERR_MALFORMED;
+    }
+    if (decoded.function != MODLET_FC_WRITE_MULTIPLE_COILS) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    if (decoded.start != expected_start || decoded.quantity != expected_quantity) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    return MODLET_OK;
+}
+
+/* FC 10: Write Multiple Registers */
+modlet_err_t modlet_client_write_multiple_registers_build(u16 start, u16 quantity,
+                                                           const u16 *values,
+                                                           u8 *buf, usize cap, usize *len) {
+    modlet_write_multiple_registers_request_t request = {
+        MODLET_FC_WRITE_MULTIPLE_REGISTERS, start, quantity, values};
+
+    if (buf == NULL || len == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    return modlet_write_multiple_registers_request_encode(&request, buf, cap, len);
+}
+
+modlet_err_t modlet_client_write_multiple_registers_validate(const modlet_pdu_t *response,
+                                                              u16 expected_start, u16 expected_quantity) {
+    modlet_write_multiple_response_t decoded;
+
+    if (response == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (response->len == 0u) {
+        return MODLET_ERR_TRUNCATED;
+    }
+    if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
+        return MODLET_ERR_EXCEPTION;
+    }
+    if (modlet_write_multiple_response_decode(response->data, response->len, &decoded) !=
+        MODLET_OK) {
+        return MODLET_ERR_MALFORMED;
+    }
+    if (decoded.function != MODLET_FC_WRITE_MULTIPLE_REGISTERS) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    if (decoded.start != expected_start || decoded.quantity != expected_quantity) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    return MODLET_OK;
+}
+
+/* FC 16: Mask Write Register */
+modlet_err_t modlet_client_mask_write_register_build(u16 address, u16 and_mask, u16 or_mask,
+                                                      u8 *buf, usize cap, usize *len) {
+    modlet_mask_write_register_request_t request = {MODLET_FC_MASK_WRITE_REGISTER, address,
+                                                    and_mask, or_mask};
+
+    if (buf == NULL || len == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    return modlet_mask_write_register_request_encode(&request, buf, cap, len);
+}
+
+modlet_err_t modlet_client_mask_write_register_validate(const modlet_pdu_t *response,
+                                                         u16 expected_address, u16 expected_and_mask,
+                                                         u16 expected_or_mask) {
+    modlet_mask_write_register_response_t decoded;
+
+    if (response == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (response->len == 0u) {
+        return MODLET_ERR_TRUNCATED;
+    }
+    if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
+        return MODLET_ERR_EXCEPTION;
+    }
+    if (modlet_mask_write_register_response_decode(response->data, response->len, &decoded) !=
+        MODLET_OK) {
+        return MODLET_ERR_MALFORMED;
+    }
+    if (decoded.function != MODLET_FC_MASK_WRITE_REGISTER) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    if (decoded.address != expected_address || decoded.and_mask != expected_and_mask ||
+        decoded.or_mask != expected_or_mask) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    return MODLET_OK;
+}
+
+/* FC 17: Read/Write Multiple Registers */
+modlet_err_t modlet_client_read_write_registers_build(u16 read_start, u16 read_quantity,
+                                                       u16 write_start, u16 write_quantity,
+                                                       const u16 *values,
+                                                       u8 *buf, usize cap, usize *len) {
+    modlet_read_write_registers_request_t request = {
+        MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS, read_start, read_quantity,
+        write_start, write_quantity, values};
+
+    if (buf == NULL || len == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    return modlet_read_write_registers_request_encode(&request, buf, cap, len);
+}
+
+modlet_err_t modlet_client_read_write_registers_validate(const modlet_pdu_t *response,
+                                                          u16 expected_read_quantity,
+                                                          u16 *registers, usize cap) {
+    modlet_read_write_registers_response_t decoded;
+
+    if (response == NULL || registers == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    if (response->len == 0u) {
+        return MODLET_ERR_TRUNCATED;
+    }
+    if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
+        return MODLET_ERR_EXCEPTION;
+    }
+    if (modlet_read_write_registers_response_decode(response->data, response->len, &decoded,
+                                                    registers, cap) != MODLET_OK) {
+        return MODLET_ERR_MALFORMED;
+    }
+    if (decoded.function != MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    if (decoded.quantity != expected_read_quantity) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+    return MODLET_OK;
+}
+#endif
