@@ -65,6 +65,12 @@ if(MODLET_SANITIZE)
   )
 endif()
 
+option(
+  MODLET_ENABLE_FILE_RECORDS
+  "Build FC 14/15 file-record codecs and server dispatch"
+  ON
+)
+
 set(MODLET_SOURCES
   src/cursor.c
   src/validate.c
@@ -74,11 +80,13 @@ set(MODLET_SOURCES
   src/pdu_mask_write_register.c
   src/pdu_write_multiple.c
   src/pdu_read_write_registers.c
-  src/pdu_read_file_record.c
-  src/pdu_write_file_record.c
   src/pdu_device_id.c
   src/pdu_exception.c
 )
+
+if(MODLET_ENABLE_FILE_RECORDS)
+  list(APPEND MODLET_SOURCES src/pdu_read_file_record.c src/pdu_write_file_record.c)
+endif()
 
 if(MODLET_ENABLE_SERVER)
   list(APPEND MODLET_SOURCES src/server.c)
@@ -104,6 +112,7 @@ target_compile_definitions(modlet PUBLIC
   MODLET_ENABLE_SERVER=$<BOOL:${MODLET_ENABLE_SERVER}>
   MODLET_ENABLE_RTU=$<BOOL:${MODLET_ENABLE_RTU}>
   MODLET_ENABLE_TCP=$<BOOL:${MODLET_ENABLE_TCP}>
+  MODLET_ENABLE_FILE_RECORDS=$<BOOL:${MODLET_ENABLE_FILE_RECORDS}>
 )
 target_link_libraries(modlet PRIVATE $<BUILD_INTERFACE:modlet_build_options>)
 
@@ -347,23 +356,25 @@ if(BUILD_TESTING)
   )
   add_test(NAME pdu_device_id COMMAND modlet_test_pdu_device_id)
 
-  add_executable(
-    modlet_test_pdu_read_file_record
-    tests/test_pdu_read_file_record.c
-  )
-  target_link_libraries(
-    modlet_test_pdu_read_file_record
-    PRIVATE unity modlet modlet_build_options
-  )
-  add_test(NAME pdu_read_file_record COMMAND modlet_test_pdu_read_file_record)
+  if(MODLET_ENABLE_FILE_RECORDS)
+    add_executable(
+      modlet_test_pdu_read_file_record
+      tests/test_pdu_read_file_record.c
+    )
+    target_link_libraries(
+      modlet_test_pdu_read_file_record
+      PRIVATE unity modlet modlet_build_options
+    )
+    add_test(NAME pdu_read_file_record COMMAND modlet_test_pdu_read_file_record)
 
-  add_executable(
-    modlet_test_pdu_write_file_record
-    tests/test_pdu_write_file_record.c
-  )
-  target_link_libraries(modlet_test_pdu_write_file_record
-    PRIVATE unity modlet modlet_build_options)
-  add_test(NAME pdu_write_file_record COMMAND modlet_test_pdu_write_file_record)
+    add_executable(
+      modlet_test_pdu_write_file_record
+      tests/test_pdu_write_file_record.c
+    )
+    target_link_libraries(modlet_test_pdu_write_file_record
+      PRIVATE unity modlet modlet_build_options)
+    add_test(NAME pdu_write_file_record COMMAND modlet_test_pdu_write_file_record)
+  endif()
 
   add_executable(modlet_test_validation tests/test_validation.c)
   target_link_libraries(
@@ -427,19 +438,21 @@ if(BUILD_TESTING)
     )
     add_test(NAME port COMMAND modlet_test_port)
 
-    add_executable(modlet_interop interop/modlet_interop.c)
-    target_link_libraries(
-      modlet_interop
-      PRIVATE modlet_posix modlet_build_options
+    if(MODLET_ENABLE_FILE_RECORDS)
+      add_executable(modlet_interop interop/modlet_interop.c)
+      target_link_libraries(
+        modlet_interop
+        PRIVATE modlet_posix modlet_build_options
+      )
+    endif()
+
+    add_test(NAME feature_matrix
+      COMMAND ${CMAKE_COMMAND}
+        "-DMODLET_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+        "-DMODLET_MATRIX_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/feature-matrix"
+        "-DMODLET_CMAKE_GENERATOR=${CMAKE_GENERATOR}"
+        "-DMODLET_CTEST_COMMAND=${CMAKE_CTEST_COMMAND}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/feature_matrix.cmake"
     )
   endif()
-
-  add_test(NAME feature_matrix
-    COMMAND ${CMAKE_COMMAND}
-      "-DMODLET_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
-      "-DMODLET_MATRIX_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/feature-matrix"
-      "-DMODLET_CMAKE_GENERATOR=${CMAKE_GENERATOR}"
-      "-DMODLET_CTEST_COMMAND=${CMAKE_CTEST_COMMAND}"
-      -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/feature_matrix.cmake"
-  )
 endif()

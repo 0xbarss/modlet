@@ -319,6 +319,7 @@ static modlet_err_t process_read_write_registers(modlet_server_t *server, u8 fun
     return modlet_read_write_registers_response_encode(&response, buf, cap, len);
 }
 
+#if MODLET_ENABLE_FILE_RECORDS
 static modlet_err_t process_read_file_record(modlet_server_t *server, u8 function,
                                              const modlet_pdu_t *request, u8 *buf, usize cap,
                                              usize *len) {
@@ -372,7 +373,9 @@ static modlet_err_t process_read_file_record(modlet_server_t *server, u8 functio
     *len = modlet_writer_size(&writer);
     return MODLET_OK;
 }
+#endif
 
+#if MODLET_ENABLE_FILE_RECORDS
 static modlet_err_t process_write_file_record(modlet_server_t *server, u8 function,
                                               const modlet_pdu_t *request, u8 *buf, usize cap,
                                               usize *len) {
@@ -425,6 +428,7 @@ static modlet_err_t process_write_file_record(modlet_server_t *server, u8 functi
     *len = modlet_writer_size(&writer);
     return MODLET_OK;
 }
+#endif
 
 static int device_id_table_valid(const modlet_device_id_t *device_id) {
     u8 previous_id = 0u;
@@ -610,10 +614,12 @@ modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *
         return process_write_multiple_coils(server, function, request, buf, cap, len);
     case MODLET_FC_WRITE_MULTIPLE_REGISTERS:
         return process_write_multiple_registers(server, function, request, buf, cap, len);
+#if MODLET_ENABLE_FILE_RECORDS
     case MODLET_FC_READ_FILE_RECORD:
         return process_read_file_record(server, function, request, buf, cap, len);
     case MODLET_FC_WRITE_FILE_RECORD:
         return process_write_file_record(server, function, request, buf, cap, len);
+#endif
     case MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS:
         return process_read_write_registers(server, function, request, buf, cap, len);
     case MODLET_FC_READ_DEVICE_IDENTIFICATION:

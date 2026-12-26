@@ -225,6 +225,18 @@ cmake -S . -B build/lto -DCMAKE_BUILD_TYPE=Release -DMODLET_LTO=ON
 cmake --build build/lto --parallel
 ```
 
+FC 14/15 file-record codecs and server dispatch are enabled by default via
+`MODLET_ENABLE_FILE_RECORDS=ON`. Disable them to omit file-record handling from
+size-constrained builds:
+
+```sh
+cmake -S . -B build/norecords -DCMAKE_BUILD_TYPE=Release -DMODLET_ENABLE_FILE_RECORDS=OFF
+cmake --build build/norecords --parallel
+```
+
+When OFF, FC 14 and FC 15 requests return exception 01 (illegal function), and the
+file-record codec translation units are not compiled.
+
 Sanitizer build:
 
 ```sh

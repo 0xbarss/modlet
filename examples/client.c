@@ -297,6 +297,7 @@ static int read_write_registers(modlet_client_t *client, u16 read_start, u16 rea
     return 0;
 }
 
+#if MODLET_ENABLE_FILE_RECORDS
 static int read_file_record(modlet_client_t *client, u16 file_number, u16 record_number,
                             u16 record_length) {
     u8 req_buf[MODLET_MAX_PDU];
@@ -344,7 +345,9 @@ static int read_file_record(modlet_client_t *client, u16 file_number, u16 record
     printf("\n");
     return 0;
 }
+#endif
 
+#if MODLET_ENABLE_FILE_RECORDS
 static int write_file_record(modlet_client_t *client, u16 file_number, u16 record_number,
                              u16 record_length, const u16 *registers) {
     u8 req_buf[MODLET_MAX_PDU];
@@ -396,6 +399,7 @@ static int write_file_record(modlet_client_t *client, u16 file_number, u16 recor
            (unsigned)record_number, (unsigned)record_length);
     return 0;
 }
+#endif
 
 static int read_device_id(modlet_client_t *client, u8 read_code, u8 object_id) {
     u8 req_buf[8];
@@ -451,9 +455,11 @@ static int run_suite(modlet_client_t *client) {
     if (write_single(client, MODLET_FC_WRITE_SINGLE_REGISTER, 0u, 0x1234u) ||
         mask_write_register(client, 0u, 0xFF00u, 0x0056u) ||
         read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 1u) ||
+#if MODLET_ENABLE_FILE_RECORDS
         read_file_record(client, 0u, 0u, 4u) ||
         write_file_record(client, 0u, 2u, 2u, written_file_records) ||
         read_file_record(client, 0u, 0u, 4u) ||
+#endif
         write_single(client, MODLET_FC_WRITE_SINGLE_COIL, 0u, MODLET_COIL_ON) ||
         write_registers(client, 2u, 3u, written_registers) ||
         write_coils(client, 1u, 4u, written_coils) ||

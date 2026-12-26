@@ -672,6 +672,7 @@ static void test_read_write_registers_request_errors(void) {
     TEST_ASSERT_EQUAL_INT(0, app.write_count);
 }
 
+#if MODLET_ENABLE_FILE_RECORDS
 static void test_read_file_record_dispatch(void) {
     file_record_app_t app = {0};
     modlet_server_callbacks_t callbacks = {0};
@@ -692,7 +693,9 @@ static void test_read_file_record_dispatch(void) {
     TEST_ASSERT_EQUAL_UINT16(4u, app.read_records[1]);
     TEST_ASSERT_EQUAL_UINT16(1u, app.read_lengths[1]);
 }
+#endif
 
+#if MODLET_ENABLE_FILE_RECORDS
 static void test_read_file_record_rejects_oversized_aggregate(void) {
     file_record_app_t app = {0};
     modlet_server_callbacks_t callbacks = {0};
@@ -709,7 +712,9 @@ static void test_read_file_record_rejects_oversized_aggregate(void) {
     expect_response(&server, request, sizeof(request), response, sizeof(response));
     TEST_ASSERT_EQUAL_INT(0, app.read_count);
 }
+#endif
 
+#if MODLET_ENABLE_FILE_RECORDS
 static void test_read_file_record_missing_callback_and_small_buffer(void) {
     file_record_app_t app = {0};
     modlet_server_callbacks_t callbacks = {0};
@@ -731,7 +736,9 @@ static void test_read_file_record_missing_callback_and_small_buffer(void) {
                           modlet_server_process(&server, &request, output, sizeof(output), &len));
     TEST_ASSERT_EQUAL_INT(0, app.read_count);
 }
+#endif
 
+#if MODLET_ENABLE_FILE_RECORDS
 static void test_write_file_record_dispatch(void) {
     file_record_app_t app = {0};
     modlet_server_callbacks_t callbacks = {0};
@@ -753,7 +760,9 @@ static void test_write_file_record_dispatch(void) {
     TEST_ASSERT_EQUAL_UINT16(0x5678u, app.written[0][1]);
     TEST_ASSERT_EQUAL_UINT16(0xABCDu, app.written[1][0]);
 }
+#endif
 
+#if MODLET_ENABLE_FILE_RECORDS
 static void test_write_file_record_prevalidation_and_callback_errors(void) {
     file_record_app_t app = {0};
     modlet_server_callbacks_t callbacks = {0};
@@ -779,6 +788,7 @@ static void test_write_file_record_prevalidation_and_callback_errors(void) {
     expect_response(&server, pdu, sizeof(pdu), failure, sizeof(failure));
     TEST_ASSERT_EQUAL_INT(2, app.write_count);
 }
+#endif
 
 static void test_mask_write_register_dispatch(void) {
     mask_app_t app = {0};
@@ -1255,11 +1265,13 @@ int main(void) {
     RUN_TEST(test_read_write_registers_small_buffer_skips_callbacks);
     RUN_TEST(test_read_write_registers_callback_errors);
     RUN_TEST(test_read_write_registers_request_errors);
+#if MODLET_ENABLE_FILE_RECORDS
     RUN_TEST(test_read_file_record_dispatch);
     RUN_TEST(test_read_file_record_rejects_oversized_aggregate);
     RUN_TEST(test_read_file_record_missing_callback_and_small_buffer);
     RUN_TEST(test_write_file_record_dispatch);
     RUN_TEST(test_write_file_record_prevalidation_and_callback_errors);
+#endif
     RUN_TEST(test_mask_write_register_dispatch);
     RUN_TEST(test_mask_write_register_requires_both_callbacks);
     RUN_TEST(test_mask_write_register_small_buffer_skips_callbacks);

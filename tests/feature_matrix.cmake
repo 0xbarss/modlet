@@ -1,4 +1,7 @@
-function(check_configuration name client server rtu tcp)
+function(check_configuration name client server rtu tcp filerecords)
+  if(NOT filerecords)
+    set(filerecords ON)
+  endif()
   set(binary_dir "${MODLET_MATRIX_BINARY_DIR}/${name}")
   execute_process(
     COMMAND "${CMAKE_COMMAND}"
@@ -9,6 +12,7 @@ function(check_configuration name client server rtu tcp)
       "-DMODLET_ENABLE_SERVER=${server}"
       "-DMODLET_ENABLE_RTU=${rtu}"
       "-DMODLET_ENABLE_TCP=${tcp}"
+      "-DMODLET_ENABLE_FILE_RECORDS=${filerecords}"
       -DBUILD_TESTING=ON
       -DMODLET_FEATURE_MATRIX_CHILD=ON
     RESULT_VARIABLE configure_result
@@ -42,14 +46,15 @@ function(check_configuration name client server rtu tcp)
   endif()
 endfunction()
 
-check_configuration(client_rtu ON OFF ON OFF modlet_example_client)
-check_configuration(client_tcp ON OFF OFF ON modlet_example_client)
-check_configuration(server_rtu OFF ON ON OFF modlet_example_server)
-check_configuration(server_tcp OFF ON OFF ON modlet_example_server)
-check_configuration(rtu_only OFF OFF ON OFF)
-check_configuration(tcp_only OFF OFF OFF ON)
-check_configuration(server_pdu_only OFF ON OFF OFF)
-check_configuration(pdu_only OFF OFF OFF OFF)
+check_configuration(client_rtu ON OFF ON OFF ON modlet_example_client)
+check_configuration(client_tcp ON OFF OFF ON ON modlet_example_client)
+check_configuration(server_rtu OFF ON ON OFF ON modlet_example_server)
+check_configuration(server_tcp OFF ON OFF ON ON modlet_example_server)
+check_configuration(rtu_only OFF OFF ON OFF ON)
+check_configuration(tcp_only OFF OFF OFF ON ON)
+check_configuration(server_pdu_only OFF ON OFF OFF ON)
+check_configuration(pdu_only OFF OFF OFF OFF ON)
+check_configuration(server_no_file_records OFF ON OFF OFF OFF)
 
 set(invalid_dir "${MODLET_MATRIX_BINARY_DIR}/client_without_transport")
 execute_process(

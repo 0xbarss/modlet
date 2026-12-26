@@ -149,6 +149,7 @@ static modlet_err_t write_multiple_registers(void *ctx, u16 start, u16 quantity,
     return MODLET_OK;
 }
 
+#if MODLET_ENABLE_FILE_RECORDS
 static modlet_err_t read_file_record(void *ctx, u16 file_number, u16 record_number,
                                      u16 record_length, u16 *registers) {
     demo_data_t *data = (demo_data_t *)ctx;
@@ -163,7 +164,9 @@ static modlet_err_t read_file_record(void *ctx, u16 file_number, u16 record_numb
     }
     return MODLET_OK;
 }
+#endif
 
+#if MODLET_ENABLE_FILE_RECORDS
 static modlet_err_t write_file_record(void *ctx, u16 file_number, u16 record_number,
                                       u16 record_length, const u16 *registers) {
     demo_data_t *data = (demo_data_t *)ctx;
@@ -178,6 +181,7 @@ static modlet_err_t write_file_record(void *ctx, u16 file_number, u16 record_num
     }
     return MODLET_OK;
 }
+#endif
 
 static void data_init(demo_data_t *data) {
     u16 i;
@@ -204,8 +208,10 @@ static modlet_err_t server_init(modlet_server_t *server, demo_data_t *data) {
     callbacks.write_single_register = write_single_register;
     callbacks.write_multiple_coils = write_multiple_coils;
     callbacks.write_multiple_registers = write_multiple_registers;
+#if MODLET_ENABLE_FILE_RECORDS
     callbacks.read_file_record = read_file_record;
     callbacks.write_file_record = write_file_record;
+#endif
     callbacks.device_id = &demo_device_id;
     return modlet_server_init(server, &callbacks);
 }
