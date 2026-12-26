@@ -655,6 +655,21 @@ typedef struct modlet_client {
     u16 transaction_id;
     modlet_client_state_t state;
     modlet_pdu_t response;
+#if MODLET_ENABLE_RTU && !MODLET_ENABLE_TCP
+    /* RTU-only: tx and rx share one buffer to reduce RAM usage (~256 bytes saved,
+       roughly halving modlet_client_t on Cortex-M0+). The buffer holds the
+       outgoing request during SENDING and the incoming response during WAITING.
+
+       Lifetime safety: modlet_client_start resets rx_len to 0 before encoding
+       the request, so no received data is overwritten. Once all tx bytes are
+       written (tx_off == tx_len), tx data is no longer needed. response.data
+       points into this buffer and remains valid until the next start/init,
+       which is only called from IDLE or terminal states, never mid-transaction. */
+    u8 tx_rx[MODLET_MAX_RTU_ADU];
+    usize tx_len;
+    usize tx_off;
+    usize rx_len;
+#else
     u8 tx[MODLET_MAX_TCP_ADU];
     usize tx_len;
     usize tx_off;
@@ -667,6 +682,7 @@ typedef struct modlet_client {
 #endif
     } rx;
     usize rx_len;
+#endif
 } modlet_client_t;
 
 /* Initialize a client. The config is copied, but transport.ctx and clock_ctx are

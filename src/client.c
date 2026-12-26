@@ -2,6 +2,26 @@
 
 #include "modlet/modlet.h"
 
+#if MODLET_ENABLE_RTU && !MODLET_ENABLE_TCP
+/* RTU-only: tx and rx share a single buffer (tx_rx). The buffer holds the
+   outgoing request during SENDING and the incoming response during WAITING.
+   Sharing is safe because modlet_client_start resets rx_len to 0 before
+   encoding the request, and tx data is no longer needed once fully sent
+   (tx_off == tx_len). response.data points into this buffer and is valid
+   until the next start/init, which is never called mid-transaction. */
+# define CLIENT_TX_PTR(c) ((c)->tx_rx)
+# define CLIENT_TX_SIZE(c) (sizeof((c)->tx_rx))
+# define CLIENT_RTU_RX_PTR(c) ((c)->tx_rx)
+# define CLIENT_RTU_RX_SIZE(c) (sizeof((c)->tx_rx))
+#else
+# define CLIENT_TX_PTR(c) ((c)->tx)
+# define CLIENT_TX_SIZE(c) (sizeof((c)->tx))
+# if MODLET_ENABLE_RTU
+#  define CLIENT_RTU_RX_PTR(c) ((c)->rx.rtu)
+#  define CLIENT_RTU_RX_SIZE(c) (sizeof((c)->rx.rtu))
+# endif
+#endif
+
 static modlet_err_t fail(modlet_client_t *client, modlet_err_t status) {
     client->state = MODLET_CLIENT_FAILED;
     client->response.data = NULL;
@@ -112,7 +132,7 @@ static int rtu_function_is_broadcast_write(u8 function) {
 
 static modlet_err_t poll_rtu(modlet_client_t *client) {
     modlet_rtu_adu_t adu;
-    usize available = sizeof(client->rx.rtu) - client->rx_len;
+    usize available = CLIENT_RTU_RX_SIZE(client) - client->rx_len;
     usize received = 0;
     modlet_err_t status;
 
@@ -120,7 +140,8 @@ static modlet_err_t poll_rtu(modlet_client_t *client) {
         return fail(client, MODLET_ERR_MALFORMED);
     }
 
-    status = client->transport.read(client->transport.ctx, client->rx.rtu + client->rx_len,
+    status = client->transport.read(client->transport.ctx,
+                                    CLIENT_RTU_RX_PTR(client) + client->rx_len,
                                     available, &received);
     if (status != MODLET_OK) {
         return fail(client, status);
@@ -133,7 +154,7 @@ static modlet_err_t poll_rtu(modlet_client_t *client) {
         return MODLET_OK;
     }
 
-    status = modlet_rtu_adu_decode(client->rx.rtu, client->rx_len, &adu);
+    status = modlet_rtu_adu_decode(CLIENT_RTU_RX_PTR(client), client->rx_len, &adu);
     if (status == MODLET_ERR_TRUNCATED) {
         return MODLET_OK;
     }
@@ -231,18 +252,20 @@ modlet_err_t modlet_client_start(modlet_client_t *client, u16 transaction_id,
 
 #if MODLET_ENABLE_RTU && MODLET_ENABLE_TCP
     if (client->framing == MODLET_CLIENT_TCP) {
-        status = modlet_tcp_adu_encode(transaction_id, client->unit, request, client->tx,
-                                       sizeof(client->tx), &client->tx_len);
-    } else {
-        status = modlet_rtu_adu_encode(client->unit, request, client->tx, sizeof(client->tx),
+        status = modlet_tcp_adu_encode(transaction_id, client->unit, request,
+                                       CLIENT_TX_PTR(client), CLIENT_TX_SIZE(client),
                                        &client->tx_len);
+    } else {
+        status = modlet_rtu_adu_encode(client->unit, request, CLIENT_TX_PTR(client),
+                                       CLIENT_TX_SIZE(client), &client->tx_len);
     }
 #elif MODLET_ENABLE_TCP
-    status = modlet_tcp_adu_encode(transaction_id, client->unit, request, client->tx,
-                                   sizeof(client->tx), &client->tx_len);
-#else
-    status = modlet_rtu_adu_encode(client->unit, request, client->tx, sizeof(client->tx),
+    status = modlet_tcp_adu_encode(transaction_id, client->unit, request,
+                                   CLIENT_TX_PTR(client), CLIENT_TX_SIZE(client),
                                    &client->tx_len);
+#else
+    status = modlet_rtu_adu_encode(client->unit, request, CLIENT_TX_PTR(client),
+                                   CLIENT_TX_SIZE(client), &client->tx_len);
 #endif
     if (status != MODLET_OK) {
         return status;
@@ -303,7 +326,8 @@ modlet_err_t modlet_client_poll(modlet_client_t *client) {
     if (client->state == MODLET_CLIENT_SENDING) {
         remaining = client->tx_len - client->tx_off;
         written = 0;
-        status = client->transport.write(client->transport.ctx, client->tx + client->tx_off,
+        status = client->transport.write(client->transport.ctx,
+                                         CLIENT_TX_PTR(client) + client->tx_off,
                                          remaining, &written);
         if (status != MODLET_OK) {
             return fail(client, status);
