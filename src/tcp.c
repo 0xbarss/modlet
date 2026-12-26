@@ -1,4 +1,4 @@
-#include "types.h"
+#include "modlet/types.h"
 
 #include "bytes.h"
 #include "cursor.h"
@@ -8,8 +8,8 @@
 #define MODLET_TCP_MIN_LENGTH 2u
 #define MODLET_TCP_MAX_LENGTH (MODLET_MAX_TCP_ADU - MODLET_TCP_MBAP_LEN)
 
-static modlet_err_t read_header(const u8 *buf, usize len, u16 *length) {
-    u16 value;
+static modlet_err_t read_header(const uint8_t *buf, size_t len, uint16_t *length) {
+    uint16_t value;
 
     if (len < MODLET_TCP_MBAP_LEN) {
         return MODLET_ERR_TRUNCATED;
@@ -27,8 +27,8 @@ static modlet_err_t read_header(const u8 *buf, usize len, u16 *length) {
     return MODLET_OK;
 }
 
-modlet_err_t modlet_tcp_adu_encode(u16 transaction_id, u8 unit, const modlet_pdu_t *pdu, u8 *buf,
-                                   usize cap, usize *len) {
+modlet_err_t modlet_tcp_adu_encode(uint16_t transaction_id, uint8_t unit, const modlet_pdu_t *pdu,
+                                   uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
 
     if (pdu == NULL || buf == NULL || len == NULL) {
@@ -50,7 +50,7 @@ modlet_err_t modlet_tcp_adu_encode(u16 transaction_id, u8 unit, const modlet_pdu
     modlet_writer_init(&writer, buf, cap);
     modlet_writer_put_u16(&writer, transaction_id);
     modlet_writer_put_u16(&writer, 0u);
-    modlet_writer_put_u16(&writer, (u16)(pdu->len + 1u));
+    modlet_writer_put_u16(&writer, (uint16_t)(pdu->len + 1u));
     modlet_writer_put_u8(&writer, unit);
     modlet_writer_put(&writer, pdu->data, pdu->len);
     if (modlet_writer_status(&writer) != MODLET_OK) {
@@ -61,9 +61,9 @@ modlet_err_t modlet_tcp_adu_encode(u16 transaction_id, u8 unit, const modlet_pdu
     return MODLET_OK;
 }
 
-modlet_err_t modlet_tcp_adu_decode(const u8 *buf, usize len, modlet_tcp_adu_t *adu) {
-    usize expected;
-    u16 length;
+modlet_err_t modlet_tcp_adu_decode(const uint8_t *buf, size_t len, modlet_tcp_adu_t *adu) {
+    size_t expected;
+    uint16_t length;
     modlet_err_t err;
 
     if (buf == NULL || adu == NULL) {
@@ -78,7 +78,7 @@ modlet_err_t modlet_tcp_adu_decode(const u8 *buf, usize len, modlet_tcp_adu_t *a
         return err;
     }
 
-    expected = MODLET_TCP_MBAP_LEN + (usize)length;
+    expected = MODLET_TCP_MBAP_LEN + (size_t)length;
     if (len < expected) {
         return MODLET_ERR_TRUNCATED;
     }
@@ -89,7 +89,7 @@ modlet_err_t modlet_tcp_adu_decode(const u8 *buf, usize len, modlet_tcp_adu_t *a
     adu->transaction_id = modlet_be16_get(buf);
     adu->unit = buf[MODLET_TCP_MBAP_LEN];
     adu->pdu.data = buf + MODLET_TCP_MBAP_LEN + 1u;
-    adu->pdu.len = (usize)length - 1u;
+    adu->pdu.len = (size_t)length - 1u;
     return MODLET_OK;
 }
 
@@ -103,21 +103,17 @@ void modlet_tcp_parser_init(modlet_tcp_parser_t *parser) {
 }
 
 static void parser_compact(modlet_tcp_parser_t *parser) {
-    usize i;
-    usize remaining = parser->end - parser->start;
+    size_t remaining = parser->end - parser->start;
 
-    for (i = 0; i < remaining; i++) {
-        parser->buffer[i] = parser->buffer[parser->start + i];
-    }
+    modlet_memmove(parser->buffer, parser->buffer + parser->start, remaining);
     parser->start = 0;
     parser->end = remaining;
 }
 
-modlet_err_t modlet_tcp_parser_feed(modlet_tcp_parser_t *parser, const u8 *data, usize len,
-                                    usize *consumed) {
-    usize free;
-    usize count;
-    usize i;
+modlet_err_t modlet_tcp_parser_feed(modlet_tcp_parser_t *parser, const uint8_t *data, size_t len,
+                                    size_t *consumed) {
+    size_t free;
+    size_t count;
 
     if (parser == NULL || consumed == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -137,19 +133,17 @@ modlet_err_t modlet_tcp_parser_feed(modlet_tcp_parser_t *parser, const u8 *data,
     }
 
     count = len < free ? len : free;
-    for (i = 0; i < count; i++) {
-        parser->buffer[parser->end + i] = data[i];
-    }
+    modlet_memcpy(parser->buffer + parser->end, data, count);
     parser->end += count;
     *consumed = count;
     return MODLET_OK;
 }
 
 modlet_err_t modlet_tcp_parser_next(modlet_tcp_parser_t *parser, modlet_tcp_adu_t *adu) {
-    const u8 *frame;
-    usize available;
-    usize expected;
-    u16 length;
+    const uint8_t *frame;
+    size_t available;
+    size_t expected;
+    uint16_t length;
     modlet_err_t err;
 
     if (parser == NULL || adu == NULL) {
@@ -163,7 +157,7 @@ modlet_err_t modlet_tcp_parser_next(modlet_tcp_parser_t *parser, modlet_tcp_adu_
         return err;
     }
 
-    expected = MODLET_TCP_MBAP_LEN + (usize)length;
+    expected = MODLET_TCP_MBAP_LEN + (size_t)length;
     if (available < expected) {
         return MODLET_ERR_TRUNCATED;
     }

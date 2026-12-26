@@ -5,8 +5,8 @@ void setUp(void) {}
 void tearDown(void) {}
 
 static void test_request_encode_and_decode(void) {
-    const u16 file_number = 0x1234u;
-    const u16 record_number = 0x0010u;
+    const uint16_t file_number = 0x1234u;
+    const uint16_t record_number = 0x0010u;
     const modlet_read_file_record_subrequest_t subrequests[] = {
         {file_number, record_number, 2u},
         {0xABCDu, 0x0102u, 1u},
@@ -16,14 +16,14 @@ static void test_request_encode_and_decode(void) {
         2u,
         subrequests,
     };
-    const u8 expected[] = {
+    const uint8_t expected[] = {
         0x14, 0x0E, 0x06, 0x12, 0x34, 0x00, 0x10, 0x00,
         0x02, 0x06, 0xAB, 0xCD, 0x01, 0x02, 0x00, 0x01,
     };
     modlet_read_file_record_request_t decoded;
     modlet_read_file_record_subrequest_t decoded_subrequests[2];
-    u8 buf[MODLET_MAX_PDU];
-    usize len = 0u;
+    uint8_t buf[MODLET_MAX_PDU];
+    size_t len = 0u;
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
                           modlet_read_file_record_request_encode(&request, buf, sizeof(buf), &len));
@@ -39,10 +39,10 @@ static void test_request_encode_and_decode(void) {
 }
 
 static void test_request_rejects_invalid_fields(void) {
-    const u8 bad_reference[] = {0x14, 0x07, 0x05, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01};
-    const u8 zero_length[] = {0x14, 0x07, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00};
-    const u8 out_of_range[] = {0x14, 0x07, 0x06, 0x00, 0x01, 0x27, 0x10, 0x00, 0x01};
-    const u8 bad_byte_count[] = {0x14, 0x06, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00};
+    const uint8_t bad_reference[] = {0x14, 0x07, 0x05, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t zero_length[] = {0x14, 0x07, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00};
+    const uint8_t out_of_range[] = {0x14, 0x07, 0x06, 0x00, 0x01, 0x27, 0x10, 0x00, 0x01};
+    const uint8_t bad_byte_count[] = {0x14, 0x06, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00};
     modlet_read_file_record_request_t decoded;
     modlet_read_file_record_subrequest_t subrequests[1];
 
@@ -61,8 +61,8 @@ static void test_request_rejects_invalid_fields(void) {
 }
 
 static void test_request_rejects_trailing_data_and_short_output(void) {
-    const u8 valid[] = {0x14, 0x07, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01};
-    const u8 trailing[] = {0x14, 0x07, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00};
+    const uint8_t valid[] = {0x14, 0x07, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t trailing[] = {0x14, 0x07, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00};
     modlet_read_file_record_request_t decoded;
     modlet_read_file_record_subrequest_t subrequests[1];
 
@@ -77,8 +77,8 @@ static void test_request_rejects_trailing_data_and_short_output(void) {
 }
 
 static void test_response_encode_and_decode(void) {
-    const u16 first_values[] = {0x1234u, 0x5678u};
-    const u16 second_values[] = {0xABCDu};
+    const uint16_t first_values[] = {0x1234u, 0x5678u};
+    const uint16_t second_values[] = {0xABCDu};
     const modlet_read_file_record_subresponse_t subresponses[] = {
         {2u, first_values},
         {1u, second_values},
@@ -88,14 +88,14 @@ static void test_response_encode_and_decode(void) {
         2u,
         subresponses,
     };
-    const u8 expected[] = {
+    const uint8_t expected[] = {
         0x14, 0x0A, 0x05, 0x06, 0x12, 0x34, 0x56, 0x78, 0x03, 0x06, 0xAB, 0xCD,
     };
     modlet_read_file_record_response_t decoded;
     modlet_read_file_record_subresponse_t decoded_subresponses[2];
-    u16 registers[3];
-    u8 buf[MODLET_MAX_PDU];
-    usize len = 0u;
+    uint16_t registers[3];
+    uint8_t buf[MODLET_MAX_PDU];
+    size_t len = 0u;
 
     TEST_ASSERT_EQUAL_INT(
         MODLET_OK, modlet_read_file_record_response_encode(&response, buf, sizeof(buf), &len));
@@ -114,7 +114,7 @@ static void test_response_encode_and_decode(void) {
 }
 
 static void test_response_rejects_invalid_aggregate(void) {
-    const u16 values[125] = {0u};
+    const uint16_t values[125] = {0u};
     const modlet_read_file_record_subresponse_t subresponses[] = {
         {125u, values},
     };
@@ -123,20 +123,20 @@ static void test_response_rejects_invalid_aggregate(void) {
         1u,
         subresponses,
     };
-    u8 buf[MODLET_MAX_PDU];
-    usize len = 0u;
+    uint8_t buf[MODLET_MAX_PDU];
+    size_t len = 0u;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_MALFORMED, modlet_read_file_record_response_encode(
                                                     &response, buf, sizeof(buf), &len));
 }
 
 static void test_response_decode_rejects_malformed_subresponses(void) {
-    const u8 bad_reference[] = {0x14, 0x04, 0x03, 0x05, 0x00, 0x01};
-    const u8 invalid_length[] = {0x14, 0x03, 0x02, 0x06, 0x00};
-    const u8 odd_record_bytes[] = {0x14, 0x04, 0x04, 0x06, 0x00, 0x01};
+    const uint8_t bad_reference[] = {0x14, 0x04, 0x03, 0x05, 0x00, 0x01};
+    const uint8_t invalid_length[] = {0x14, 0x03, 0x02, 0x06, 0x00};
+    const uint8_t odd_record_bytes[] = {0x14, 0x04, 0x04, 0x06, 0x00, 0x01};
     modlet_read_file_record_response_t response;
     modlet_read_file_record_subresponse_t subresponses[1];
-    u16 registers[2];
+    uint16_t registers[2];
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_VALUE, modlet_read_file_record_response_decode(
                                                 bad_reference, sizeof(bad_reference), &response,

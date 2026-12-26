@@ -49,5 +49,5 @@ must meet the same notice period; the release notes will identify the breaking c
 
 ## Release records
 
-Every release updates the [changelog](../CHANGELOG.md). Release tags use the
-`vMAJOR.MINOR.PATCH` format described in the [release guide](releases.md).
+Every release updates the [changelog](../../CHANGELOG.md). Release tags use the
+`vMAJOR.MINOR.PATCH` format described in the [release guide](../releases.md).

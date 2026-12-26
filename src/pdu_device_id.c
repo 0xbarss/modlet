@@ -1,4 +1,4 @@
-#include "types.h"
+#include "modlet/types.h"
 
 #include "cursor.h"
 #include "modlet/modlet.h"
@@ -7,18 +7,18 @@
 #define DEVICE_ID_HEADER_SIZE 7u
 #define DEVICE_ID_OBJECT_PREFIX 2u
 
-static int read_code_valid(u8 read_code) {
+static int read_code_valid(uint8_t read_code) {
     return read_code >= MODLET_DEVID_BASIC && read_code <= MODLET_DEVID_SPECIFIC;
 }
 
-static int conformity_valid(u8 conformity) {
-    u8 level = (u8)(conformity & (u8)~MODLET_DEVID_INDIVIDUAL_ACCESS);
+static int conformity_valid(uint8_t conformity) {
+    uint8_t level = (uint8_t)(conformity & (uint8_t)~MODLET_DEVID_INDIVIDUAL_ACCESS);
 
     return level >= MODLET_DEVID_BASIC && level <= MODLET_DEVID_EXTENDED;
 }
 
-static int conformity_supports_object(u8 conformity, u8 object_id) {
-    u8 level = (u8)(conformity & (u8)~MODLET_DEVID_INDIVIDUAL_ACCESS);
+static int conformity_supports_object(uint8_t conformity, uint8_t object_id) {
+    uint8_t level = (uint8_t)(conformity & (uint8_t)~MODLET_DEVID_INDIVIDUAL_ACCESS);
 
     if (object_id <= MODLET_DEVID_MAJOR_MINOR_REVISION) {
         return 1;
@@ -29,12 +29,12 @@ static int conformity_supports_object(u8 conformity, u8 object_id) {
     return level == MODLET_DEVID_EXTENDED;
 }
 
-static int more_follows_valid(u8 more_follows) {
+static int more_follows_valid(uint8_t more_follows) {
     return more_follows == 0u || more_follows == 0xFFu;
 }
 
-static int continuation_valid(u8 read_code, u8 conformity, u8 more_follows, u8 next_object_id,
-                              u8 last_object_id) {
+static int continuation_valid(uint8_t read_code, uint8_t conformity, uint8_t more_follows,
+                              uint8_t next_object_id, uint8_t last_object_id) {
     if (more_follows == 0u) {
         return next_object_id == 0u;
     }
@@ -45,7 +45,7 @@ static int continuation_valid(u8 read_code, u8 conformity, u8 more_follows, u8 n
 }
 
 modlet_err_t modlet_read_device_id_request_encode(const modlet_read_device_id_request_t *request,
-                                                  u8 *buf, usize cap, usize *len) {
+                                                  uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
 
     if (request == NULL || buf == NULL || len == NULL) {
@@ -75,13 +75,13 @@ modlet_err_t modlet_read_device_id_request_encode(const modlet_read_device_id_re
     return MODLET_OK;
 }
 
-modlet_err_t modlet_read_device_id_request_decode(const u8 *buf, usize len,
+modlet_err_t modlet_read_device_id_request_decode(const uint8_t *buf, size_t len,
                                                   modlet_read_device_id_request_t *request) {
     modlet_reader_t reader;
-    u8 function;
-    u8 mei;
-    u8 read_code;
-    u8 object_id;
+    uint8_t function;
+    uint8_t mei;
+    uint8_t read_code;
+    uint8_t object_id;
 
     if (request == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -114,11 +114,11 @@ modlet_err_t modlet_read_device_id_request_decode(const u8 *buf, usize len,
 }
 
 modlet_err_t modlet_read_device_id_response_encode(const modlet_read_device_id_response_t *response,
-                                                   u8 *buf, usize cap, usize *len) {
+                                                   uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
-    usize required;
-    u8 previous_id = 0u;
-    u8 i;
+    size_t required;
+    uint8_t previous_id = 0u;
+    uint8_t i;
 
     if (response == NULL || buf == NULL || len == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -165,10 +165,10 @@ modlet_err_t modlet_read_device_id_response_encode(const modlet_read_device_id_r
         if (i > 0u && object->id <= previous_id) {
             return MODLET_ERR_VALUE;
         }
-        if (DEVICE_ID_OBJECT_PREFIX + (usize)object->length > MODLET_MAX_PDU - required) {
+        if (DEVICE_ID_OBJECT_PREFIX + (size_t)object->length > MODLET_MAX_PDU - required) {
             return MODLET_ERR_MALFORMED;
         }
-        required += DEVICE_ID_OBJECT_PREFIX + (usize)object->length;
+        required += DEVICE_ID_OBJECT_PREFIX + (size_t)object->length;
         previous_id = object->id;
     }
     if (!continuation_valid(response->read_code, response->conformity, response->more_follows,
@@ -200,19 +200,19 @@ modlet_err_t modlet_read_device_id_response_encode(const modlet_read_device_id_r
     return MODLET_OK;
 }
 
-modlet_err_t modlet_read_device_id_response_decode(const u8 *buf, usize len,
+modlet_err_t modlet_read_device_id_response_decode(const uint8_t *buf, size_t len,
                                                    modlet_read_device_id_response_t *response,
-                                                   modlet_device_id_object_t *objects, usize cap) {
+                                                   modlet_device_id_object_t *objects, size_t cap) {
     modlet_reader_t reader;
-    u8 function;
-    u8 mei;
-    u8 read_code;
-    u8 conformity;
-    u8 more_follows;
-    u8 next_object_id;
-    u8 count;
-    u8 previous_id = 0u;
-    u8 i;
+    uint8_t function;
+    uint8_t mei;
+    uint8_t read_code;
+    uint8_t conformity;
+    uint8_t more_follows;
+    uint8_t next_object_id;
+    uint8_t count;
+    uint8_t previous_id = 0u;
+    uint8_t i;
 
     if (response == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -251,7 +251,7 @@ modlet_err_t modlet_read_device_id_response_decode(const u8 *buf, usize len,
     if (objects == NULL) {
         return MODLET_ERR_NULL_POINTER;
     }
-    if ((usize)count > cap) {
+    if ((size_t)count > cap) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
     }
     if (read_code == MODLET_DEVID_SPECIFIC && count != 1u) {
@@ -259,9 +259,9 @@ modlet_err_t modlet_read_device_id_response_decode(const u8 *buf, usize len,
     }
 
     for (i = 0; i < count; i++) {
-        u8 id = modlet_reader_get_u8(&reader);
-        u8 length = modlet_reader_get_u8(&reader);
-        const u8 *value;
+        uint8_t id = modlet_reader_get_u8(&reader);
+        uint8_t length = modlet_reader_get_u8(&reader);
+        const uint8_t *value;
 
         if (modlet_reader_status(&reader) != MODLET_OK) {
             return modlet_reader_status(&reader);

@@ -1,0 +1,19 @@
+# Baseline linked text size for minimal RTU server
+#
+# Measured on: host (x86_64), CMAKE_BUILD_TYPE=Release,
+#   -ffunction-sections -fdata-sections, -Wl,--gc-sections
+#   MODLET_ENABLE_SERVER=ON, MODLET_ENABLE_RTU=ON,
+#   MODLET_ENABLE_CLIENT=OFF, MODLET_ENABLE_TCP=OFF,
+#   MODLET_ENABLE_FILE_RECORDS=OFF, MODLET_ENABLE_DEVICE_ID=OFF
+#
+# This is the linked `text` section size of modlet_example_server.
+# Archive size is NOT used because it hides dead/garbage-collected code.
+#
+# To update the baseline for an intentional size change:
+#   1. Rebuild with the same flags above.
+#   2. Run: size build/modlet_example_server | awk 'NR==2 {print $1}'
+#   3. Replace BASELINE_SIZE below with the new value.
+#   4. Adjust BASELINE_THRESHOLD if the growth pattern warrants it.
+#
+BASELINE_SIZE=25949
+BASELINE_THRESHOLD=5

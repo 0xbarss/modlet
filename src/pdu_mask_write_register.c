@@ -1,10 +1,10 @@
-#include "types.h"
+#include "modlet/types.h"
 
 #include "cursor.h"
 #include "modlet/modlet.h"
 
-static modlet_err_t encode_fields(u8 function, u16 address, u16 and_mask, u16 or_mask, u8 *buf,
-                                  usize cap, usize *len) {
+static modlet_err_t encode_fields(uint8_t function, uint16_t address, uint16_t and_mask,
+                                  uint16_t or_mask, uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
 
     if (buf == NULL || len == NULL) {
@@ -30,13 +30,13 @@ static modlet_err_t encode_fields(u8 function, u16 address, u16 and_mask, u16 or
     return MODLET_OK;
 }
 
-static modlet_err_t decode_fields(const u8 *buf, usize len, u8 *function, u16 *address,
-                                  u16 *and_mask, u16 *or_mask) {
+static modlet_err_t decode_fields(const uint8_t *buf, size_t len, uint8_t *function,
+                                  uint16_t *address, uint16_t *and_mask, uint16_t *or_mask) {
     modlet_reader_t reader;
-    u8 decoded_function;
-    u16 decoded_address;
-    u16 decoded_and_mask;
-    u16 decoded_or_mask;
+    uint8_t decoded_function;
+    uint16_t decoded_address;
+    uint16_t decoded_and_mask;
+    uint16_t decoded_or_mask;
 
     modlet_reader_init(&reader, buf, len);
     decoded_function = modlet_reader_get_u8(&reader);
@@ -62,7 +62,7 @@ static modlet_err_t decode_fields(const u8 *buf, usize len, u8 *function, u16 *a
 
 modlet_err_t
 modlet_mask_write_register_request_encode(const modlet_mask_write_register_request_t *request,
-                                          u8 *buf, usize cap, usize *len) {
+                                          uint8_t *buf, size_t cap, size_t *len) {
     if (request == NULL) {
         return MODLET_ERR_NULL_POINTER;
     }
@@ -71,7 +71,7 @@ modlet_mask_write_register_request_encode(const modlet_mask_write_register_reque
 }
 
 modlet_err_t
-modlet_mask_write_register_request_decode(const u8 *buf, usize len,
+modlet_mask_write_register_request_decode(const uint8_t *buf, size_t len,
                                           modlet_mask_write_register_request_t *request) {
     if (request == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -82,7 +82,7 @@ modlet_mask_write_register_request_decode(const u8 *buf, usize len,
 
 modlet_err_t
 modlet_mask_write_register_response_encode(const modlet_mask_write_register_response_t *response,
-                                           u8 *buf, usize cap, usize *len) {
+                                           uint8_t *buf, size_t cap, size_t *len) {
     if (response == NULL) {
         return MODLET_ERR_NULL_POINTER;
     }
@@ -91,7 +91,7 @@ modlet_mask_write_register_response_encode(const modlet_mask_write_register_resp
 }
 
 modlet_err_t
-modlet_mask_write_register_response_decode(const u8 *buf, usize len,
+modlet_mask_write_register_response_decode(const uint8_t *buf, size_t len,
                                            modlet_mask_write_register_response_t *response) {
     if (response == NULL) {
         return MODLET_ERR_NULL_POINTER;

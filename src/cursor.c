@@ -1,9 +1,9 @@
-#include "types.h"
+#include "modlet/types.h"
 
 #include "bytes.h"
 #include "cursor.h"
 
-void modlet_reader_init(modlet_reader_t *r, const u8 *data, usize len) {
+void modlet_reader_init(modlet_reader_t *r, const uint8_t *data, size_t len) {
     if (r == NULL) {
         return;
     }
@@ -18,7 +18,7 @@ modlet_err_t modlet_reader_status(const modlet_reader_t *r) {
     return r == NULL ? MODLET_ERR_NULL_POINTER : r->err;
 }
 
-usize modlet_reader_remaining(const modlet_reader_t *r) {
+size_t modlet_reader_remaining(const modlet_reader_t *r) {
     return r == NULL ? 0 : r->len - r->pos;
 }
 
@@ -30,8 +30,8 @@ void modlet_reader_fail(modlet_reader_t *r, modlet_err_t err) {
     r->err = err;
 }
 
-const u8 *modlet_reader_take(modlet_reader_t *r, usize n) {
-    const u8 *p;
+const uint8_t *modlet_reader_take(modlet_reader_t *r, size_t n) {
+    const uint8_t *p;
 
     if (r == NULL || r->err != MODLET_OK) {
         return NULL;
@@ -49,19 +49,19 @@ const u8 *modlet_reader_take(modlet_reader_t *r, usize n) {
     return p;
 }
 
-u8 modlet_reader_get_u8(modlet_reader_t *r) {
-    const u8 *p = modlet_reader_take(r, 1);
+uint8_t modlet_reader_get_u8(modlet_reader_t *r) {
+    const uint8_t *p = modlet_reader_take(r, 1);
 
     return p == NULL ? 0 : p[0];
 }
 
-u16 modlet_reader_get_u16(modlet_reader_t *r) {
-    const u8 *p = modlet_reader_take(r, 2);
+uint16_t modlet_reader_get_u16(modlet_reader_t *r) {
+    const uint8_t *p = modlet_reader_take(r, 2);
 
     return p == NULL ? 0 : modlet_be16_get(p);
 }
 
-void modlet_writer_init(modlet_writer_t *w, u8 *data, usize cap) {
+void modlet_writer_init(modlet_writer_t *w, uint8_t *data, size_t cap) {
     if (w == NULL) {
         return;
     }
@@ -76,7 +76,7 @@ modlet_err_t modlet_writer_status(const modlet_writer_t *w) {
     return w == NULL ? MODLET_ERR_NULL_POINTER : w->err;
 }
 
-usize modlet_writer_size(const modlet_writer_t *w) {
+size_t modlet_writer_size(const modlet_writer_t *w) {
     return w == NULL ? 0 : w->pos;
 }
 
@@ -88,7 +88,7 @@ void modlet_writer_fail(modlet_writer_t *w, modlet_err_t err) {
     w->err = err;
 }
 
-void modlet_writer_put_u8(modlet_writer_t *w, u8 value) {
+void modlet_writer_put_u8(modlet_writer_t *w, uint8_t value) {
     if (w == NULL || w->err != MODLET_OK) {
         return;
     }
@@ -101,7 +101,7 @@ void modlet_writer_put_u8(modlet_writer_t *w, u8 value) {
     w->pos += 1;
 }
 
-void modlet_writer_put_u16(modlet_writer_t *w, u16 value) {
+void modlet_writer_put_u16(modlet_writer_t *w, uint16_t value) {
     if (w == NULL || w->err != MODLET_OK) {
         return;
     }
@@ -114,8 +114,7 @@ void modlet_writer_put_u16(modlet_writer_t *w, u16 value) {
     w->pos += 2;
 }
 
-void modlet_writer_put(modlet_writer_t *w, const u8 *data, usize n) {
-    usize i;
+void modlet_writer_put(modlet_writer_t *w, const uint8_t *data, size_t n) {
 
     if (w == NULL || w->err != MODLET_OK) {
         return;
@@ -129,8 +128,10 @@ void modlet_writer_put(modlet_writer_t *w, const u8 *data, usize n) {
         return;
     }
 
-    for (i = 0; i < n; i++) {
-        w->data[w->pos + i] = data[i];
+    if (n == 0) {
+        return;
     }
+
+    modlet_memcpy(w->data + w->pos, data, n);
     w->pos += n;
 }

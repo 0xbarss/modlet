@@ -11,18 +11,18 @@
 #define REQUESTS 25u
 #define INTEROP_UNIT 1u
 
-static const u8 initial_coils[16] = {1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1};
-static const u8 initial_discrete[16] = {0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0};
-static const u16 initial_holding[4] = {100u, 200u, 300u, 400u};
-static const u16 initial_input[4] = {500u, 600u, 700u, 800u};
+static const uint8_t initial_coils[16] = {1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1};
+static const uint8_t initial_discrete[16] = {0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0};
+static const uint16_t initial_holding[4] = {100u, 200u, 300u, 400u};
+static const uint16_t initial_input[4] = {500u, 600u, 700u, 800u};
 
-static const u8 id_vendor[] = "modlet";
-static const u8 id_product[] = "modlet-interop";
-static const u8 id_revision[] = "1.0.0";
-static const u8 id_url[] = "https://example.com/modlet";
-static const u8 id_product_name[] = "modlet interop server";
-static const u8 id_model[] = "interop";
-static const u8 id_application[] = "interop";
+static const uint8_t id_vendor[] = "modlet";
+static const uint8_t id_product[] = "modlet-interop";
+static const uint8_t id_revision[] = "1.0.0";
+static const uint8_t id_url[] = "https://example.com/modlet";
+static const uint8_t id_product_name[] = "modlet interop server";
+static const uint8_t id_model[] = "interop";
+static const uint8_t id_application[] = "interop";
 static const modlet_device_id_object_t id_objects[] = {
     {MODLET_DEVID_VENDOR_NAME, 6u, id_vendor},
     {MODLET_DEVID_PRODUCT_CODE, 14u, id_product},
@@ -33,7 +33,7 @@ static const modlet_device_id_object_t id_objects[] = {
     {MODLET_DEVID_USER_APPLICATION_NAME, 7u, id_application},
 };
 static const modlet_device_id_t interop_device_id = {
-    id_objects, (u8)(sizeof(id_objects) / sizeof(id_objects[0])), MODLET_DEVID_EXTENDED};
+    id_objects, (uint8_t)(sizeof(id_objects) / sizeof(id_objects[0])), MODLET_DEVID_EXTENDED};
 
 static void sleep_ms(long ms) {
     struct timespec ts;
@@ -48,12 +48,12 @@ static int fail(const char *message) {
     return 1;
 }
 
-static int write_all(modlet_transport_t *transport, const u8 *data, usize len) {
-    usize total = 0;
+static int write_all(modlet_transport_t *transport, const uint8_t *data, size_t len) {
+    size_t total = 0;
     int attempt;
 
     for (attempt = 0; attempt < 5000 && total < len; attempt++) {
-        usize written = 0;
+        size_t written = 0;
         modlet_err_t err = transport->write(transport->ctx, data + total, len - total, &written);
 
         if (err != MODLET_OK) {
@@ -95,12 +95,12 @@ static modlet_err_t transact(modlet_client_t *client, const modlet_pdu_t *reques
     return MODLET_ERR_TIMEOUT;
 }
 
-static int read_registers(modlet_client_t *client, u8 function, u16 start, u16 quantity,
-                          const u16 *expected) {
-    u8 req_buf[8];
-    u16 registers[MODLET_MAX_READ_REGISTERS];
-    usize req_len;
-    usize i;
+static int read_registers(modlet_client_t *client, uint8_t function, uint16_t start,
+                          uint16_t quantity, const uint16_t *expected) {
+    uint8_t req_buf[8];
+    uint16_t registers[MODLET_MAX_READ_REGISTERS];
+    size_t req_len;
+    size_t i;
     modlet_read_registers_request_t request = {function, start, quantity};
     modlet_read_registers_response_t response;
     modlet_pdu_t pdu;
@@ -132,12 +132,12 @@ static int read_registers(modlet_client_t *client, u8 function, u16 start, u16 q
     return 0;
 }
 
-static int read_bits(modlet_client_t *client, u8 function, u16 start, u16 quantity,
-                     const u8 *expected) {
-    u8 req_buf[8];
-    u8 bits[(MODLET_MAX_READ_COILS + 7u) / 8u];
-    usize req_len;
-    usize i;
+static int read_bits(modlet_client_t *client, uint8_t function, uint16_t start, uint16_t quantity,
+                     const uint8_t *expected) {
+    uint8_t req_buf[8];
+    uint8_t bits[(MODLET_MAX_READ_COILS + 7u) / 8u];
+    size_t req_len;
+    size_t i;
     modlet_read_bits_request_t request = {function, start, quantity};
     modlet_read_bits_response_t response;
     modlet_pdu_t pdu;
@@ -160,7 +160,7 @@ static int read_bits(modlet_client_t *client, u8 function, u16 start, u16 quanti
         return fail("decode read bits response");
     }
     for (i = 0; i < quantity; i++) {
-        u8 value = (u8)((bits[i / 8u] >> (i % 8u)) & 1u);
+        uint8_t value = (uint8_t)((bits[i / 8u] >> (i % 8u)) & 1u);
 
         if (value != (expected[i] ? 1u : 0u)) {
             return fail("read bits value mismatch");
@@ -171,9 +171,10 @@ static int read_bits(modlet_client_t *client, u8 function, u16 start, u16 quanti
     return 0;
 }
 
-static int write_single(modlet_client_t *client, u8 function, u16 address, u16 value) {
-    u8 req_buf[8];
-    usize req_len;
+static int write_single(modlet_client_t *client, uint8_t function, uint16_t address,
+                        uint16_t value) {
+    uint8_t req_buf[8];
+    size_t req_len;
     modlet_write_single_request_t request = {function, address, value};
     modlet_write_single_response_t response;
     modlet_pdu_t pdu;
@@ -200,9 +201,10 @@ static int write_single(modlet_client_t *client, u8 function, u16 address, u16 v
     return 0;
 }
 
-static int mask_write_register(modlet_client_t *client, u16 address, u16 and_mask, u16 or_mask) {
-    u8 req_buf[8];
-    usize req_len;
+static int mask_write_register(modlet_client_t *client, uint16_t address, uint16_t and_mask,
+                               uint16_t or_mask) {
+    uint8_t req_buf[8];
+    size_t req_len;
     modlet_mask_write_register_request_t request = {MODLET_FC_MASK_WRITE_REGISTER, address,
                                                     and_mask, or_mask};
     modlet_mask_write_register_response_t response;
@@ -230,11 +232,12 @@ static int mask_write_register(modlet_client_t *client, u16 address, u16 and_mas
     return 0;
 }
 
-static int write_coils(modlet_client_t *client, u16 start, u16 quantity, const u8 *values) {
-    u8 req_buf[MODLET_MAX_PDU];
-    u8 packed[(MODLET_MAX_WRITE_COILS + 7u) / 8u];
-    usize req_len;
-    usize i;
+static int write_coils(modlet_client_t *client, uint16_t start, uint16_t quantity,
+                       const uint8_t *values) {
+    uint8_t req_buf[MODLET_MAX_PDU];
+    uint8_t packed[(MODLET_MAX_WRITE_COILS + 7u) / 8u];
+    size_t req_len;
+    size_t i;
     modlet_write_multiple_coils_request_t request;
     modlet_write_multiple_response_t response;
     modlet_pdu_t pdu;
@@ -244,7 +247,7 @@ static int write_coils(modlet_client_t *client, u16 start, u16 quantity, const u
     memset(packed, 0, sizeof(packed));
     for (i = 0; i < quantity; i++) {
         if (values[i]) {
-            packed[i / 8u] |= (u8)(1u << (i % 8u));
+            packed[i / 8u] |= (uint8_t)(1u << (i % 8u));
         }
     }
     request.function = MODLET_FC_WRITE_MULTIPLE_COILS;
@@ -270,9 +273,10 @@ static int write_coils(modlet_client_t *client, u16 start, u16 quantity, const u
     return 0;
 }
 
-static int write_registers(modlet_client_t *client, u16 start, u16 quantity, const u16 *values) {
-    u8 req_buf[MODLET_MAX_PDU];
-    usize req_len;
+static int write_registers(modlet_client_t *client, uint16_t start, uint16_t quantity,
+                           const uint16_t *values) {
+    uint8_t req_buf[MODLET_MAX_PDU];
+    size_t req_len;
     modlet_write_multiple_registers_request_t request;
     modlet_write_multiple_response_t response;
     modlet_pdu_t pdu;
@@ -303,13 +307,14 @@ static int write_registers(modlet_client_t *client, u16 start, u16 quantity, con
     return 0;
 }
 
-static int read_write_registers(modlet_client_t *client, u16 read_start, u16 read_quantity,
-                                u16 write_start, u16 write_quantity, const u16 *values,
-                                const u16 *expected) {
-    u8 req_buf[MODLET_MAX_PDU];
-    u16 registers[MODLET_MAX_READ_REGISTERS];
-    usize req_len;
-    u16 i;
+static int read_write_registers(modlet_client_t *client, uint16_t read_start,
+                                uint16_t read_quantity, uint16_t write_start,
+                                uint16_t write_quantity, const uint16_t *values,
+                                const uint16_t *expected) {
+    uint8_t req_buf[MODLET_MAX_PDU];
+    uint16_t registers[MODLET_MAX_READ_REGISTERS];
+    size_t req_len;
+    uint16_t i;
     modlet_read_write_registers_request_t request;
     modlet_read_write_registers_response_t response;
     modlet_pdu_t pdu;
@@ -348,10 +353,10 @@ static int read_write_registers(modlet_client_t *client, u16 read_start, u16 rea
     return 0;
 }
 
-static int expect_exception(modlet_client_t *client, u8 function, u16 start, u16 quantity,
-                            u8 code) {
-    u8 req_buf[8];
-    usize req_len;
+static int expect_exception(modlet_client_t *client, uint8_t function, uint16_t start,
+                            uint16_t quantity, uint8_t code) {
+    uint8_t req_buf[8];
+    size_t req_len;
     modlet_read_registers_request_t request = {function, start, quantity};
     modlet_pdu_t pdu;
     modlet_pdu_t out;
@@ -365,25 +370,26 @@ static int expect_exception(modlet_client_t *client, u8 function, u16 start, u16
     pdu.len = req_len;
     err = transact(client, &pdu, &out);
     if (err != MODLET_OK || out.len != 2u ||
-        out.data[0] != (u8)(function | MODLET_EXCEPTION_FLAG) || out.data[1] != code) {
+        out.data[0] != (uint8_t)(function | MODLET_EXCEPTION_FLAG) || out.data[1] != code) {
         return fail("exception response mismatch");
     }
     printf("ok: exception function=%u code=%u\n", (unsigned)function, (unsigned)code);
     return 0;
 }
 
-static int read_device_id(modlet_client_t *client, u8 read_code, u8 object_id,
-                          const u8 *expected_ids, u8 expected_count) {
-    u8 req_buf[8];
-    usize req_len;
+#if MODLET_ENABLE_DEVICE_ID
+static int read_device_id(modlet_client_t *client, uint8_t read_code, uint8_t object_id,
+                          const uint8_t *expected_ids, uint8_t expected_count) {
+    uint8_t req_buf[8];
+    size_t req_len;
     modlet_read_device_id_request_t request;
     modlet_read_device_id_response_t response;
     modlet_device_id_object_t objects[8];
     modlet_pdu_t pdu;
     modlet_pdu_t out;
     modlet_err_t err;
-    u8 i;
-    u8 j;
+    uint8_t i;
+    uint8_t j;
 
     request.function = MODLET_FC_READ_DEVICE_IDENTIFICATION;
     request.mei = MODLET_MEI_READ_DEVICE_IDENTIFICATION;
@@ -432,11 +438,12 @@ static int read_device_id(modlet_client_t *client, u8 read_code, u8 object_id,
            (unsigned)object_id, (unsigned)expected_count);
     return 0;
 }
+#endif
 
-static int read_file_record(modlet_client_t *client, u16 file_number, u16 record_number,
-                            u16 record_length, const u16 *expected) {
-    u8 req_buf[MODLET_MAX_PDU];
-    u16 registers[MODLET_MAX_READ_REGISTERS];
+static int read_file_record(modlet_client_t *client, uint16_t file_number, uint16_t record_number,
+                            uint16_t record_length, const uint16_t *expected) {
+    uint8_t req_buf[MODLET_MAX_PDU];
+    uint16_t registers[MODLET_MAX_READ_REGISTERS];
     modlet_read_file_record_subrequest_t subrequest = {
         file_number,
         record_number,
@@ -451,8 +458,8 @@ static int read_file_record(modlet_client_t *client, u16 file_number, u16 record
     modlet_read_file_record_subresponse_t subresponses[MODLET_MAX_FC14_SUBRESPONSES];
     modlet_pdu_t pdu;
     modlet_pdu_t response;
-    usize req_len = 0u;
-    usize i;
+    size_t req_len = 0u;
+    size_t i;
     modlet_err_t err;
 
     err = modlet_read_file_record_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
@@ -482,10 +489,10 @@ static int read_file_record(modlet_client_t *client, u16 file_number, u16 record
     return 0;
 }
 
-static int write_file_record(modlet_client_t *client, u16 file_number, u16 record_number,
-                             u16 record_length, const u16 *registers) {
-    u8 req_buf[MODLET_MAX_PDU];
-    u16 echoed_registers[MODLET_MAX_FC15_RECORDS];
+static int write_file_record(modlet_client_t *client, uint16_t file_number, uint16_t record_number,
+                             uint16_t record_length, const uint16_t *registers) {
+    uint8_t req_buf[MODLET_MAX_PDU];
+    uint16_t echoed_registers[MODLET_MAX_FC15_RECORDS];
     modlet_write_file_record_subrequest_t subrequest = {
         file_number,
         record_number,
@@ -501,8 +508,8 @@ static int write_file_record(modlet_client_t *client, u16 file_number, u16 recor
     modlet_write_file_record_response_subrequest_t subresponses[MODLET_MAX_FC15_SUBREQUESTS];
     modlet_pdu_t pdu;
     modlet_pdu_t response;
-    usize req_len = 0u;
-    usize i;
+    size_t req_len = 0u;
+    size_t i;
     modlet_err_t err;
 
     err = modlet_write_file_record_request_encode(&request, req_buf, sizeof(req_buf), &req_len);
@@ -535,17 +542,17 @@ static int write_file_record(modlet_client_t *client, u16 file_number, u16 recor
 }
 
 static int run_client_suite(modlet_client_t *client) {
-    static const u8 written_coils[10] = {0, 1, 1, 0, 1, 0, 0, 1, 1, 0};
-    static const u16 written_registers[3] = {9u, 8u, 7u};
-    static const u16 written_file_records[2] = {0x1111u, 0x2222u};
-    static const u16 pymodbus_file_records[10] = {
+    static const uint8_t written_coils[10] = {0, 1, 1, 0, 1, 0, 0, 1, 1, 0};
+    static const uint16_t written_registers[3] = {9u, 8u, 7u};
+    static const uint16_t written_file_records[2] = {0x1111u, 0x2222u};
+    static const uint16_t pymodbus_file_records[10] = {
         0x5345u, 0x5256u, 0x4552u, 0x2044u, 0x554Du, 0x4D59u, 0x2052u, 0x4543u, 0x4F52u, 0x442Eu,
     };
-    static const u8 basic_ids[3] = {0u, 1u, 2u};
-    static const u8 regular_ids[7] = {0u, 1u, 2u, 3u, 4u, 5u, 6u};
-    static const u8 specific_ids[1] = {4u};
-    u16 holding[4];
-    u8 off = 0;
+    static const uint8_t basic_ids[3] = {0u, 1u, 2u};
+    static const uint8_t regular_ids[7] = {0u, 1u, 2u, 3u, 4u, 5u, 6u};
+    static const uint8_t specific_ids[1] = {4u};
+    uint16_t holding[4];
+    uint8_t off = 0;
 
     holding[0] = written_registers[0];
     holding[1] = written_registers[1];
@@ -583,14 +590,15 @@ static int run_client_suite(modlet_client_t *client) {
         return 1;
     }
     {
-        static const u16 rw_values[2] = {0x1111u, 0x2222u};
-        static const u16 rw_expected[4] = {9u, 0x1111u, 0x2222u, 0x1256u};
+        static const uint16_t rw_values[2] = {0x1111u, 0x2222u};
+        static const uint16_t rw_expected[4] = {9u, 0x1111u, 0x2222u, 0x1256u};
 
         if (read_write_registers(client, 0u, 4u, 1u, 2u, rw_values, rw_expected) ||
             read_registers(client, MODLET_FC_READ_HOLDING_REGISTERS, 0u, 4u, rw_expected)) {
             return 1;
         }
     }
+#if MODLET_ENABLE_DEVICE_ID
     if (read_device_id(client, MODLET_DEVID_BASIC, MODLET_DEVID_VENDOR_NAME, basic_ids, 3u) ||
         read_device_id(client, MODLET_DEVID_REGULAR, MODLET_DEVID_VENDOR_NAME, regular_ids, 7u) ||
         read_device_id(client, MODLET_DEVID_SPECIFIC, MODLET_DEVID_PRODUCT_NAME, specific_ids,
@@ -598,20 +606,22 @@ static int run_client_suite(modlet_client_t *client) {
         read_device_id(client, MODLET_DEVID_EXTENDED, MODLET_DEVID_VENDOR_NAME, regular_ids, 7u)) {
         return 1;
     }
+#endif
     return expect_exception(client, MODLET_FC_READ_HOLDING_REGISTERS, 1000u, 1u, 2u);
 }
 
 typedef struct server_data {
-    u8 coils[POINTS];
-    u8 discrete[POINTS];
-    u16 holding[POINTS];
-    u16 input[POINTS];
-    u16 file_records[POINTS];
+    uint8_t coils[POINTS];
+    uint8_t discrete[POINTS];
+    uint16_t holding[POINTS];
+    uint16_t input[POINTS];
+    uint16_t file_records[POINTS];
     unsigned requests;
 } server_data_t;
 
-static modlet_err_t copy_registers(const u16 *source, u16 start, u16 quantity, u16 *registers) {
-    u16 i;
+static modlet_err_t copy_registers(const uint16_t *source, uint16_t start, uint16_t quantity,
+                                   uint16_t *registers) {
+    uint16_t i;
 
     if (start > POINTS || quantity > POINTS - start) {
         return MODLET_ERR_ADDRESS;
@@ -622,8 +632,9 @@ static modlet_err_t copy_registers(const u16 *source, u16 start, u16 quantity, u
     return MODLET_OK;
 }
 
-static modlet_err_t copy_bits(const u8 *source, u16 start, u16 quantity, u8 *bits) {
-    u16 i;
+static modlet_err_t copy_bits(const uint8_t *source, uint16_t start, uint16_t quantity,
+                              uint8_t *bits) {
+    uint16_t i;
 
     if (start > POINTS || quantity > POINTS - start) {
         return MODLET_ERR_ADDRESS;
@@ -631,29 +642,32 @@ static modlet_err_t copy_bits(const u8 *source, u16 start, u16 quantity, u8 *bit
     memset(bits, 0, (quantity + 7u) / 8u);
     for (i = 0; i < quantity; i++) {
         if (source[start + i]) {
-            bits[i / 8u] |= (u8)(1u << (i % 8u));
+            bits[i / 8u] |= (uint8_t)(1u << (i % 8u));
         }
     }
     return MODLET_OK;
 }
 
-static modlet_err_t server_read_coils(void *ctx, u16 start, u16 quantity, u8 *bits) {
+static modlet_err_t server_read_coils(void *ctx, uint16_t start, uint16_t quantity, uint8_t *bits) {
     return copy_bits(((server_data_t *)ctx)->coils, start, quantity, bits);
 }
 
-static modlet_err_t server_read_discrete(void *ctx, u16 start, u16 quantity, u8 *bits) {
+static modlet_err_t server_read_discrete(void *ctx, uint16_t start, uint16_t quantity,
+                                         uint8_t *bits) {
     return copy_bits(((server_data_t *)ctx)->discrete, start, quantity, bits);
 }
 
-static modlet_err_t server_read_holding(void *ctx, u16 start, u16 quantity, u16 *registers) {
+static modlet_err_t server_read_holding(void *ctx, uint16_t start, uint16_t quantity,
+                                        uint16_t *registers) {
     return copy_registers(((server_data_t *)ctx)->holding, start, quantity, registers);
 }
 
-static modlet_err_t server_read_input(void *ctx, u16 start, u16 quantity, u16 *registers) {
+static modlet_err_t server_read_input(void *ctx, uint16_t start, uint16_t quantity,
+                                      uint16_t *registers) {
     return copy_registers(((server_data_t *)ctx)->input, start, quantity, registers);
 }
 
-static modlet_err_t server_write_single_coil(void *ctx, u16 address, u16 value) {
+static modlet_err_t server_write_single_coil(void *ctx, uint16_t address, uint16_t value) {
     server_data_t *data = (server_data_t *)ctx;
 
     if (address >= POINTS) {
@@ -666,7 +680,7 @@ static modlet_err_t server_write_single_coil(void *ctx, u16 address, u16 value) 
     return MODLET_OK;
 }
 
-static modlet_err_t server_write_single_register(void *ctx, u16 address, u16 value) {
+static modlet_err_t server_write_single_register(void *ctx, uint16_t address, uint16_t value) {
     server_data_t *data = (server_data_t *)ctx;
 
     if (address >= POINTS) {
@@ -676,24 +690,24 @@ static modlet_err_t server_write_single_register(void *ctx, u16 address, u16 val
     return MODLET_OK;
 }
 
-static modlet_err_t server_write_multiple_coils(void *ctx, u16 start, u16 quantity,
-                                                const u8 *values) {
+static modlet_err_t server_write_multiple_coils(void *ctx, uint16_t start, uint16_t quantity,
+                                                const uint8_t *values) {
     server_data_t *data = (server_data_t *)ctx;
-    u16 i;
+    uint16_t i;
 
     if (start > POINTS || quantity > POINTS - start) {
         return MODLET_ERR_ADDRESS;
     }
     for (i = 0; i < quantity; i++) {
-        data->coils[start + i] = (u8)((values[i / 8u] >> (i % 8u)) & 1u);
+        data->coils[start + i] = (uint8_t)((values[i / 8u] >> (i % 8u)) & 1u);
     }
     return MODLET_OK;
 }
 
-static modlet_err_t server_write_multiple_registers(void *ctx, u16 start, u16 quantity,
-                                                    const u16 *values) {
+static modlet_err_t server_write_multiple_registers(void *ctx, uint16_t start, uint16_t quantity,
+                                                    const uint16_t *values) {
     server_data_t *data = (server_data_t *)ctx;
-    u16 i;
+    uint16_t i;
 
     if (start > POINTS || quantity > POINTS - start) {
         return MODLET_ERR_ADDRESS;
@@ -704,10 +718,10 @@ static modlet_err_t server_write_multiple_registers(void *ctx, u16 start, u16 qu
     return MODLET_OK;
 }
 
-static modlet_err_t server_read_file_record(void *ctx, u16 file_number, u16 record_number,
-                                            u16 record_length, u16 *registers) {
+static modlet_err_t server_read_file_record(void *ctx, uint16_t file_number, uint16_t record_number,
+                                            uint16_t record_length, uint16_t *registers) {
     server_data_t *data = (server_data_t *)ctx;
-    u16 i;
+    uint16_t i;
 
     if (file_number != 0u || record_number > POINTS || record_length > POINTS - record_number) {
         return MODLET_ERR_ADDRESS;
@@ -718,10 +732,11 @@ static modlet_err_t server_read_file_record(void *ctx, u16 file_number, u16 reco
     return MODLET_OK;
 }
 
-static modlet_err_t server_write_file_record(void *ctx, u16 file_number, u16 record_number,
-                                             u16 record_length, const u16 *registers) {
+static modlet_err_t server_write_file_record(void *ctx, uint16_t file_number,
+                                             uint16_t record_number, uint16_t record_length,
+                                             const uint16_t *registers) {
     server_data_t *data = (server_data_t *)ctx;
-    u16 i;
+    uint16_t i;
 
     if (file_number != 0u || record_number > POINTS || record_length > POINTS - record_number) {
         return MODLET_ERR_ADDRESS;
@@ -733,7 +748,7 @@ static modlet_err_t server_write_file_record(void *ctx, u16 file_number, u16 rec
 }
 
 static void server_data_init(server_data_t *data) {
-    usize i;
+    size_t i;
 
     memset(data, 0, sizeof(*data));
     for (i = 0; i < 16u; i++) {
@@ -743,7 +758,7 @@ static void server_data_init(server_data_t *data) {
     for (i = 0; i < 4u; i++) {
         data->holding[i] = initial_holding[i];
         data->input[i] = initial_input[i];
-        data->file_records[i] = (u16)(3000u + i);
+        data->file_records[i] = (uint16_t)(3000u + i);
     }
 }
 
@@ -766,7 +781,7 @@ static modlet_err_t server_init(modlet_server_t *server, server_data_t *data) {
 }
 
 static modlet_err_t process(modlet_server_t *server, server_data_t *data,
-                            const modlet_pdu_t *request, u8 *pdu, usize cap, usize *len) {
+                            const modlet_pdu_t *request, uint8_t *pdu, size_t cap, size_t *len) {
     modlet_err_t err = modlet_server_process(server, request, pdu, cap, len);
 
     if (err == MODLET_OK) {
@@ -775,17 +790,17 @@ static modlet_err_t process(modlet_server_t *server, server_data_t *data,
     return err;
 }
 
-static int run_tcp_server(const char *port_text, u8 unit) {
+static int run_tcp_server(const char *port_text, uint8_t unit) {
     modlet_posix_socket_t listener = {0};
     modlet_posix_socket_t connection = {0};
     modlet_transport_t transport;
     modlet_tcp_parser_t parser;
     modlet_server_t server;
     server_data_t data;
-    u8 buf[256];
-    u8 pdu[MODLET_MAX_PDU];
-    u8 frame[MODLET_MAX_TCP_ADU];
-    u16 port = (u16)strtoul(port_text, NULL, 10);
+    uint8_t buf[256];
+    uint8_t pdu[MODLET_MAX_PDU];
+    uint8_t frame[MODLET_MAX_TCP_ADU];
+    uint16_t port = (uint16_t)strtoul(port_text, NULL, 10);
     int idle = 0;
 
     server_data_init(&data);
@@ -805,8 +820,8 @@ static int run_tcp_server(const char *port_text, u8 unit) {
     modlet_tcp_parser_init(&parser);
 
     while (data.requests < REQUESTS && idle < 20000) {
-        usize received = 0;
-        usize offset = 0;
+        size_t received = 0;
+        size_t offset = 0;
         modlet_err_t err = transport.read(transport.ctx, buf, sizeof(buf), &received);
 
         if (err == MODLET_ERR_TRANSPORT) {
@@ -822,7 +837,7 @@ static int run_tcp_server(const char *port_text, u8 unit) {
         }
         idle = 0;
         while (offset < received) {
-            usize consumed = 0;
+            size_t consumed = 0;
             modlet_tcp_adu_t adu;
 
             err = modlet_tcp_parser_feed(&parser, buf + offset, received - offset, &consumed);
@@ -831,8 +846,8 @@ static int run_tcp_server(const char *port_text, u8 unit) {
             }
             offset += consumed;
             for (;;) {
-                usize pdu_len = 0;
-                usize frame_len = 0;
+                size_t pdu_len = 0;
+                size_t frame_len = 0;
                 modlet_pdu_t response;
                 modlet_err_t next = modlet_tcp_parser_next(&parser, &adu);
 
@@ -862,21 +877,26 @@ static int run_tcp_server(const char *port_text, u8 unit) {
     return data.requests == REQUESTS ? 0 : fail("tcp server request count");
 }
 
-static int run_serial_server(const char *path, u32 baud, u8 unit) {
+static int run_serial_server(const char *path, uint32_t baud, uint8_t unit) {
     modlet_posix_serial_t serial = {0};
     modlet_transport_t transport;
     modlet_server_t server;
     server_data_t data;
-    u8 buf[MODLET_MAX_RTU_ADU];
-    u8 pdu[MODLET_MAX_PDU];
-    u8 frame[MODLET_MAX_RTU_ADU];
+    uint8_t buf[MODLET_MAX_RTU_ADU];
+    uint8_t pdu[MODLET_MAX_PDU];
+    uint8_t frame[MODLET_MAX_RTU_ADU];
     int idle = 0;
 
     server_data_init(&data);
     if (server_init(&server, &data) != MODLET_OK) {
         return fail("initialize server");
     }
-    if (modlet_posix_serial_open(&serial, path, baud) != MODLET_OK) {
+    modlet_posix_serial_config_t serial_config = {
+        .baud = baud,
+        .parity = MODLET_SERIAL_PARITY_NONE,
+        .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+    };
+    if (modlet_posix_serial_open(&serial, path, &serial_config) != MODLET_OK) {
         return fail("open serial");
     }
     printf("READY\n");
@@ -884,7 +904,7 @@ static int run_serial_server(const char *path, u32 baud, u8 unit) {
     transport = modlet_posix_serial_transport(&serial);
 
     while (data.requests < REQUESTS && idle < 20000) {
-        usize received = 0;
+        size_t received = 0;
         modlet_rtu_adu_t adu;
         modlet_err_t err = transport.read(transport.ctx, buf, sizeof(buf), &received);
 
@@ -907,8 +927,8 @@ static int run_serial_server(const char *path, u32 baud, u8 unit) {
             continue;
         }
         {
-            usize pdu_len = 0;
-            usize frame_len = 0;
+            size_t pdu_len = 0;
+            size_t frame_len = 0;
             modlet_pdu_t response;
 
             if (process(&server, &data, &adu.pdu, pdu, sizeof(pdu), &pdu_len) != MODLET_OK) {
@@ -936,11 +956,11 @@ static int run_client(modlet_client_t *client) {
     return result;
 }
 
-static int run_tcp_client(const char *host, const char *port_text, u8 unit) {
+static int run_tcp_client(const char *host, const char *port_text, uint8_t unit) {
     modlet_posix_socket_t socket = {0};
     modlet_client_config_t config;
     modlet_client_t client;
-    u16 port = (u16)strtoul(port_text, NULL, 10);
+    uint16_t port = (uint16_t)strtoul(port_text, NULL, 10);
     int result;
 
     if (modlet_posix_tcp_connect(&socket, host, port) != MODLET_OK) {
@@ -960,13 +980,18 @@ static int run_tcp_client(const char *host, const char *port_text, u8 unit) {
     return result;
 }
 
-static int run_serial_client(const char *path, u32 baud, u8 unit) {
+static int run_serial_client(const char *path, uint32_t baud, uint8_t unit) {
     modlet_posix_serial_t serial = {0};
     modlet_client_config_t config;
     modlet_client_t client;
     int result;
 
-    if (modlet_posix_serial_open(&serial, path, baud) != MODLET_OK) {
+    modlet_posix_serial_config_t serial_config = {
+        .baud = baud,
+        .parity = MODLET_SERIAL_PARITY_NONE,
+        .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+    };
+    if (modlet_posix_serial_open(&serial, path, &serial_config) != MODLET_OK) {
         return fail("open serial");
     }
     config.transport = modlet_posix_serial_transport(&serial);
@@ -984,26 +1009,26 @@ static int run_serial_client(const char *path, u32 baud, u8 unit) {
 }
 
 int main(int argc, char **argv) {
-    u8 unit;
-    u32 baud;
+    uint8_t unit;
+    uint32_t baud;
 
     if (argc < 4) {
         fprintf(stderr, "usage: %s MODE ...\n", argv[0]);
         return 2;
     }
     if (strcmp(argv[1], "server-tcp") == 0 && argc == 4) {
-        return run_tcp_server(argv[2], (u8)strtoul(argv[3], NULL, 10));
+        return run_tcp_server(argv[2], (uint8_t)strtoul(argv[3], NULL, 10));
     }
     if (strcmp(argv[1], "server-serial") == 0 && argc == 5) {
-        return run_serial_server(argv[2], (u32)strtoul(argv[3], NULL, 10),
-                                 (u8)strtoul(argv[4], NULL, 10));
+        return run_serial_server(argv[2], (uint32_t)strtoul(argv[3], NULL, 10),
+                                 (uint8_t)strtoul(argv[4], NULL, 10));
     }
     if (strcmp(argv[1], "client-tcp") == 0 && argc == 5) {
-        return run_tcp_client(argv[2], argv[3], (u8)strtoul(argv[4], NULL, 10));
+        return run_tcp_client(argv[2], argv[3], (uint8_t)strtoul(argv[4], NULL, 10));
     }
     if (strcmp(argv[1], "client-serial") == 0 && argc == 5) {
-        baud = (u32)strtoul(argv[3], NULL, 10);
-        unit = (u8)strtoul(argv[4], NULL, 10);
+        baud = (uint32_t)strtoul(argv[3], NULL, 10);
+        unit = (uint8_t)strtoul(argv[4], NULL, 10);
         return run_serial_client(argv[2], baud, unit);
     }
     fprintf(stderr, "invalid mode or arguments\n");

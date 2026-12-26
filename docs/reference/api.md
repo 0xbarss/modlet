@@ -2,7 +2,7 @@
 
 The public C99 API is declared in
 [`include/modlet/modlet.h`](https://github.com/0xbarss/modlet/blob/main/include/modlet/modlet.h),
-which includes [`include/types.h`](https://github.com/0xbarss/modlet/blob/main/include/types.h).
+which includes [`include/modlet/types.h`](https://github.com/0xbarss/modlet/blob/main/include/modlet/types.h).
 This guide explains how to select features, use the API groups, and manage caller-owned memory.
 The header is authoritative for function signatures, constants, and conditional declarations.
 
@@ -20,8 +20,8 @@ features. The optional `modlet::modlet_posix` target is installed when at least 
 transport are enabled. It links to `modlet::modlet` and supplies POSIX serial, IPv4 TCP, and
 monotonic-clock adapters. Consumers that use only the portable core do not need the POSIX target.
 
-The package installs `modlet/modlet.h`, `types.h`, the CMake package files, and the documentation
-under the configured install prefix. See [releasing](releases.md) for release archive contents.
+The package installs `modlet/modlet.h`, `modlet/types.h`, the CMake package files, and the documentation
+under the configured install prefix. See [releasing](../releases.md) for release archive contents.
 
 ## Feature selection
 
@@ -86,7 +86,10 @@ especially `MODLET_ERR_BUFFER_TOO_SMALL`, before interpreting the output buffer.
 4. On `MODLET_CLIENT_COMPLETE`, call `modlet_client_response`. The returned bytes remain valid
    until the next `start` or `init`. A received exception is also a completed response.
 5. On `MODLET_CLIENT_FAILED`, handle the returned error. `modlet_client_cancel` ends an active
-   transaction locally; it cannot undo bytes already transmitted or peer-side work.
+   transaction locally; it cannot undo bytes already transmitted or peer-side work. After a TCP
+   framing error (`MODLET_ERR_PROTOCOL_ID` or `MODLET_ERR_MALFORMED`) the client parser is reset
+   automatically, but the stream is desynchronized and the connection must be reconnected before
+   starting another transaction.
 
 A timeout covers both sending and response waiting. A zero timeout disables it. The library does
 not retry requests automatically; after a timeout or cancellation, a write may already have been
@@ -112,6 +115,14 @@ subrequest fails, earlier writes may already have succeeded.
 The core processes PDUs and does not route unit addresses. Applications using RTU or TCP framing
 must decode ADUs, apply their own unit-address policy, call `modlet_server_process` with the PDU,
 and frame the response. RTU broadcast response suppression is also the wrapper's responsibility.
+
+## RTU Broadcast
+
+Modbus RTU broadcast (unit address `0`) supports write function codes only: FC `05`, `06`, `0F`,
+`10`, `15`, `16`, and `17`. A broadcast request cannot produce a response, so read function codes
+(FC `01`, `02`, `03`, `04`, `14`, `2B/0E`) are rejected by `modlet_client_start` with
+`MODLET_ERR_INVALID_ARGUMENT`. Write function codes are accepted and complete locally after the
+request is sent, with an empty response (`{NULL, 0}`).
 
 ## POSIX adapters
 

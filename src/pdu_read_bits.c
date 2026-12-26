@@ -1,15 +1,15 @@
-#include "types.h"
+#include "modlet/types.h"
 
 #include "cursor.h"
 #include "modlet/modlet.h"
 #include "validate.h"
 
-static int is_read_bits_function(u8 function) {
+static int is_read_bits_function(uint8_t function) {
     return function == MODLET_FC_READ_COILS || function == MODLET_FC_READ_DISCRETE_INPUTS;
 }
 
-modlet_err_t modlet_read_bits_request_encode(const modlet_read_bits_request_t *request, u8 *buf,
-                                             usize cap, usize *len) {
+modlet_err_t modlet_read_bits_request_encode(const modlet_read_bits_request_t *request,
+                                             uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
 
     if (request == NULL || buf == NULL || len == NULL) {
@@ -40,12 +40,12 @@ modlet_err_t modlet_read_bits_request_encode(const modlet_read_bits_request_t *r
     return MODLET_OK;
 }
 
-modlet_err_t modlet_read_bits_request_decode(const u8 *buf, usize len,
+modlet_err_t modlet_read_bits_request_decode(const uint8_t *buf, size_t len,
                                              modlet_read_bits_request_t *request) {
     modlet_reader_t reader;
-    u8 function;
-    u16 start;
-    u16 quantity;
+    uint8_t function;
+    uint16_t start;
+    uint16_t quantity;
 
     if (request == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -77,11 +77,11 @@ modlet_err_t modlet_read_bits_request_decode(const u8 *buf, usize len,
     return MODLET_OK;
 }
 
-modlet_err_t modlet_read_bits_response_encode(const modlet_read_bits_response_t *response, u8 *buf,
-                                              usize cap, usize *len) {
+modlet_err_t modlet_read_bits_response_encode(const modlet_read_bits_response_t *response,
+                                              uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
-    usize byte_count;
-    usize required;
+    size_t byte_count;
+    size_t required;
 
     if (response == NULL || buf == NULL || len == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -104,7 +104,7 @@ modlet_err_t modlet_read_bits_response_encode(const modlet_read_bits_response_t 
 
     modlet_writer_init(&writer, buf, cap);
     modlet_writer_put_u8(&writer, response->function);
-    modlet_writer_put_u8(&writer, (u8)byte_count);
+    modlet_writer_put_u8(&writer, (uint8_t)byte_count);
     modlet_writer_put(&writer, response->bits, byte_count);
     if (modlet_writer_status(&writer) != MODLET_OK) {
         return modlet_writer_status(&writer);
@@ -115,15 +115,15 @@ modlet_err_t modlet_read_bits_response_encode(const modlet_read_bits_response_t 
     return MODLET_OK;
 }
 
-modlet_err_t modlet_read_bits_response_decode(const u8 *buf, usize len,
-                                              modlet_read_bits_response_t *response, u16 quantity,
-                                              u8 *bits, usize cap) {
+modlet_err_t modlet_read_bits_response_decode(const uint8_t *buf, size_t len,
+                                              modlet_read_bits_response_t *response,
+                                              uint16_t quantity, uint8_t *bits, size_t cap) {
     modlet_reader_t reader;
-    const u8 *values;
-    u8 function;
-    u8 byte_count;
-    usize expected;
-    usize i;
+    const uint8_t *values;
+    uint8_t function;
+    uint8_t byte_count;
+    size_t expected;
+    size_t i;
 
     if (response == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -143,7 +143,7 @@ modlet_err_t modlet_read_bits_response_decode(const u8 *buf, usize len,
     }
 
     expected = modlet_bit_byte_count(quantity);
-    if ((usize)byte_count != expected) {
+    if ((size_t)byte_count != expected) {
         return MODLET_ERR_MALFORMED;
     }
 

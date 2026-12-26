@@ -1,10 +1,8 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "modlet/modlet.h"
-#if MODLET_ENABLE_RTU
-#include "server_broadcast.h"
-#endif
-#include "server_units.h"
+
+#include "example_utils.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,20 +14,21 @@
 #define DEMO_IDLE_MS 5000u
 
 typedef struct demo_data {
-    u8 coils[DEMO_POINTS];
-    u8 discrete[DEMO_POINTS];
-    u16 holding[DEMO_POINTS];
-    u16 input[DEMO_POINTS];
-    u16 file_records[DEMO_POINTS];
+    uint8_t coils[DEMO_POINTS];
+    uint8_t discrete[DEMO_POINTS];
+    uint16_t holding[DEMO_POINTS];
+    uint16_t input[DEMO_POINTS];
+    uint16_t file_records[DEMO_POINTS];
 } demo_data_t;
 
-static const u8 demo_vendor[] = "modlet";
-static const u8 demo_product[] = "modlet-demo";
-static const u8 demo_revision[] = "0.2.0";
-static const u8 demo_url[] = "https://example.com/modlet";
-static const u8 demo_name[] = "modlet example server";
-static const u8 demo_model[] = "demo";
-static const u8 demo_app[] = "modlet";
+#if MODLET_ENABLE_DEVICE_ID
+static const uint8_t demo_vendor[] = "modlet";
+static const uint8_t demo_product[] = "modlet-demo";
+static const uint8_t demo_revision[] = "0.2.0";
+static const uint8_t demo_url[] = "https://example.com/modlet";
+static const uint8_t demo_name[] = "modlet example server";
+static const uint8_t demo_model[] = "demo";
+static const uint8_t demo_app[] = "modlet";
 static const modlet_device_id_object_t demo_device_objects[] = {
     {MODLET_DEVID_VENDOR_NAME, 6u, demo_vendor},
     {MODLET_DEVID_PRODUCT_CODE, 11u, demo_product},
@@ -40,8 +39,9 @@ static const modlet_device_id_object_t demo_device_objects[] = {
     {MODLET_DEVID_USER_APPLICATION_NAME, 6u, demo_app},
 };
 static const modlet_device_id_t demo_device_id = {
-    demo_device_objects, (u8)(sizeof(demo_device_objects) / sizeof(demo_device_objects[0])),
+    demo_device_objects, (uint8_t)(sizeof(demo_device_objects) / sizeof(demo_device_objects[0])),
     MODLET_DEVID_EXTENDED};
+#endif
 
 static void sleep_ms(long ms) {
     struct timespec ts;
@@ -56,8 +56,9 @@ static int fail(const char *message) {
     return 1;
 }
 
-static modlet_err_t copy_registers(const u16 *source, u16 start, u16 quantity, u16 *registers) {
-    u16 i;
+static modlet_err_t copy_registers(const uint16_t *source, uint16_t start, uint16_t quantity,
+                                   uint16_t *registers) {
+    uint16_t i;
 
     if (start > DEMO_POINTS || quantity > DEMO_POINTS - start) {
         return MODLET_ERR_ADDRESS;
@@ -68,8 +69,9 @@ static modlet_err_t copy_registers(const u16 *source, u16 start, u16 quantity, u
     return MODLET_OK;
 }
 
-static modlet_err_t copy_bits(const u8 *source, u16 start, u16 quantity, u8 *bits) {
-    u16 i;
+static modlet_err_t copy_bits(const uint8_t *source, uint16_t start, uint16_t quantity,
+                              uint8_t *bits) {
+    uint16_t i;
 
     if (start > DEMO_POINTS || quantity > DEMO_POINTS - start) {
         return MODLET_ERR_ADDRESS;
@@ -77,29 +79,32 @@ static modlet_err_t copy_bits(const u8 *source, u16 start, u16 quantity, u8 *bit
     memset(bits, 0, (quantity + 7u) / 8u);
     for (i = 0; i < quantity; i++) {
         if (source[start + i]) {
-            bits[i / 8u] |= (u8)(1u << (i % 8u));
+            bits[i / 8u] |= (uint8_t)(1u << (i % 8u));
         }
     }
     return MODLET_OK;
 }
 
-static modlet_err_t read_coils(void *ctx, u16 start, u16 quantity, u8 *bits) {
+static modlet_err_t read_coils(void *ctx, uint16_t start, uint16_t quantity, uint8_t *bits) {
     return copy_bits(((demo_data_t *)ctx)->coils, start, quantity, bits);
 }
 
-static modlet_err_t read_discrete_inputs(void *ctx, u16 start, u16 quantity, u8 *bits) {
+static modlet_err_t read_discrete_inputs(void *ctx, uint16_t start, uint16_t quantity,
+                                         uint8_t *bits) {
     return copy_bits(((demo_data_t *)ctx)->discrete, start, quantity, bits);
 }
 
-static modlet_err_t read_holding_registers(void *ctx, u16 start, u16 quantity, u16 *registers) {
+static modlet_err_t read_holding_registers(void *ctx, uint16_t start, uint16_t quantity,
+                                           uint16_t *registers) {
     return copy_registers(((demo_data_t *)ctx)->holding, start, quantity, registers);
 }
 
-static modlet_err_t read_input_registers(void *ctx, u16 start, u16 quantity, u16 *registers) {
+static modlet_err_t read_input_registers(void *ctx, uint16_t start, uint16_t quantity,
+                                         uint16_t *registers) {
     return copy_registers(((demo_data_t *)ctx)->input, start, quantity, registers);
 }
 
-static modlet_err_t write_single_coil(void *ctx, u16 address, u16 value) {
+static modlet_err_t write_single_coil(void *ctx, uint16_t address, uint16_t value) {
     demo_data_t *data = (demo_data_t *)ctx;
 
     if (address >= DEMO_POINTS) {
@@ -112,7 +117,7 @@ static modlet_err_t write_single_coil(void *ctx, u16 address, u16 value) {
     return MODLET_OK;
 }
 
-static modlet_err_t write_single_register(void *ctx, u16 address, u16 value) {
+static modlet_err_t write_single_register(void *ctx, uint16_t address, uint16_t value) {
     demo_data_t *data = (demo_data_t *)ctx;
 
     if (address >= DEMO_POINTS) {
@@ -122,23 +127,24 @@ static modlet_err_t write_single_register(void *ctx, u16 address, u16 value) {
     return MODLET_OK;
 }
 
-static modlet_err_t write_multiple_coils(void *ctx, u16 start, u16 quantity, const u8 *values) {
+static modlet_err_t write_multiple_coils(void *ctx, uint16_t start, uint16_t quantity,
+                                         const uint8_t *values) {
     demo_data_t *data = (demo_data_t *)ctx;
-    u16 i;
+    uint16_t i;
 
     if (start > DEMO_POINTS || quantity > DEMO_POINTS - start) {
         return MODLET_ERR_ADDRESS;
     }
     for (i = 0; i < quantity; i++) {
-        data->coils[start + i] = (u8)((values[i / 8u] >> (i % 8u)) & 1u);
+        data->coils[start + i] = (uint8_t)((values[i / 8u] >> (i % 8u)) & 1u);
     }
     return MODLET_OK;
 }
 
-static modlet_err_t write_multiple_registers(void *ctx, u16 start, u16 quantity,
-                                             const u16 *values) {
+static modlet_err_t write_multiple_registers(void *ctx, uint16_t start, uint16_t quantity,
+                                             const uint16_t *values) {
     demo_data_t *data = (demo_data_t *)ctx;
-    u16 i;
+    uint16_t i;
 
     if (start > DEMO_POINTS || quantity > DEMO_POINTS - start) {
         return MODLET_ERR_ADDRESS;
@@ -149,10 +155,11 @@ static modlet_err_t write_multiple_registers(void *ctx, u16 start, u16 quantity,
     return MODLET_OK;
 }
 
-static modlet_err_t read_file_record(void *ctx, u16 file_number, u16 record_number,
-                                     u16 record_length, u16 *registers) {
+#if MODLET_ENABLE_FILE_RECORDS
+static modlet_err_t read_file_record(void *ctx, uint16_t file_number, uint16_t record_number,
+                                     uint16_t record_length, uint16_t *registers) {
     demo_data_t *data = (demo_data_t *)ctx;
-    u16 i;
+    uint16_t i;
 
     if (file_number != 0u || record_number > DEMO_POINTS ||
         record_length > DEMO_POINTS - record_number) {
@@ -163,11 +170,13 @@ static modlet_err_t read_file_record(void *ctx, u16 file_number, u16 record_numb
     }
     return MODLET_OK;
 }
+#endif
 
-static modlet_err_t write_file_record(void *ctx, u16 file_number, u16 record_number,
-                                      u16 record_length, const u16 *registers) {
+#if MODLET_ENABLE_FILE_RECORDS
+static modlet_err_t write_file_record(void *ctx, uint16_t file_number, uint16_t record_number,
+                                      uint16_t record_length, const uint16_t *registers) {
     demo_data_t *data = (demo_data_t *)ctx;
-    u16 i;
+    uint16_t i;
 
     if (file_number != 0u || record_number > DEMO_POINTS ||
         record_length > DEMO_POINTS - record_number) {
@@ -178,17 +187,18 @@ static modlet_err_t write_file_record(void *ctx, u16 file_number, u16 record_num
     }
     return MODLET_OK;
 }
+#endif
 
 static void data_init(demo_data_t *data) {
-    u16 i;
+    uint16_t i;
 
     memset(data, 0, sizeof(*data));
     for (i = 0; i < DEMO_POINTS; i++) {
-        data->coils[i] = (u8)(i % 3u == 0u ? 1u : 0u);
-        data->discrete[i] = (u8)(i % 2u == 0u ? 1u : 0u);
-        data->holding[i] = (u16)(100u + i);
-        data->input[i] = (u16)(1000u + i);
-        data->file_records[i] = (u16)(2000u + i);
+        data->coils[i] = (uint8_t)(i % 3u == 0u ? 1u : 0u);
+        data->discrete[i] = (uint8_t)(i % 2u == 0u ? 1u : 0u);
+        data->holding[i] = (uint16_t)(100u + i);
+        data->input[i] = (uint16_t)(1000u + i);
+        data->file_records[i] = (uint16_t)(2000u + i);
     }
 }
 
@@ -204,18 +214,22 @@ static modlet_err_t server_init(modlet_server_t *server, demo_data_t *data) {
     callbacks.write_single_register = write_single_register;
     callbacks.write_multiple_coils = write_multiple_coils;
     callbacks.write_multiple_registers = write_multiple_registers;
+#if MODLET_ENABLE_FILE_RECORDS
     callbacks.read_file_record = read_file_record;
     callbacks.write_file_record = write_file_record;
+#endif
+#if MODLET_ENABLE_DEVICE_ID
     callbacks.device_id = &demo_device_id;
+#endif
     return modlet_server_init(server, &callbacks);
 }
 
-static int write_all(modlet_transport_t *transport, const u8 *data, usize len) {
-    usize total = 0;
+static int write_all(modlet_transport_t *transport, const uint8_t *data, size_t len) {
+    size_t total = 0;
     int attempt;
 
     for (attempt = 0; attempt < 5000 && total < len; attempt++) {
-        usize written = 0;
+        size_t written = 0;
 
         if (transport->write(transport->ctx, data + total, len - total, &written) != MODLET_OK) {
             return -1;
@@ -236,18 +250,20 @@ static int serve_tcp(const char *host, const char *port_text) {
     modlet_tcp_parser_t parser;
     modlet_server_t server;
     demo_data_t data;
-    u8 buf[256];
-    u8 pdu[MODLET_MAX_PDU];
-    u8 frame[MODLET_MAX_TCP_ADU];
-    u32 port = (u32)strtoul(port_text, NULL, 10);
-    u32 last;
+    uint8_t buf[256];
+    uint8_t frame[MODLET_MAX_TCP_ADU];
+    uint16_t port;
+    uint32_t last;
     unsigned requests = 0;
 
     data_init(&data);
     if (server_init(&server, &data) != MODLET_OK) {
         return fail("initialize server");
     }
-    if (modlet_posix_tcp_listen(&listener, host, (u16)port, NULL) != MODLET_OK) {
+    if (parse_port(port_text, &port) != 0) {
+        return fail("invalid port");
+    }
+    if (modlet_posix_tcp_listen(&listener, host, port, NULL) != MODLET_OK) {
         return fail("listen on TCP socket");
     }
     printf("server: listening on %s:%u\n", host, (unsigned)port);
@@ -261,8 +277,8 @@ static int serve_tcp(const char *host, const char *port_text) {
     last = modlet_posix_clock(NULL);
 
     for (;;) {
-        usize received = 0;
-        usize offset = 0;
+        size_t received = 0;
+        size_t offset = 0;
         modlet_err_t err = transport.read(transport.ctx, buf, sizeof(buf), &received);
 
         if (err == MODLET_ERR_TRANSPORT) {
@@ -272,7 +288,7 @@ static int serve_tcp(const char *host, const char *port_text) {
             return fail("read TCP socket");
         }
         if (received == 0u) {
-            if ((u32)(modlet_posix_clock(NULL) - last) >= DEMO_IDLE_MS) {
+            if ((uint32_t)(modlet_posix_clock(NULL) - last) >= DEMO_IDLE_MS) {
                 break;
             }
             sleep_ms(1);
@@ -281,7 +297,7 @@ static int serve_tcp(const char *host, const char *port_text) {
         last = modlet_posix_clock(NULL);
 
         while (offset < received) {
-            usize consumed = 0;
+            size_t consumed = 0;
 
             err = modlet_tcp_parser_feed(&parser, buf + offset, received - offset, &consumed);
             if (err != MODLET_OK) {
@@ -290,9 +306,7 @@ static int serve_tcp(const char *host, const char *port_text) {
             offset += consumed;
             for (;;) {
                 modlet_tcp_adu_t adu;
-                modlet_pdu_t response;
-                usize response_len = 0;
-                usize frame_len = 0;
+                size_t frame_len = 0;
 
                 err = modlet_tcp_parser_next(&parser, &adu);
                 if (err == MODLET_ERR_TRUNCATED) {
@@ -301,19 +315,16 @@ static int serve_tcp(const char *host, const char *port_text) {
                 if (err != MODLET_OK) {
                     return fail("parse TCP frame");
                 }
-                if (!modlet_example_should_process_tcp_unit(adu.unit, DEMO_UNIT)) {
+                err = modlet_server_process_tcp_adu(&server, DEMO_UNIT, &adu, frame, sizeof(frame),
+                                                    &frame_len);
+                if (err == MODLET_ERR_UNIT_ID) {
                     printf("server: ignored frame for unit %u\n", (unsigned)adu.unit);
                     continue;
                 }
-                if (modlet_server_process(&server, &adu.pdu, pdu, sizeof(pdu), &response_len) !=
-                    MODLET_OK) {
+                if (err != MODLET_OK) {
                     continue;
                 }
-                response.data = pdu;
-                response.len = response_len;
-                if (modlet_tcp_adu_encode(adu.transaction_id, adu.unit, &response, frame,
-                                          sizeof(frame), &frame_len) != MODLET_OK ||
-                    write_all(&transport, frame, frame_len) != 0) {
+                if (write_all(&transport, frame, frame_len) != 0) {
                     return fail("write TCP response");
                 }
                 requests++;
@@ -332,18 +343,32 @@ static int serve_serial(const char *path, const char *baud_text) {
     modlet_transport_t transport;
     modlet_server_t server;
     demo_data_t data;
-    u8 buf[MODLET_MAX_RTU_ADU];
-    u8 pdu[MODLET_MAX_PDU];
-    u8 frame[MODLET_MAX_RTU_ADU];
-    u32 baud = (u32)strtoul(baud_text, NULL, 10);
-    u32 last;
+    uint8_t buf[MODLET_MAX_RTU_ADU];
+    uint8_t frame[MODLET_MAX_RTU_ADU];
+    uint32_t baud = (uint32_t)strtoul(baud_text, NULL, 10);
+    uint32_t last;
     unsigned requests = 0;
 
     data_init(&data);
     if (server_init(&server, &data) != MODLET_OK) {
         return fail("initialize server");
     }
-    if (modlet_posix_serial_open(&serial, path, baud) != MODLET_OK) {
+    modlet_posix_serial_config_t serial_config = {
+        .baud = baud,
+        .parity = MODLET_SERIAL_PARITY_NONE,
+        .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+    };
+    /* RS-485 direction control examples (commented out):
+     *
+     *   Linux TIOCSRS485 (kernel handles direction toggling):
+     *     .rs485 = MODLET_SERIAL_RS485_AUTO,
+     *
+     *   GPIO-driven direction toggling via callback:
+     *     .rs485 = MODLET_SERIAL_RS485_MANUAL,
+     *     .set_rts = my_gpio_set_rts,
+     *     .set_rts_ctx = my_gpio_ctx,
+     */
+    if (modlet_posix_serial_open(&serial, path, &serial_config) != MODLET_OK) {
         return fail("open serial port");
     }
     transport = modlet_posix_serial_transport(&serial);
@@ -351,8 +376,28 @@ static int serve_serial(const char *path, const char *baud_text) {
     printf("server: serial %s at %u baud\n", path, (unsigned)baud);
     fflush(stdout);
 
+    /* Event-loop integration example (commented out):
+     *
+     *   int fd = modlet_posix_serial_fd(&serial);
+     *   struct pollfd pfd = { .fd = fd, .events = POLLIN };
+     *
+     *   for (;;) {
+     *       uint32_t now = modlet_posix_clock(NULL);
+     *       uint32_t deadline_ms = modlet_client_deadline_ms(&client, now);
+     *       int timeout = deadline_ms > 0 ? (int)deadline_ms : DEMO_IDLE_MS;
+     *
+     *       if (poll(&pfd, 1, timeout) <= 0) {
+     *           continue;
+     *       }
+     *
+     *       if (modlet_client_poll(&client) != MODLET_OK) {
+     *           break;
+     *       }
+     *   }
+     */
+
     for (;;) {
-        usize received = 0;
+        size_t received = 0;
         modlet_rtu_adu_t adu;
         modlet_err_t err = transport.read(transport.ctx, buf, sizeof(buf), &received);
 
@@ -363,7 +408,7 @@ static int serve_serial(const char *path, const char *baud_text) {
             return fail("read serial port");
         }
         if (received == 0u) {
-            if ((u32)(modlet_posix_clock(NULL) - last) >= DEMO_IDLE_MS) {
+            if ((uint32_t)(modlet_posix_clock(NULL) - last) >= DEMO_IDLE_MS) {
                 break;
             }
             sleep_ms(1);
@@ -374,32 +419,27 @@ static int serve_serial(const char *path, const char *baud_text) {
             printf("server: ignored malformed RTU frame\n");
             continue;
         }
-        if (!modlet_example_should_process_serial_unit(adu.unit, DEMO_UNIT)) {
-            printf("server: ignored frame for unit %u\n", (unsigned)adu.unit);
-            continue;
-        }
-        if (adu.unit == 0u && !modlet_example_is_broadcast_write(&adu.pdu)) {
-            printf("server: ignored non-write broadcast frame\n");
-            continue;
-        }
         {
-            modlet_pdu_t response;
-            usize response_len = 0;
-            usize frame_len = 0;
+            size_t frame_len = 0;
 
-            if (modlet_example_process_serial_adu(&server, &adu, pdu, sizeof(pdu), &response_len) !=
-                MODLET_OK) {
+            err = modlet_server_process_rtu_adu(&server, DEMO_UNIT, &adu, frame, sizeof(frame),
+                                                &frame_len);
+            if (err == MODLET_ERR_UNIT_ID) {
+                printf("server: ignored frame for unit %u\n", (unsigned)adu.unit);
                 continue;
             }
-            if (adu.unit == 0u) {
-                requests++;
+            if (err == MODLET_ERR_INVALID_ARGUMENT) {
+                printf("server: ignored non-write broadcast frame\n");
                 continue;
             }
-            response.data = pdu;
-            response.len = response_len;
-            if (modlet_rtu_adu_encode(adu.unit, &response, frame, sizeof(frame), &frame_len) !=
-                    MODLET_OK ||
-                write_all(&transport, frame, frame_len) != 0) {
+            if (err != MODLET_OK) {
+                continue;
+            }
+            if (frame_len == 0u) {
+                requests++; /* broadcast: processed, no reply */
+                continue;
+            }
+            if (write_all(&transport, frame, frame_len) != 0) {
                 return fail("write serial response");
             }
             requests++;

@@ -18,7 +18,7 @@ This document records the key architectural and protocol decisions in `modlet`, 
 
 ## 3. Non-Owning `modlet_pdu_t` Views
 
-- **Decision**: `modlet_pdu_t` is a `{ const u8 *data; usize len; }` slice pointing into existing buffers rather than copying PDU payloads.
+- **Decision**: `modlet_pdu_t` is a `{ const uint8_t *data; size_t len; }` slice pointing into existing buffers rather than copying PDU payloads.
 - **Rationale**: Avoids redundant 253-byte copies across PDU, ADU, and client/server layers.
 - **Trade-off**: Callers must respect documented view lifetimes (e.g., a parsed TCP PDU view is invalidated by the next `modlet_tcp_parser_feed`, `next`, or `init` call).
 
@@ -60,7 +60,7 @@ This document records the key architectural and protocol decisions in `modlet`, 
 
 ## 10. FC 2B/0E Device Identification as an Application Table
 
-- **Decision**: FC `2B`/`0E` is served from an application-provided `modlet_device_id_t` table of `{id, length, const u8 *value}` objects, sorted by object ID, referenced from `modlet_server_callbacks_t.device_id`. The protocol core does not allocate, copy, or own object values, and does not use `server->scratch`.
+- **Decision**: FC `2B`/`0E` is served from an application-provided `modlet_device_id_t` table of `{id, length, const uint8_t *value}` objects, sorted by object ID, referenced from `modlet_server_callbacks_t.device_id`. The protocol core does not allocate, copy, or own object values, and does not use `server->scratch`.
 - **Rationale**: Device identification data is product-specific and often lives in flash or static application storage. A table keeps the core allocation-free, makes the supported object set explicit, and lets the server enforce object ordering, conformity-level and reserved-ID rules, and the `MODLET_MAX_PDU` limit without a per-object callback.
 - **Trade-off**: The table and every value must remain valid for the server's lifetime. Applications that generate identification data dynamically must maintain that storage themselves. A missing or malformed table returns exception `01` or `04` rather than synthesizing data.
 

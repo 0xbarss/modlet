@@ -1,20 +1,20 @@
-#include "types.h"
+#include "modlet/types.h"
 
 #include "cursor.h"
 #include "modlet/modlet.h"
 
-static int is_device_code(u8 code) {
+static int is_device_code(uint8_t code) {
     return code == MODLET_EXC_ILLEGAL_FUNCTION || code == MODLET_EXC_ILLEGAL_DATA_ADDRESS ||
            code == MODLET_EXC_ILLEGAL_DATA_VALUE || code == MODLET_EXC_SERVER_DEVICE_FAILURE;
 }
 
-static int is_known_code(u8 code) {
+static int is_known_code(uint8_t code) {
     return is_device_code(code) || code == MODLET_EXC_GATEWAY_PATH_UNAVAILABLE ||
            code == MODLET_EXC_GATEWAY_TARGET_FAILED_TO_RESPOND;
 }
 
-modlet_err_t modlet_exception_response_encode(const modlet_exception_response_t *response, u8 *buf,
-                                              usize cap, usize *len) {
+modlet_err_t modlet_exception_response_encode(const modlet_exception_response_t *response,
+                                              uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
 
     if (response == NULL || buf == NULL || len == NULL) {
@@ -31,7 +31,7 @@ modlet_err_t modlet_exception_response_encode(const modlet_exception_response_t 
     }
 
     modlet_writer_init(&writer, buf, cap);
-    modlet_writer_put_u8(&writer, (u8)(response->function | MODLET_EXCEPTION_FLAG));
+    modlet_writer_put_u8(&writer, (uint8_t)(response->function | MODLET_EXCEPTION_FLAG));
     modlet_writer_put_u8(&writer, response->code);
     if (modlet_writer_status(&writer) != MODLET_OK) {
         return modlet_writer_status(&writer);
@@ -41,11 +41,11 @@ modlet_err_t modlet_exception_response_encode(const modlet_exception_response_t 
     return MODLET_OK;
 }
 
-modlet_err_t modlet_exception_response_decode(const u8 *buf, usize len,
+modlet_err_t modlet_exception_response_decode(const uint8_t *buf, size_t len,
                                               modlet_exception_response_t *response) {
     modlet_reader_t reader;
-    u8 function;
-    u8 code;
+    uint8_t function;
+    uint8_t code;
 
     if (response == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -67,7 +67,7 @@ modlet_err_t modlet_exception_response_decode(const u8 *buf, usize len,
         return MODLET_ERR_MALFORMED;
     }
 
-    response->function = (u8)(function & (u8)~MODLET_EXCEPTION_FLAG);
+    response->function = (uint8_t)(function & (uint8_t)~MODLET_EXCEPTION_FLAG);
     response->code = code;
     return MODLET_OK;
 }

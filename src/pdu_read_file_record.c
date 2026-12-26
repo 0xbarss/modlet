@@ -1,12 +1,12 @@
-#include "types.h"
+#include "modlet/types.h"
 
 #include "bytes.h"
 #include "cursor.h"
 #include "modlet/modlet.h"
 #include "validate.h"
 
-static modlet_err_t validate_read_subrequest(u8 reference_type, u16 record_number,
-                                             u16 record_length) {
+static modlet_err_t validate_read_subrequest(uint8_t reference_type, uint16_t record_number,
+                                             uint16_t record_length) {
     if (reference_type != MODLET_FILE_RECORD_REFERENCE_TYPE) {
         return MODLET_ERR_VALUE;
     }
@@ -20,11 +20,11 @@ static modlet_err_t validate_read_subrequest(u8 reference_type, u16 record_numbe
 }
 
 modlet_err_t
-modlet_read_file_record_request_encode(const modlet_read_file_record_request_t *request, u8 *buf,
-                                       usize cap, usize *len) {
+modlet_read_file_record_request_encode(const modlet_read_file_record_request_t *request,
+                                       uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
-    usize required;
-    u8 i;
+    size_t required;
+    uint8_t i;
 
     if (request == NULL || buf == NULL || len == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -48,14 +48,14 @@ modlet_read_file_record_request_encode(const modlet_read_file_record_request_t *
         }
     }
 
-    required = 2u + (usize)request->count * 7u;
+    required = 2u + (size_t)request->count * 7u;
     if (cap < required) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
     }
 
     modlet_writer_init(&writer, buf, cap);
     modlet_writer_put_u8(&writer, request->function);
-    modlet_writer_put_u8(&writer, (u8)(request->count * 7u));
+    modlet_writer_put_u8(&writer, (uint8_t)(request->count * 7u));
     for (i = 0u; i < request->count; i++) {
         const modlet_read_file_record_subrequest_t *subrequest = &request->subrequests[i];
 
@@ -73,14 +73,14 @@ modlet_read_file_record_request_encode(const modlet_read_file_record_request_t *
 }
 
 modlet_err_t modlet_read_file_record_request_decode(
-    const u8 *buf, usize len, modlet_read_file_record_request_t *request,
-    modlet_read_file_record_subrequest_t *subrequests, usize cap) {
+    const uint8_t *buf, size_t len, modlet_read_file_record_request_t *request,
+    modlet_read_file_record_subrequest_t *subrequests, size_t cap) {
     modlet_reader_t reader;
-    const u8 *descriptors;
-    u8 function;
-    u8 byte_count;
-    u8 count;
-    u8 i;
+    const uint8_t *descriptors;
+    uint8_t function;
+    uint8_t byte_count;
+    uint8_t count;
+    uint8_t i;
 
     if (request == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -97,7 +97,15 @@ modlet_err_t modlet_read_file_record_request_decode(
     if (function != MODLET_FC_READ_FILE_RECORD) {
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
-    if (byte_count == 0u || byte_count % 7u != 0u) {
+    if (byte_count == 0u) {
+        return MODLET_ERR_MALFORMED;
+    }
+
+    count = 0u;
+    while ((size_t)count * 7u < (size_t)byte_count) {
+        count++;
+    }
+    if ((size_t)count * 7u != (size_t)byte_count) {
         return MODLET_ERR_MALFORMED;
     }
 
@@ -109,21 +117,20 @@ modlet_err_t modlet_read_file_record_request_decode(
         return MODLET_ERR_MALFORMED;
     }
 
-    count = (u8)(byte_count / 7u);
     if (count > MODLET_MAX_FC14_SUBREQUESTS) {
         return MODLET_ERR_MALFORMED;
     }
     if (subrequests == NULL) {
         return MODLET_ERR_NULL_POINTER;
     }
-    if ((usize)count > cap) {
+    if ((size_t)count > cap) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
     }
 
     for (i = 0u; i < count; i++) {
-        const u8 *descriptor = descriptors + (usize)i * 7u;
-        u16 record_number = modlet_be16_get(descriptor + 3u);
-        u16 record_length = modlet_be16_get(descriptor + 5u);
+        const uint8_t *descriptor = descriptors + (size_t)i * 7u;
+        uint16_t record_number = modlet_be16_get(descriptor + 3u);
+        uint16_t record_length = modlet_be16_get(descriptor + 5u);
         modlet_err_t status = validate_read_subrequest(descriptor[0], record_number, record_length);
 
         if (status != MODLET_OK) {
@@ -132,7 +139,7 @@ modlet_err_t modlet_read_file_record_request_decode(
     }
 
     for (i = 0u; i < count; i++) {
-        const u8 *descriptor = descriptors + (usize)i * 7u;
+        const uint8_t *descriptor = descriptors + (size_t)i * 7u;
 
         subrequests[i].file_number = modlet_be16_get(descriptor + 1u);
         subrequests[i].record_number = modlet_be16_get(descriptor + 3u);
@@ -146,13 +153,13 @@ modlet_err_t modlet_read_file_record_request_decode(
 }
 
 modlet_err_t
-modlet_read_file_record_response_encode(const modlet_read_file_record_response_t *response, u8 *buf,
-                                        usize cap, usize *len) {
+modlet_read_file_record_response_encode(const modlet_read_file_record_response_t *response,
+                                        uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
-    usize byte_count = 0u;
-    usize required;
-    u8 i;
-    u8 j;
+    size_t byte_count = 0u;
+    size_t required;
+    uint8_t i;
+    uint8_t j;
 
     if (response == NULL || buf == NULL || len == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -168,7 +175,7 @@ modlet_read_file_record_response_encode(const modlet_read_file_record_response_t
     }
     for (i = 0u; i < response->count; i++) {
         const modlet_read_file_record_subresponse_t *subresponse = &response->subresponses[i];
-        usize entry_size;
+        size_t entry_size;
 
         if (!modlet_quantity_in_range(subresponse->record_length, MODLET_MAX_FC14_RECORDS)) {
             return MODLET_ERR_QUANTITY;
@@ -176,7 +183,7 @@ modlet_read_file_record_response_encode(const modlet_read_file_record_response_t
         if (subresponse->registers == NULL) {
             return MODLET_ERR_NULL_POINTER;
         }
-        entry_size = 2u + (usize)subresponse->record_length * 2u;
+        entry_size = 2u + (size_t)subresponse->record_length * 2u;
         if (entry_size > MODLET_MAX_PDU - 2u - byte_count) {
             return MODLET_ERR_MALFORMED;
         }
@@ -189,11 +196,11 @@ modlet_read_file_record_response_encode(const modlet_read_file_record_response_t
 
     modlet_writer_init(&writer, buf, cap);
     modlet_writer_put_u8(&writer, response->function);
-    modlet_writer_put_u8(&writer, (u8)byte_count);
+    modlet_writer_put_u8(&writer, (uint8_t)byte_count);
     for (i = 0u; i < response->count; i++) {
         const modlet_read_file_record_subresponse_t *subresponse = &response->subresponses[i];
 
-        modlet_writer_put_u8(&writer, (u8)(1u + 2u * subresponse->record_length));
+        modlet_writer_put_u8(&writer, (uint8_t)(1u + 2u * subresponse->record_length));
         modlet_writer_put_u8(&writer, MODLET_FILE_RECORD_REFERENCE_TYPE);
         for (j = 0u; j < subresponse->record_length; j++) {
             modlet_writer_put_u16(&writer, subresponse->registers[j]);
@@ -207,19 +214,18 @@ modlet_read_file_record_response_encode(const modlet_read_file_record_response_t
     return MODLET_OK;
 }
 
-modlet_err_t
-modlet_read_file_record_response_decode(const u8 *buf, usize len,
-                                        modlet_read_file_record_response_t *response,
-                                        modlet_read_file_record_subresponse_t *subresponses,
-                                        usize subresponse_cap, u16 *registers, usize register_cap) {
+modlet_err_t modlet_read_file_record_response_decode(
+    const uint8_t *buf, size_t len, modlet_read_file_record_response_t *response,
+    modlet_read_file_record_subresponse_t *subresponses, size_t subresponse_cap,
+    uint16_t *registers, size_t register_cap) {
     modlet_reader_t reader;
-    const u8 *payload;
-    u8 function;
-    u8 byte_count;
-    usize offset = 0u;
-    usize total_registers = 0u;
-    usize count = 0u;
-    usize i;
+    const uint8_t *payload;
+    uint8_t function;
+    uint8_t byte_count;
+    size_t offset = 0u;
+    size_t total_registers = 0u;
+    size_t count = 0u;
+    size_t i;
 
     if (response == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -249,27 +255,27 @@ modlet_read_file_record_response_decode(const u8 *buf, usize len,
     }
 
     while (offset < byte_count) {
-        u8 record_bytes;
-        u16 record_length;
+        uint8_t record_bytes;
+        uint16_t record_length;
 
-        if ((usize)byte_count - offset < 1u) {
+        if ((size_t)byte_count - offset < 1u) {
             return MODLET_ERR_MALFORMED;
         }
         record_bytes = payload[offset];
         if (record_bytes < 3u || (record_bytes & 1u) == 0u ||
-            (usize)record_bytes + 1u > (usize)byte_count - offset) {
+            (size_t)record_bytes + 1u > (size_t)byte_count - offset) {
             return MODLET_ERR_MALFORMED;
         }
         if (payload[offset + 1u] != MODLET_FILE_RECORD_REFERENCE_TYPE) {
             return MODLET_ERR_VALUE;
         }
-        record_length = (u16)((record_bytes - 1u) / 2u);
+        record_length = (uint16_t)((record_bytes - 1u) / 2u);
         if (!modlet_quantity_in_range(record_length, MODLET_MAX_FC14_RECORDS)) {
             return MODLET_ERR_QUANTITY;
         }
         total_registers += record_length;
         count++;
-        offset += (usize)record_bytes + 1u;
+        offset += (size_t)record_bytes + 1u;
     }
     if (count == 0u || count > MODLET_MAX_FC14_SUBRESPONSES) {
         return MODLET_ERR_MALFORMED;
@@ -284,21 +290,22 @@ modlet_read_file_record_response_decode(const u8 *buf, usize len,
     offset = 0u;
     total_registers = 0u;
     for (i = 0u; i < count; i++) {
-        u8 record_bytes = payload[offset];
-        u16 record_length = (u16)((record_bytes - 1u) / 2u);
-        u16 j;
+        uint8_t record_bytes = payload[offset];
+        uint16_t record_length = (uint16_t)((record_bytes - 1u) / 2u);
+        uint16_t j;
 
         subresponses[i].record_length = record_length;
         subresponses[i].registers = registers + total_registers;
         for (j = 0u; j < record_length; j++) {
-            registers[total_registers + j] = modlet_be16_get(payload + offset + 2u + (usize)j * 2u);
+            registers[total_registers + j] =
+                modlet_be16_get(payload + offset + 2u + (size_t)j * 2u);
         }
         total_registers += record_length;
-        offset += (usize)record_bytes + 1u;
+        offset += (size_t)record_bytes + 1u;
     }
 
     response->function = function;
-    response->count = (u8)count;
+    response->count = (uint8_t)count;
     response->subresponses = subresponses;
     return MODLET_OK;
 }

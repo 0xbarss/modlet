@@ -1,17 +1,17 @@
-#include "types.h"
+#include "modlet/types.h"
 
 #include "bytes.h"
 #include "cursor.h"
 #include "modlet/modlet.h"
 #include "validate.h"
 
-static int is_read_registers_function(u8 function) {
+static int is_read_registers_function(uint8_t function) {
     return function == MODLET_FC_READ_HOLDING_REGISTERS ||
            function == MODLET_FC_READ_INPUT_REGISTERS;
 }
 
 modlet_err_t modlet_read_registers_request_encode(const modlet_read_registers_request_t *request,
-                                                  u8 *buf, usize cap, usize *len) {
+                                                  uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
 
     if (request == NULL || buf == NULL || len == NULL) {
@@ -42,12 +42,12 @@ modlet_err_t modlet_read_registers_request_encode(const modlet_read_registers_re
     return MODLET_OK;
 }
 
-modlet_err_t modlet_read_registers_request_decode(const u8 *buf, usize len,
+modlet_err_t modlet_read_registers_request_decode(const uint8_t *buf, size_t len,
                                                   modlet_read_registers_request_t *request) {
     modlet_reader_t reader;
-    u8 function;
-    u16 start;
-    u16 quantity;
+    uint8_t function;
+    uint16_t start;
+    uint16_t quantity;
 
     if (request == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -80,10 +80,10 @@ modlet_err_t modlet_read_registers_request_decode(const u8 *buf, usize len,
 }
 
 modlet_err_t modlet_read_registers_response_encode(const modlet_read_registers_response_t *response,
-                                                   u8 *buf, usize cap, usize *len) {
+                                                   uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
-    usize required;
-    u16 i;
+    size_t required;
+    uint16_t i;
 
     if (response == NULL || buf == NULL || len == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -98,14 +98,14 @@ modlet_err_t modlet_read_registers_response_encode(const modlet_read_registers_r
         return MODLET_ERR_NULL_POINTER;
     }
 
-    required = 2u + (usize)response->quantity * 2u;
+    required = 2u + (size_t)response->quantity * 2u;
     if (cap < required) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
     }
 
     modlet_writer_init(&writer, buf, cap);
     modlet_writer_put_u8(&writer, response->function);
-    modlet_writer_put_u8(&writer, (u8)(response->quantity * 2u));
+    modlet_writer_put_u8(&writer, (uint8_t)(response->quantity * 2u));
     for (i = 0; i < response->quantity; i++) {
         modlet_writer_put_u16(&writer, response->registers[i]);
     }
@@ -117,15 +117,15 @@ modlet_err_t modlet_read_registers_response_encode(const modlet_read_registers_r
     return MODLET_OK;
 }
 
-modlet_err_t modlet_read_registers_response_decode(const u8 *buf, usize len,
+modlet_err_t modlet_read_registers_response_decode(const uint8_t *buf, size_t len,
                                                    modlet_read_registers_response_t *response,
-                                                   u16 *registers, usize cap) {
+                                                   uint16_t *registers, size_t cap) {
     modlet_reader_t reader;
-    const u8 *values;
-    u8 function;
-    u8 byte_count;
-    u16 quantity;
-    u16 i;
+    const uint8_t *values;
+    uint8_t function;
+    uint8_t byte_count;
+    uint16_t quantity;
+    uint16_t i;
 
     if (response == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -144,7 +144,7 @@ modlet_err_t modlet_read_registers_response_decode(const u8 *buf, usize len,
         return MODLET_ERR_MALFORMED;
     }
 
-    quantity = (u16)(byte_count / 2u);
+    quantity = (uint16_t)(byte_count / 2u);
     if (!modlet_quantity_valid(function, quantity)) {
         return MODLET_ERR_QUANTITY;
     }
@@ -159,12 +159,12 @@ modlet_err_t modlet_read_registers_response_decode(const u8 *buf, usize len,
     if (registers == NULL) {
         return MODLET_ERR_NULL_POINTER;
     }
-    if ((usize)quantity > cap) {
+    if ((size_t)quantity > cap) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
     }
 
     for (i = 0; i < quantity; i++) {
-        registers[i] = modlet_be16_get(values + (usize)i * 2u);
+        registers[i] = modlet_be16_get(values + (size_t)i * 2u);
     }
 
     response->function = function;

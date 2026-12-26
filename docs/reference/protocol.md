@@ -42,7 +42,7 @@ All multi-byte integers in PDUs and MBAP headers are **big-endian** (network byt
 |   Unit Address    |        PDU         | CRC Low | CRC High|
 |     (1 byte)      |   (1..253 bytes)   | (1 byte)| (1 byte)|
 +-------------------+--------------------+---------+---------+
-|<------------------- CRC-16/MODBUS ------------------->|
+|<---------------------- CRC-16/MODBUS --------------------->|
 ```
 
 - **Valid frame length**: `4` to `256` bytes (`< 4` -> `MODLET_ERR_TRUNCATED`, `> 256` -> `MODLET_ERR_MALFORMED`).
@@ -107,7 +107,7 @@ All multi-byte integers in PDUs and MBAP headers are **big-endian** (network byt
 
 - **Request (5 bytes)**: `[fc (1)] [address (2)] [value (2)]`
   - For FC `05`, `value` must be `0x0000` or `0xFF00` (otherwise `MODLET_ERR_VALUE`).
-  - For FC `06`, any `u16` value is valid.
+  - For FC `06`, any `uint16_t` value is valid.
 - **Response (5 bytes)**: Exact echo of the 5-byte request.
 
 ### FC `0F` (Write Multiple Coils)
@@ -128,7 +128,7 @@ All multi-byte integers in PDUs and MBAP headers are **big-endian** (network byt
   `[0x14 (1)] [byte_count (1)] [subrequest ...]`
   - Each subrequest is `[reference_type = 0x06 (1)] [file_number (2)] [record_number (2)] [record_length (2)]`.
   - `byte_count` is a non-zero multiple of `7`, at most `245`; a request may contain `1..35` subrequests.
-  - `record_number` is `0..9999`; `record_length` is `1..125` registers. File numbers use the full `u16` range.
+  - `record_number` is `0..9999`; `record_length` is `1..125` registers. File numbers use the full `uint16_t` range.
 - **Response (`2 + byte_count` bytes)**:
   `[0x14 (1)] [byte_count (1)] [subresponse ...]`
   - Each subresponse is `[length (1)] [reference_type = 0x06 (1)] [registers (2 * quantity)]`.
@@ -187,6 +187,8 @@ All multi-byte integers in PDUs and MBAP headers are **big-endian** (network byt
   - `count` is at least `1`; specific access returns exactly one object.
   - One object value is at most `MODLET_MAX_DEVICE_ID_OBJECT_LENGTH` (`244`) bytes. Stream responses fill at most `MODLET_MAX_PDU` (`253`) bytes and set continuation fields when more matching objects remain.
 - **Server data source**: The application supplies a `modlet_device_id_t` table sorted by ascending object ID. The core never allocates or copies object values; the table and values must remain valid for the server's lifetime. A missing table produces exception `01`. A missing first object or an out-of-range object ID produces exception `02`. An invalid table entry (zero or oversized length, null value, unsorted or duplicate IDs, reserved IDs, or objects beyond the declared conformity level) produces exception `04`.
+
+For stream access (`read_code` `0x01` to `0x03`), if the requested `object_id` is not present in the table, enumeration restarts from object `0x00` per Modbus App Protocol Spec v1.1b3 §6.21. If object `0x00` is also absent, exception `02` is returned.
 
 ### Exception Response (`src/pdu_exception.c`)
 

@@ -7,9 +7,9 @@ void tearDown(void) {}
 static void test_encode_exception_response(void) {
     const modlet_exception_response_t response = {MODLET_FC_READ_HOLDING_REGISTERS,
                                                   MODLET_EXC_ILLEGAL_DATA_ADDRESS};
-    const u8 expected[] = {0x83, 0x02};
-    u8 buf[2];
-    usize len = 0;
+    const uint8_t expected[] = {0x83, 0x02};
+    uint8_t buf[2];
+    size_t len = 0;
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
                           modlet_exception_response_encode(&response, buf, sizeof(buf), &len));
@@ -18,11 +18,11 @@ static void test_encode_exception_response(void) {
 }
 
 static void test_encode_device_exception_codes(void) {
-    const u8 codes[] = {MODLET_EXC_ILLEGAL_FUNCTION, MODLET_EXC_ILLEGAL_DATA_ADDRESS,
-                        MODLET_EXC_ILLEGAL_DATA_VALUE, MODLET_EXC_SERVER_DEVICE_FAILURE};
-    u8 buf[2];
-    usize len;
-    usize i;
+    const uint8_t codes[] = {MODLET_EXC_ILLEGAL_FUNCTION, MODLET_EXC_ILLEGAL_DATA_ADDRESS,
+                             MODLET_EXC_ILLEGAL_DATA_VALUE, MODLET_EXC_SERVER_DEVICE_FAILURE};
+    uint8_t buf[2];
+    size_t len;
+    size_t i;
 
     for (i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
         const modlet_exception_response_t response = {MODLET_FC_WRITE_MULTIPLE_REGISTERS, codes[i]};
@@ -37,11 +37,11 @@ static void test_encode_device_exception_codes(void) {
 
 static void test_encode_rejects_invalid_fields(void) {
     const modlet_exception_response_t flagged = {0x83, MODLET_EXC_ILLEGAL_FUNCTION};
-    const u8 codes[] = {0x00, 0x05, MODLET_EXC_GATEWAY_PATH_UNAVAILABLE,
-                        MODLET_EXC_GATEWAY_TARGET_FAILED_TO_RESPOND, 0xFF};
-    u8 buf[2];
-    usize len;
-    usize i;
+    const uint8_t codes[] = {0x00, 0x05, MODLET_EXC_GATEWAY_PATH_UNAVAILABLE,
+                             MODLET_EXC_GATEWAY_TARGET_FAILED_TO_RESPOND, 0xFF};
+    uint8_t buf[2];
+    size_t len;
+    size_t i;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_VALUE,
                           modlet_exception_response_encode(&flagged, buf, sizeof(buf), &len));
@@ -54,7 +54,7 @@ static void test_encode_rejects_invalid_fields(void) {
 }
 
 static void test_decode_exception_response(void) {
-    const u8 pdu[] = {0x83, 0x02};
+    const uint8_t pdu[] = {0x83, 0x02};
     modlet_exception_response_t response = {0, 0};
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_exception_response_decode(pdu, sizeof(pdu), &response));
@@ -63,13 +63,13 @@ static void test_decode_exception_response(void) {
 }
 
 static void test_decode_accepts_known_exception_codes(void) {
-    const u8 codes[] = {
+    const uint8_t codes[] = {
         MODLET_EXC_ILLEGAL_FUNCTION,         MODLET_EXC_ILLEGAL_DATA_ADDRESS,
         MODLET_EXC_ILLEGAL_DATA_VALUE,       MODLET_EXC_SERVER_DEVICE_FAILURE,
         MODLET_EXC_GATEWAY_PATH_UNAVAILABLE, MODLET_EXC_GATEWAY_TARGET_FAILED_TO_RESPOND};
-    u8 pdu[] = {0x80, 0x00};
+    uint8_t pdu[] = {0x80, 0x00};
     modlet_exception_response_t response;
-    usize i;
+    size_t i;
 
     for (i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
         pdu[1] = codes[i];
@@ -81,8 +81,8 @@ static void test_decode_accepts_known_exception_codes(void) {
 }
 
 static void test_decode_rejects_malformed_content(void) {
-    const u8 unflagged[] = {0x03, MODLET_EXC_ILLEGAL_DATA_VALUE};
-    const u8 unknown_code[] = {0x83, 0x05};
+    const uint8_t unflagged[] = {0x03, MODLET_EXC_ILLEGAL_DATA_VALUE};
+    const uint8_t unknown_code[] = {0x83, 0x05};
     modlet_exception_response_t response;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_MALFORMED, modlet_exception_response_decode(
@@ -92,8 +92,8 @@ static void test_decode_rejects_malformed_content(void) {
 }
 
 static void test_decode_rejects_wrong_length(void) {
-    const u8 short_pdu[] = {0x83};
-    const u8 long_pdu[] = {0x83, MODLET_EXC_ILLEGAL_FUNCTION, 0x00};
+    const uint8_t short_pdu[] = {0x83};
+    const uint8_t long_pdu[] = {0x83, MODLET_EXC_ILLEGAL_FUNCTION, 0x00};
     modlet_exception_response_t response;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRUNCATED, modlet_exception_response_decode(
@@ -105,8 +105,8 @@ static void test_decode_rejects_wrong_length(void) {
 static void test_encode_rejects_small_buffer(void) {
     const modlet_exception_response_t response = {MODLET_FC_READ_COILS,
                                                   MODLET_EXC_ILLEGAL_DATA_VALUE};
-    u8 buf[2] = {0xEE, 0xEE};
-    usize len = 99;
+    uint8_t buf[2] = {0xEE, 0xEE};
+    size_t len = 99;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_BUFFER_TOO_SMALL,
                           modlet_exception_response_encode(&response, buf, 1u, &len));
@@ -118,10 +118,10 @@ static void test_encode_rejects_small_buffer(void) {
 static void test_exception_rejects_null_arguments(void) {
     const modlet_exception_response_t response = {MODLET_FC_READ_COILS,
                                                   MODLET_EXC_ILLEGAL_DATA_VALUE};
-    const u8 pdu[] = {0x81, MODLET_EXC_ILLEGAL_DATA_VALUE};
+    const uint8_t pdu[] = {0x81, MODLET_EXC_ILLEGAL_DATA_VALUE};
     modlet_exception_response_t decoded;
-    u8 buf[2];
-    usize len;
+    uint8_t buf[2];
+    size_t len;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
                           modlet_exception_response_encode(NULL, buf, sizeof(buf), &len));
@@ -145,12 +145,12 @@ typedef enum raw_decoder {
 
 typedef struct raw_case {
     raw_decoder_t decoder;
-    u8 pdu[10];
-    usize len;
+    uint8_t pdu[10];
+    size_t len;
     modlet_err_t expected;
 } raw_case_t;
 
-static modlet_err_t decode_raw(raw_decoder_t decoder, const u8 *pdu, usize len) {
+static modlet_err_t decode_raw(raw_decoder_t decoder, const uint8_t *pdu, size_t len) {
     switch (decoder) {
     case RAW_READ_REGISTERS: {
         modlet_read_registers_request_t request;
@@ -166,13 +166,13 @@ static modlet_err_t decode_raw(raw_decoder_t decoder, const u8 *pdu, usize len) 
     }
     case RAW_WRITE_MULTIPLE_COILS: {
         modlet_write_multiple_coils_request_t request;
-        u8 values[16];
+        uint8_t values[16];
         return modlet_write_multiple_coils_request_decode(pdu, len, &request, values,
                                                           sizeof(values));
     }
     case RAW_WRITE_MULTIPLE_REGISTERS: {
         modlet_write_multiple_registers_request_t request;
-        u16 values[16];
+        uint16_t values[16];
         return modlet_write_multiple_registers_request_decode(pdu, len, &request, values,
                                                               sizeof(values) / sizeof(values[0]));
     }
@@ -205,7 +205,7 @@ static void test_raw_pdu_error_mapping(void) {
         {RAW_WRITE_SINGLE, {0x05, 0x00, 0x00, 0x12, 0x34}, 5, MODLET_ERR_VALUE},
         {RAW_READ_REGISTERS, {0x03, 0x00, 0x00, 0x00, 0x01, 0xAA}, 6, MODLET_ERR_MALFORMED},
     };
-    usize i;
+    size_t i;
 
     for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         TEST_ASSERT_EQUAL_INT(cases[i].expected,

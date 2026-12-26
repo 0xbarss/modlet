@@ -6,12 +6,13 @@ void setUp(void) {}
 void tearDown(void) {}
 
 typedef struct broadcast_app {
-    u16 value;
+    uint16_t value;
     unsigned reads;
     unsigned writes;
 } broadcast_app_t;
 
-static modlet_err_t read_holding_registers(void *ctx, u16 start, u16 quantity, u16 *registers) {
+static modlet_err_t read_holding_registers(void *ctx, uint16_t start, uint16_t quantity,
+                                           uint16_t *registers) {
     broadcast_app_t *app = (broadcast_app_t *)ctx;
 
     if (start != 4u || quantity != 1u) {
@@ -22,7 +23,7 @@ static modlet_err_t read_holding_registers(void *ctx, u16 start, u16 quantity, u
     return MODLET_OK;
 }
 
-static modlet_err_t write_single_register(void *ctx, u16 address, u16 value) {
+static modlet_err_t write_single_register(void *ctx, uint16_t address, uint16_t value) {
     broadcast_app_t *app = (broadcast_app_t *)ctx;
 
     if (address != 4u) {
@@ -34,10 +35,11 @@ static modlet_err_t write_single_register(void *ctx, u16 address, u16 value) {
 }
 
 static void test_supported_broadcast_writes(void) {
-    const u8 function_codes[] = {MODLET_FC_WRITE_SINGLE_COIL, MODLET_FC_WRITE_SINGLE_REGISTER,
-                                 MODLET_FC_WRITE_MULTIPLE_COILS, MODLET_FC_WRITE_MULTIPLE_REGISTERS,
-                                 MODLET_FC_MASK_WRITE_REGISTER};
-    usize i;
+    const uint8_t function_codes[] = {MODLET_FC_WRITE_SINGLE_COIL, MODLET_FC_WRITE_SINGLE_REGISTER,
+                                      MODLET_FC_WRITE_MULTIPLE_COILS,
+                                      MODLET_FC_WRITE_MULTIPLE_REGISTERS,
+                                      MODLET_FC_MASK_WRITE_REGISTER};
+    size_t i;
 
     for (i = 0; i < sizeof(function_codes); i++) {
         const modlet_pdu_t pdu = {&function_codes[i], 1u};
@@ -67,10 +69,10 @@ static void test_mask_write_broadcast_is_processed_without_response(void) {
     broadcast_app_t app = {0x1234u, 0u, 0u};
     modlet_server_callbacks_t callbacks = {0};
     modlet_server_t server;
-    const u8 request[] = {MODLET_FC_MASK_WRITE_REGISTER, 0x00, 0x04, 0xFF, 0x00, 0x00, 0x56};
+    const uint8_t request[] = {MODLET_FC_MASK_WRITE_REGISTER, 0x00, 0x04, 0xFF, 0x00, 0x00, 0x56};
     const modlet_rtu_adu_t adu = {0u, {request, sizeof(request)}};
-    u8 response[MODLET_MAX_PDU];
-    usize response_len = sizeof(response);
+    uint8_t response[MODLET_MAX_PDU];
+    size_t response_len = sizeof(response);
 
     callbacks.ctx = &app;
     callbacks.read_holding_registers = read_holding_registers;
@@ -86,8 +88,8 @@ static void test_mask_write_broadcast_is_processed_without_response(void) {
 }
 
 static void test_non_write_and_invalid_pdus_are_not_broadcast_writes(void) {
-    const u8 read_fc = MODLET_FC_READ_HOLDING_REGISTERS;
-    const u8 combined_read_write_fc = MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS;
+    const uint8_t read_fc = MODLET_FC_READ_HOLDING_REGISTERS;
+    const uint8_t combined_read_write_fc = MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS;
     const modlet_pdu_t read_pdu = {&read_fc, 1u};
     const modlet_pdu_t combined_read_write_pdu = {&combined_read_write_fc, 1u};
     const modlet_pdu_t empty_pdu = {&read_fc, 0u};
