@@ -86,7 +86,10 @@ especially `MODLET_ERR_BUFFER_TOO_SMALL`, before interpreting the output buffer.
 4. On `MODLET_CLIENT_COMPLETE`, call `modlet_client_response`. The returned bytes remain valid
    until the next `start` or `init`. A received exception is also a completed response.
 5. On `MODLET_CLIENT_FAILED`, handle the returned error. `modlet_client_cancel` ends an active
-   transaction locally; it cannot undo bytes already transmitted or peer-side work.
+   transaction locally; it cannot undo bytes already transmitted or peer-side work. After a TCP
+   framing error (`MODLET_ERR_PROTOCOL_ID` or `MODLET_ERR_MALFORMED`) the client parser is reset
+   automatically, but the stream is desynchronized and the connection must be reconnected before
+   starting another transaction.
 
 A timeout covers both sending and response waiting. A zero timeout disables it. The library does
 not retry requests automatically; after a timeout or cancellation, a write may already have been

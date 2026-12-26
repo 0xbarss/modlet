@@ -691,7 +691,9 @@ modlet_err_t modlet_client_cancel(modlet_client_t *client);
    and another negative status after a transport, framing, or deadline failure.
    The state is COMPLETE after a normal or exception response and FAILED after
    an error. Cancellation transitions to CANCELLED. This call returns
-   MODLET_ERR_STATE when no transaction is active. */
+   MODLET_ERR_STATE when no transaction is active. After a TCP framing error
+   (MODLET_ERR_PROTOCOL_ID or MODLET_ERR_MALFORMED) the parser is reset and the
+   connection must be reconnected before starting another transaction. */
 modlet_err_t modlet_client_poll(modlet_client_t *client);
 
 modlet_client_state_t modlet_client_state(const modlet_client_t *client);

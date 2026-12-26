@@ -226,6 +226,52 @@ static void test_tcp_wrong_transaction_id_is_discarded(void) {
     TEST_ASSERT_EQUAL_HEX8_ARRAY(response_pdu, response.data, sizeof(response_pdu));
 }
 
+static void test_tcp_framing_error_resets_parser_for_next_transaction(void) {
+    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const u8 bad_pdu[] = {0x03, 0x02, 0xAA, 0xBB};
+    const u8 response_pdu[] = {0x03, 0x02, 0x11, 0x22};
+    const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
+    modlet_client_t client;
+    modlet_pdu_t response;
+    fake_t fake = {0};
+    u8 frame[MODLET_MAX_TCP_ADU];
+    usize frame_len;
+
+    /* Append a bad frame with a non-zero protocol ID. */
+    frame_len = make_tcp_frame(0x0001, 0x01, bad_pdu, sizeof(bad_pdu), frame, sizeof(frame));
+    frame[3] = 0x01; /* corrupt protocol ID */
+    fake_append(&fake, frame, frame_len);
+    init_client(&client, &fake, MODLET_CLIENT_TCP, 0x01, 100u);
+
+    /* Limit the first read to just the bad frame so it is consumed alone. */
+    fake.read_limit = frame_len;
+
+    /* First transaction hits the bad frame: framing error, parser is reset. */
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x0001, &request));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_PROTOCOL_ID, modlet_client_poll(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_FAILED, modlet_client_state(&client));
+
+    /* Append a valid response frame for the next transaction. */
+    frame_len = make_tcp_frame(0x0002, 0x01, response_pdu, sizeof(response_pdu), frame,
+                               sizeof(frame));
+    fake_append(&fake, frame, frame_len);
+
+    /* Parser was reset by the framing-error path; start a new transaction. */
+    fake.read_limit = 0u;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x0002, &request));
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_SENDING, modlet_client_state(&client));
+
+    /* Poll completes using the valid second frame. */
+    while (modlet_client_state(&client) == MODLET_CLIENT_SENDING ||
+           modlet_client_state(&client) == MODLET_CLIENT_WAITING) {
+        TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_poll(&client));
+    }
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_COMPLETE, modlet_client_state(&client));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_response(&client, &response));
+    TEST_ASSERT_EQUAL_INT((int)sizeof(response_pdu), (int)response.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(response_pdu, response.data, sizeof(response_pdu));
+}
+
 static void test_tcp_exception_response(void) {
     const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     const u8 exception_pdu[] = {0x83, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
@@ -672,6 +718,7 @@ int main(void) {
     RUN_TEST(test_tcp_late_response_is_discarded_after_restart);
     RUN_TEST(test_rtu_late_matching_response_can_complete_restart);
     RUN_TEST(test_tcp_bad_protocol_id_fails);
+    RUN_TEST(test_tcp_framing_error_resets_parser_for_next_transaction);
     RUN_TEST(test_rtu_success);
     RUN_TEST(test_rtu_wrong_unit_is_ignored);
     RUN_TEST(test_rtu_wrong_function_is_ignored);

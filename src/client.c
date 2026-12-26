@@ -74,6 +74,15 @@ static modlet_err_t poll_tcp(modlet_client_t *client) {
                 break;
             }
             if (status != MODLET_OK) {
+                /*
+                 * A framing error (bad protocol ID or malformed length) leaves
+                 * the stream desynchronized. Reset the parser so that the next
+                 * transaction (started via modlet_client_start after this
+                 * failure) begins with a clean parser; a reconnect is required.
+                 */
+                if (status == MODLET_ERR_PROTOCOL_ID || status == MODLET_ERR_MALFORMED) {
+                    modlet_tcp_parser_init(&client->rx.tcp);
+                }
                 return fail(client, status);
             }
             if (adu.transaction_id == client->transaction_id && adu.unit == client->unit &&
