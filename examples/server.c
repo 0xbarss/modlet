@@ -353,7 +353,12 @@ static int serve_serial(const char *path, const char *baud_text) {
     if (server_init(&server, &data) != MODLET_OK) {
         return fail("initialize server");
     }
-    if (modlet_posix_serial_open(&serial, path, baud) != MODLET_OK) {
+    modlet_posix_serial_config_t serial_config = {
+        .baud = baud,
+        .parity = MODLET_SERIAL_PARITY_NONE,
+        .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+    };
+    if (modlet_posix_serial_open(&serial, path, &serial_config) != MODLET_OK) {
         return fail("open serial port");
     }
     transport = modlet_posix_serial_transport(&serial);

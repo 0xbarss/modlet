@@ -181,7 +181,12 @@ static void test_serial_transport(void) {
     TEST_ASSERT_EQUAL_INT(0, unlockpt(master));
     slave_path = ptsname(master);
     TEST_ASSERT_NOT_NULL(slave_path);
-    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_serial_open(&serial, slave_path, 115200u));
+    modlet_posix_serial_config_t config_115200 = {
+        .baud = 115200u, .parity = MODLET_SERIAL_PARITY_NONE,
+        .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+    };
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_serial_open(&serial, slave_path, &config_115200));
 
     flags = fcntl(master, F_GETFL, 0);
     TEST_ASSERT_TRUE(flags >= 0);
@@ -245,7 +250,12 @@ static void test_serial_oversized_frame_is_discarded(void) {
     TEST_ASSERT_EQUAL_INT(0, unlockpt(master));
     slave_path = ptsname(master);
     TEST_ASSERT_NOT_NULL(slave_path);
-    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_serial_open(&serial, slave_path, 115200u));
+    modlet_posix_serial_config_t config_115200 = {
+        .baud = 115200u, .parity = MODLET_SERIAL_PARITY_NONE,
+        .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+    };
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_serial_open(&serial, slave_path, &config_115200));
 
     flags = fcntl(master, F_GETFL, 0);
     TEST_ASSERT_TRUE(flags >= 0);
@@ -283,6 +293,76 @@ static void test_serial_oversized_frame_is_discarded(void) {
     close(master);
 }
 
+static void test_serial_parity_and_stop_bits_config(void) {
+    modlet_posix_serial_t serial = {0};
+    char *slave_path;
+    int master;
+
+    master = posix_openpt(O_RDWR | O_NOCTTY);
+    TEST_ASSERT_TRUE(master >= 0);
+    TEST_ASSERT_EQUAL_INT(0, grantpt(master));
+    TEST_ASSERT_EQUAL_INT(0, unlockpt(master));
+    slave_path = ptsname(master);
+    TEST_ASSERT_NOT_NULL(slave_path);
+
+    /* NULL config: defaults to 9600 baud, 8N1. */
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_serial_open(&serial, slave_path, NULL));
+    modlet_posix_serial_close(&serial);
+
+    /* Explicit 8E1 config (Modbus serial default). */
+    modlet_posix_serial_config_t config_8e1 = {
+        .baud = 115200u,
+        .parity = MODLET_SERIAL_PARITY_EVEN,
+        .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+    };
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_serial_open(&serial, slave_path, &config_8e1));
+    modlet_posix_serial_close(&serial);
+
+    /* Explicit 8N2 config. */
+    modlet_posix_serial_config_t config_8n2 = {
+        .baud = 9600u,
+        .parity = MODLET_SERIAL_PARITY_NONE,
+        .stop_bits = MODLET_SERIAL_STOP_BITS_2,
+    };
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_serial_open(&serial, slave_path, &config_8n2));
+    modlet_posix_serial_close(&serial);
+
+    /* Invalid baud (0). */
+    modlet_posix_serial_config_t config_bad_baud = {
+        .baud = 0u,
+        .parity = MODLET_SERIAL_PARITY_NONE,
+        .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+    };
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                          modlet_posix_serial_open(&serial, slave_path, &config_bad_baud));
+
+    /* Invalid baud via unsupported speed. */
+    modlet_posix_serial_config_t config_bad_speed = {
+        .baud = 1234567u,
+        .parity = MODLET_SERIAL_PARITY_NONE,
+        .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+    };
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                          modlet_posix_serial_open(&serial, slave_path, &config_bad_speed));
+
+    /* Empty path. */
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                          modlet_posix_serial_open(&serial, "", NULL));
+
+    /* NULL port. */
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_posix_serial_open(NULL, slave_path, NULL));
+
+    /* NULL path. */
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
+                          modlet_posix_serial_open(&serial, NULL, NULL));
+
+    close(master);
+}
+
 static void test_guards(void) {
     modlet_posix_serial_t serial = {0};
     modlet_posix_socket_t socket = {0};
@@ -301,18 +381,36 @@ static void test_guards(void) {
                           modlet_posix_tcp_connect(&socket, "not-an-address", 1u));
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
-                          modlet_posix_serial_open(NULL, "/dev/null", 9600u));
-    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER, modlet_posix_serial_open(&serial, NULL, 9600u));
+                          modlet_posix_serial_open(NULL, "/dev/null", NULL));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER, modlet_posix_serial_open(&serial, NULL, NULL));
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
-                          modlet_posix_serial_open(&serial, "", 9600u));
-    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
-                          modlet_posix_serial_open(&serial, "/dev/null", 0u));
-    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
-                          modlet_posix_serial_open(&serial, "/dev/null", 12345u));
+                          modlet_posix_serial_open(&serial, "", NULL));
+    {
+        modlet_posix_serial_config_t config_bad_baud = {
+            .baud = 0u, .parity = MODLET_SERIAL_PARITY_NONE,
+            .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+        };
+        TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                              modlet_posix_serial_open(&serial, "/dev/null", &config_bad_baud));
+    }
+    {
+        modlet_posix_serial_config_t config_bad_speed = {
+            .baud = 1234567u, .parity = MODLET_SERIAL_PARITY_NONE,
+            .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+        };
+        TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                              modlet_posix_serial_open(&serial, "/dev/null", &config_bad_speed));
+    }
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRANSPORT,
-                          modlet_posix_serial_open(&serial, "/does/not/exist", 9600u));
-    TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRANSPORT,
-                          modlet_posix_serial_open(&serial, "/dev/null", 9600u));
+                          modlet_posix_serial_open(&serial, "/does/not/exist", NULL));
+    {
+        modlet_posix_serial_config_t config_valid = {
+            .baud = 9600u, .parity = MODLET_SERIAL_PARITY_NONE,
+            .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+        };
+        TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRANSPORT,
+                              modlet_posix_serial_open(&serial, "/dev/null", &config_valid));
+    }
 }
 
 int main(void) {
@@ -322,6 +420,7 @@ int main(void) {
     RUN_TEST(test_tcp_client_transaction);
     RUN_TEST(test_serial_transport);
     RUN_TEST(test_serial_oversized_frame_is_discarded);
+    RUN_TEST(test_serial_parity_and_stop_bits_config);
     RUN_TEST(test_guards);
     return UNITY_END();
 }

@@ -767,9 +767,31 @@ u32 modlet_posix_clock(void *ctx);
 #endif
 
 #if MODLET_ENABLE_RTU && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
-/* POSIX serial port. open configures raw 8N1 mode and non-blocking I/O. baud
-   sets the line speed and the RTU 3.5-character frame gap. A read returns at
-   most one complete RTU frame once the line has been idle for that gap. */
+/* Serial parity options for the POSIX serial port. */
+typedef enum {
+    MODLET_SERIAL_PARITY_NONE = 0,
+    MODLET_SERIAL_PARITY_EVEN = 1,
+    MODLET_SERIAL_PARITY_ODD = 2,
+} modlet_serial_parity_t;
+
+/* Serial stop-bit options for the POSIX serial port. */
+typedef enum {
+    MODLET_SERIAL_STOP_BITS_1 = 1,
+    MODLET_SERIAL_STOP_BITS_2 = 2,
+} modlet_serial_stop_bits_t;
+
+/* POSIX serial port configuration. Zero-initialized defaults give 8N1 at the
+   requested baud. Modbus serial default is 8E1 (even parity, one stop bit). */
+typedef struct modlet_posix_serial_config {
+    u32 baud;
+    modlet_serial_parity_t parity;
+    modlet_serial_stop_bits_t stop_bits;
+} modlet_posix_serial_config_t;
+
+/* POSIX serial port. open configures raw mode and non-blocking I/O. baud sets
+   the line speed and the RTU 3.5-character frame gap. A read returns at most
+   one complete RTU frame once the line has been idle for that gap. config may
+   be NULL to use defaults (8N1 at the requested baud). */
 typedef struct modlet_posix_serial {
     /* Internal port storage. Callers must not access these fields. */
     int fd;
@@ -781,7 +803,8 @@ typedef struct modlet_posix_serial {
     u8 buffer[MODLET_MAX_RTU_ADU];
 } modlet_posix_serial_t;
 
-modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *path, u32 baud);
+modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *path,
+                                      const modlet_posix_serial_config_t *config);
 void modlet_posix_serial_close(modlet_posix_serial_t *port);
 modlet_transport_t modlet_posix_serial_transport(modlet_posix_serial_t *port);
 #endif

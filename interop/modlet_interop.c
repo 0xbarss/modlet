@@ -880,7 +880,12 @@ static int run_serial_server(const char *path, u32 baud, u8 unit) {
     if (server_init(&server, &data) != MODLET_OK) {
         return fail("initialize server");
     }
-    if (modlet_posix_serial_open(&serial, path, baud) != MODLET_OK) {
+    modlet_posix_serial_config_t serial_config = {
+        .baud = baud,
+        .parity = MODLET_SERIAL_PARITY_NONE,
+        .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+    };
+    if (modlet_posix_serial_open(&serial, path, &serial_config) != MODLET_OK) {
         return fail("open serial");
     }
     printf("READY\n");
@@ -970,7 +975,12 @@ static int run_serial_client(const char *path, u32 baud, u8 unit) {
     modlet_client_t client;
     int result;
 
-    if (modlet_posix_serial_open(&serial, path, baud) != MODLET_OK) {
+    modlet_posix_serial_config_t serial_config = {
+        .baud = baud,
+        .parity = MODLET_SERIAL_PARITY_NONE,
+        .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+    };
+    if (modlet_posix_serial_open(&serial, path, &serial_config) != MODLET_OK) {
         return fail("open serial");
     }
     config.transport = modlet_posix_serial_transport(&serial);

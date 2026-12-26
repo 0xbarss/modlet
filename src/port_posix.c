@@ -87,16 +87,33 @@ static speed_t serial_speed(u32 baud, int *valid) {
     }
 }
 
-modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *path, u32 baud) {
+modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *path,
+                                      const modlet_posix_serial_config_t *config) {
     struct termios attr;
     speed_t speed;
     int valid;
     int fd;
+    u32 baud;
+    modlet_serial_parity_t parity;
+    modlet_serial_stop_bits_t stop_bits;
 
     if (port == NULL || path == NULL) {
         return MODLET_ERR_NULL_POINTER;
     }
-    if (path[0] == '\0' || baud == 0u) {
+    if (path[0] == '\0') {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+
+    if (config != NULL) {
+        baud = config->baud;
+        parity = config->parity;
+        stop_bits = config->stop_bits;
+    } else {
+        baud = 9600u;
+        parity = MODLET_SERIAL_PARITY_NONE;
+        stop_bits = MODLET_SERIAL_STOP_BITS_1;
+    }
+    if (baud == 0u) {
         return MODLET_ERR_INVALID_ARGUMENT;
     }
     speed = serial_speed(baud, &valid);
@@ -116,11 +133,24 @@ modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *p
         ~(IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR | IGNCR | ICRNL | IXON | IXOFF | INPCK);
     attr.c_oflag &= ~OPOST;
     attr.c_lflag &= ~(ECHO | ECHONL | ICANON | ISIG | IEXTEN);
-    attr.c_cflag &= ~(CSIZE | PARENB | CSTOPB);
+    attr.c_cflag &= ~(CSIZE | PARENB | PARODD | CSTOPB);
 #ifdef CRTSCTS
     attr.c_cflag &= ~CRTSCTS;
 #endif
     attr.c_cflag |= (CS8 | CREAD | CLOCAL);
+
+    /* Parity. Default (NONE) leaves PARENB/PARODD clear. */
+    if (parity == MODLET_SERIAL_PARITY_EVEN) {
+        attr.c_cflag |= PARENB;
+    } else if (parity == MODLET_SERIAL_PARITY_ODD) {
+        attr.c_cflag |= (PARENB | PARODD);
+    }
+
+    /* Stop bits. Default (1) leaves CSTOPB clear. */
+    if (stop_bits == MODLET_SERIAL_STOP_BITS_2) {
+        attr.c_cflag |= CSTOPB;
+    }
+
     attr.c_cc[VMIN] = 0;
     attr.c_cc[VTIME] = 0;
     if (cfsetispeed(&attr, speed) != 0 || cfsetospeed(&attr, speed) != 0 ||
