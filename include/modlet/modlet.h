@@ -683,7 +683,6 @@ typedef struct modlet_client_config {
     void *clock_ctx;
     modlet_client_framing_t framing;
     uint8_t unit;
-    uint8_t request_function;
     uint32_t timeout_ms;
 } modlet_client_config_t;
 
