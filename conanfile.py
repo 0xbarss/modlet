@@ -58,7 +58,7 @@ class ModletConan(ConanFile):
         "sanitize": False,
     }
 
-    exports_sources = "CMakeLists.txt", "cmake/*", "include/*", "src/*"
+    exports_sources = "CMakeLists.txt", "cmake/*", "include/*", "src/*", "LICENSE", "README.md", "CHANGELOG.md", "docs/concepts/architecture.md", "docs/reference/api.md", "docs/benchmarks/README.md", "docs/reference/compatibility.md", "docs/decisions.md", "docs/reference/protocol.md", "docs/releases.md", "docs/guides/testing.md", "docs/getting-started/quickstart.md", "docs/troubleshooting.md", "docs/README.md"
 
     def config_options(self):
         if self.settings.os == "Windows":
@@ -75,7 +75,7 @@ class ModletConan(ConanFile):
         pass  # modlet has no external dependencies
 
     def build_requirements(self):
-        self.tool_requires("cmake/3.20.0")
+        self.tool_requires("cmake/3.27.1")
 
     def source(self):
         # Source is the local repo when using conan create in the project folder
@@ -119,8 +119,8 @@ class ModletConan(ConanFile):
         self.cpp_info.includedirs = ["include"]
 
         # POSIX adapter library (separate target)
-        self.cpp_info.names["cmake_find_package"] = "modlet"
-        self.cpp_info.names["cmake_find_package_multi"] = "modlet"
+        self.cpp_info.set_property("cmake_find_package_name", "modlet")
+        self.cpp_info.set_property("cmake_find_package_multi_name", "modlet")
 
         # Define compile definitions for consumers
         if not self.options.enable_client:

@@ -252,14 +252,14 @@ install(FILES LICENSE README.md CHANGELOG.md
   DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/modlet"
 )
 install(FILES
-  docs/api.md
-  docs/architecture.md
+  docs/concepts/architecture.md
+  docs/reference/api.md
   docs/benchmarks/README.md
-  docs/compatibility.md
+  docs/reference/compatibility.md
   docs/decisions.md
-  docs/protocol.md
+  docs/reference/protocol.md
   docs/releases.md
-  docs/testing.md
+  docs/guides/testing.md
   DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/modlet/docs"
 )
 
