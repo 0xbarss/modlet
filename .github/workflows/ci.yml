@@ -263,3 +263,52 @@ jobs:
         with:
           name: arm-footprint
           path: build/arm-size.txt
+
+  linked-size:
+    name: linked-size regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure minimal RTU server
+        run: >
+          cmake -S . -B build/linked-size
+          -DCMAKE_BUILD_TYPE=Release
+          -DBUILD_TESTING=OFF
+          -DMODLET_ENABLE_SERVER=ON
+          -DMODLET_ENABLE_CLIENT=OFF
+          -DMODLET_ENABLE_RTU=ON
+          -DMODLET_ENABLE_TCP=OFF
+          -DMODLET_ENABLE_FILE_RECORDS=OFF
+          -DMODLET_ENABLE_DEVICE_ID=OFF
+          -DCMAKE_C_FLAGS="-ffunction-sections -fdata-sections"
+          -DCMAKE_EXE_LINKER_FLAGS="-Wl,--gc-sections"
+      - name: Build
+        run: cmake --build build/linked-size --target modlet_example_server --parallel
+      - name: Measure linked text size
+        id: measure
+        run: |
+          text_size=$(size build/linked-size/modlet_example_server | awk 'NR==2 {print $1}')
+          echo "text_size=$text_size" >> "$GITHUB_OUTPUT"
+          echo "Linked text size: $text_size bytes"
+      - name: Compare against baseline
+        run: |
+          set -euo pipefail
+          source tests/size_baseline.txt
+          measured=${{ steps.measure.outputs.text_size }}
+          baseline=$BASELINE_SIZE
+          threshold=$BASELINE_THRESHOLD
+          max_allowed=$(( baseline * (100 + threshold) / 100 ))
+          echo "Baseline: $baseline bytes"
+          echo "Threshold: +${threshold}%"
+          echo "Max allowed: $max_allowed bytes"
+          echo "Measured: $measured bytes"
+          if [ "$measured" -gt "$max_allowed" ]; then
+            echo "ERROR: linked text size $measured exceeds max allowed $max_allowed (+${threshold}% over baseline $baseline)" >&2
+            exit 1
+          fi
+          echo "OK: linked text size within threshold"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linked-size-report
+          path: build/linked-size/modlet_example_server
