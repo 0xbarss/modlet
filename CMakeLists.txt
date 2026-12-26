@@ -157,6 +157,7 @@ if(MODLET_LTO)
 endif()
 
 option(MODLET_BUILD_BENCHMARKS "Build standalone codec benchmarks" OFF)
+option(MODLET_BUILD_EXAMPLES "Build example server/client programs" OFF)
 if(MODLET_BUILD_BENCHMARKS)
   add_executable(modlet_bench benchmarks/bench_codecs.c)
   target_link_libraries(modlet_bench PRIVATE modlet modlet_build_options)
@@ -262,31 +263,34 @@ install(FILES
   DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/modlet/docs"
 )
 
-if(MODLET_ENABLE_SERVER AND (MODLET_ENABLE_RTU OR MODLET_ENABLE_TCP))
-  add_executable(modlet_example_server examples/server.c)
-  target_link_libraries(
-    modlet_example_server
-    PRIVATE modlet_posix modlet_build_options
-  )
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND MODLET_BUILD_EXAMPLES)
+  if(MODLET_ENABLE_SERVER AND (MODLET_ENABLE_RTU OR MODLET_ENABLE_TCP))
+    add_executable(modlet_example_server examples/server.c)
+    target_link_libraries(
+      modlet_example_server
+      PRIVATE modlet_posix modlet_build_options
+    )
+  endif()
+
+  if(MODLET_ENABLE_CLIENT AND (MODLET_ENABLE_RTU OR MODLET_ENABLE_TCP))
+    add_executable(modlet_example_client examples/client.c)
+    target_link_libraries(
+      modlet_example_client
+      PRIVATE modlet_posix modlet_build_options
+    )
+  endif()
+
+  if(MODLET_ENABLE_SERVER AND MODLET_ENABLE_RTU)
+    add_executable(modlet_example_bare_metal_server examples/bare_metal_server.c)
+    target_link_libraries(
+      modlet_example_bare_metal_server
+      PRIVATE modlet modlet_build_options
+    )
+  endif()
 endif()
 
-if(MODLET_ENABLE_CLIENT AND (MODLET_ENABLE_RTU OR MODLET_ENABLE_TCP))
-  add_executable(modlet_example_client examples/client.c)
-  target_link_libraries(
-    modlet_example_client
-    PRIVATE modlet_posix modlet_build_options
-  )
-endif()
-
-if(MODLET_ENABLE_SERVER AND MODLET_ENABLE_RTU)
-  add_executable(modlet_example_bare_metal_server examples/bare_metal_server.c)
-  target_link_libraries(
-    modlet_example_bare_metal_server
-    PRIVATE modlet modlet_build_options
-  )
-endif()
-
-include(CTest)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  include(CTest)
 if(BUILD_TESTING)
 
 function(modlet_add_test name)
@@ -417,6 +421,7 @@ endfunction()
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/feature_matrix.cmake"
     )
   endif()
+endif()
 endif()
 
 option(MODLET_ARM_COMPILE_CHECK "Compile-check port_posix.c for ARM bare-metal" OFF)

@@ -17,6 +17,7 @@ function(check_configuration name client server rtu tcp filerecords deviceid)
       "-DMODLET_ENABLE_TCP=${tcp}"
       "-DMODLET_ENABLE_FILE_RECORDS=${filerecords}"
       "-DMODLET_ENABLE_DEVICE_ID=${deviceid}"
+      -DMODLET_BUILD_EXAMPLES=ON
       -DBUILD_TESTING=ON
       -DMODLET_FEATURE_MATRIX_CHILD=ON
     RESULT_VARIABLE configure_result
