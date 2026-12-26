@@ -68,8 +68,13 @@ static modlet_err_t write_coils_cb(void *ctx, u16 start, u16 quantity, const u8 
     }
     app->seen_start = start;
     app->seen_quantity = quantity;
-    for (i = 0; i < bytes; i++) {
-        app->seen_bits[i] = values[i];
+    /* Cap the copy at sizeof(seen_bits) so GCC cannot warn about a potential
+       stringop-overflow when quantity exceeds the buffer size. */
+    {
+        usize limit = bytes < sizeof(app->seen_bits) ? bytes : sizeof(app->seen_bits);
+        for (i = 0; i < limit; i++) {
+            app->seen_bits[i] = values[i];
+        }
     }
     return MODLET_OK;
 }
