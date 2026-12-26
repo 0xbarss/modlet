@@ -289,6 +289,28 @@ Start the server on one printed path and the client on the other:
 The client prints the decoded responses and exits with status 0 when every transaction
 completes.
 
+Bare-metal RTU server:
+
+`examples/bare_metal_server.c` demonstrates integrating modlet with a bare-metal UART driver
+using idle-line frame detection. It uses only the core `libmodlet.a` API (RTU framing, PDU
+codecs, CRC-16, server dispatcher) — no POSIX headers — and cross-compiles for ARM Cortex-M
+targets. The UART layer is a function-pointer abstraction you map to your MCU's registers and
+interrupt handler. Build it with:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target modlet_example_bare_metal_server
+```
+
+For compile-only ARM cross-checking:
+
+```sh
+arm-none-eabi-gcc -std=c99 -Wall -Wextra -Wpedantic -Werror \
+  -mcpu=cortex-m0plus -mthumb \
+  -DMODLET_ENABLE_RTU=1 -DMODLET_ENABLE_SERVER=1 \
+  -I include -c examples/bare_metal_server.c -o /dev/null
+```
+
 To build either role with only one transport, disable the other transport and the unused role.
 For example, a TCP-only client:
 

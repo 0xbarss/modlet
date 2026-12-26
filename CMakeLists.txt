@@ -278,6 +278,14 @@ if(MODLET_ENABLE_CLIENT AND (MODLET_ENABLE_RTU OR MODLET_ENABLE_TCP))
   )
 endif()
 
+if(MODLET_ENABLE_SERVER AND MODLET_ENABLE_RTU)
+  add_executable(modlet_example_bare_metal_server examples/bare_metal_server.c)
+  target_link_libraries(
+    modlet_example_bare_metal_server
+    PRIVATE modlet modlet_build_options
+  )
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
 
