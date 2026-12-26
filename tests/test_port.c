@@ -414,6 +414,52 @@ static void test_guards(void) {
     }
 }
 
+static void test_port_double_open_rejected(void) {
+    modlet_posix_serial_t serial = {0};
+    modlet_posix_socket_t listener = {0};
+    modlet_posix_socket_t connection = {0};
+    uint16_t port = 0;
+
+    /* TCP listener: double open must be rejected. */
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_STATE,
+                          modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    modlet_posix_socket_close(&listener);
+
+    /* TCP connection: double connect must be rejected. */
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_connect(&connection, "127.0.0.1", port));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_STATE,
+                          modlet_posix_tcp_connect(&connection, "127.0.0.1", port));
+    modlet_posix_socket_close(&connection);
+    modlet_posix_socket_close(&listener);
+
+    /* Serial port: double open must be rejected. */
+    {
+        char *slave_path;
+        int master = posix_openpt(O_RDWR | O_NOCTTY);
+        TEST_ASSERT_TRUE(master >= 0);
+        TEST_ASSERT_EQUAL_INT(0, grantpt(master));
+        TEST_ASSERT_EQUAL_INT(0, unlockpt(master));
+        slave_path = ptsname(master);
+        TEST_ASSERT_NOT_NULL(slave_path);
+
+        modlet_posix_serial_config_t config_valid = {
+            .baud = 9600u, .parity = MODLET_SERIAL_PARITY_NONE,
+            .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+        };
+        TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                              modlet_posix_serial_open(&serial, slave_path, &config_valid));
+        TEST_ASSERT_EQUAL_INT(MODLET_ERR_STATE,
+                              modlet_posix_serial_open(&serial, slave_path, &config_valid));
+        modlet_posix_serial_close(&serial);
+        close(master);
+    }
+}
+
 static void rs485_set_rts_cb(void *ctx, int enable) {
     int *state = (int *)ctx;
     *state = enable;
@@ -699,5 +745,6 @@ int main(void) {
     RUN_TEST(test_tcp_connect_ipv4_still_works);
     RUN_TEST(test_serial_rs485_manual_direction_toggle);
     RUN_TEST(test_guards);
+    RUN_TEST(test_port_double_open_rejected);
     return UNITY_END();
 }

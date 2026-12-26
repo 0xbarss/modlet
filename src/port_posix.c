@@ -111,6 +111,9 @@ modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *p
     if (path[0] == '\0') {
         return MODLET_ERR_INVALID_ARGUMENT;
     }
+    if (port->open) {
+        return MODLET_ERR_STATE;
+    }
 
     if (config != NULL) {
         baud = config->baud;
@@ -415,6 +418,9 @@ modlet_err_t modlet_posix_tcp_listen(modlet_posix_socket_t *listener, const char
     if (listener == NULL) {
         return MODLET_ERR_NULL_POINTER;
     }
+    if (listener->open) {
+        return MODLET_ERR_STATE;
+    }
 
     memset(&hints, 0, sizeof(hints));
     hints.ai_socktype = SOCK_STREAM;
@@ -492,6 +498,9 @@ modlet_err_t modlet_posix_tcp_accept(modlet_posix_socket_t *listener,
     if (!listener->open) {
         return MODLET_ERR_STATE;
     }
+    if (connection->open) {
+        return MODLET_ERR_STATE;
+    }
 
     do {
         fd = accept(listener->fd, NULL, NULL);
@@ -524,6 +533,9 @@ modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *connection, const c
 
     if (connection == NULL || host == NULL) {
         return MODLET_ERR_NULL_POINTER;
+    }
+    if (connection->open) {
+        return MODLET_ERR_STATE;
     }
 
     memset(&hints, 0, sizeof(hints));
