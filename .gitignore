@@ -16,3 +16,6 @@
 !/docs/getting-started/quickstart.md
 !/docs/troubleshooting.md
 /build/
+
+# Conan CCI test build artifacts
+.conan/cci/recipes/modlet/all/test_package/build/
