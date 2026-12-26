@@ -1,5 +1,6 @@
 #include "types.h"
 
+#include "bytes.h"
 #include "cursor.h"
 #include "modlet/modlet.h"
 #include "validate.h"
@@ -379,17 +380,17 @@ static modlet_err_t process_read_file_record(modlet_server_t *server, u8 functio
 static modlet_err_t process_write_file_record(modlet_server_t *server, u8 function,
                                               const modlet_pdu_t *request, u8 *buf, usize cap,
                                               usize *len) {
-    modlet_write_file_record_request_t decoded;
-    modlet_write_file_record_subrequest_t subrequests[MODLET_MAX_FC15_SUBREQUESTS];
     modlet_writer_t writer;
     usize required;
+    usize offset = 0u;
+    usize reg_offset = 0u;
+    usize count = 0u;
+    usize total_registers = 0u;
     u8 i;
     modlet_err_t status;
 
-    status = modlet_write_file_record_request_decode(
-        request->data, request->len, &decoded, subrequests, MODLET_MAX_FC15_SUBREQUESTS,
-        server->scratch.write_registers,
-        sizeof(server->scratch.write_registers) / sizeof(server->scratch.write_registers[0]));
+    status = modlet_write_file_record_request_validate(
+        request->data, request->len, &count, &total_registers);
     if (status != MODLET_OK) {
         return respond_request_error(function, status, buf, cap, len);
     }
@@ -401,26 +402,44 @@ static modlet_err_t process_write_file_record(modlet_server_t *server, u8 functi
     if (cap < required) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
     }
+    if (total_registers >
+        sizeof(server->scratch.write_registers) / sizeof(server->scratch.write_registers[0])) {
+        return MODLET_ERR_BUFFER_TOO_SMALL;
+    }
+
     modlet_writer_init(&writer, buf, cap);
     modlet_writer_put_u8(&writer, function);
     modlet_writer_put_u8(&writer, (u8)(required - 2u));
-    for (i = 0u; i < decoded.count; i++) {
-        const modlet_write_file_record_subrequest_t *subrequest = &decoded.subrequests[i];
+    for (i = 0u; i < count; i++) {
+        const u8 *subrequest = request->data + 2u + offset;
+        u16 record_number = modlet_be16_get(subrequest + 3u);
+        u16 record_length = modlet_be16_get(subrequest + 5u);
         u16 j;
 
+        if (subrequest[0] != MODLET_FILE_RECORD_REFERENCE_TYPE) {
+            return respond_request_error(function, MODLET_ERR_VALUE, buf, cap, len);
+        }
+        for (j = 0u; j < record_length; j++) {
+            server->scratch.write_registers[reg_offset + j] =
+                modlet_be16_get(subrequest + 7u + (usize)j * 2u);
+        }
+
         status = server->callbacks.write_file_record(
-            server->callbacks.ctx, subrequest->file_number, subrequest->record_number,
-            subrequest->record_length, subrequest->registers);
+            server->callbacks.ctx, modlet_be16_get(subrequest + 1u), record_number,
+            record_length, server->scratch.write_registers + reg_offset);
         if (status != MODLET_OK) {
             return respond_callback_error(function, status, buf, cap, len);
         }
         modlet_writer_put_u8(&writer, MODLET_FILE_RECORD_REFERENCE_TYPE);
-        modlet_writer_put_u16(&writer, subrequest->file_number);
-        modlet_writer_put_u16(&writer, subrequest->record_number);
-        modlet_writer_put_u16(&writer, subrequest->record_length);
-        for (j = 0u; j < subrequest->record_length; j++) {
-            modlet_writer_put_u16(&writer, subrequest->registers[j]);
+        modlet_writer_put_u16(&writer, modlet_be16_get(subrequest + 1u));
+        modlet_writer_put_u16(&writer, record_number);
+        modlet_writer_put_u16(&writer, record_length);
+        for (j = 0u; j < record_length; j++) {
+            modlet_writer_put_u16(&writer, server->scratch.write_registers[reg_offset + j]);
         }
+
+        reg_offset += record_length;
+        offset += 7u + (usize)record_length * 2u;
     }
     if (modlet_writer_status(&writer) != MODLET_OK) {
         return modlet_writer_status(&writer);

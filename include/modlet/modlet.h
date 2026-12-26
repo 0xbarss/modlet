@@ -345,6 +345,8 @@ modlet_write_file_record_request_decode(const u8 *buf, usize len,
                                         modlet_write_file_record_request_t *request,
                                         modlet_write_file_record_subrequest_t *subrequests,
                                         usize subrequest_cap, u16 *registers, usize register_cap);
+modlet_err_t modlet_write_file_record_request_validate(const u8 *buf, usize len,
+                                                       usize *count, usize *total_registers);
 modlet_err_t
 modlet_write_file_record_response_encode(const modlet_write_file_record_response_t *response,
                                          u8 *buf, usize cap, usize *len);
