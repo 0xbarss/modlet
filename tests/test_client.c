@@ -642,6 +642,19 @@ static void test_rtu_broadcast_completes_after_send(void) {
     TEST_ASSERT_EQUAL_HEX8_ARRAY(request_pdu, decoded.pdu.data, sizeof(request_pdu));
 }
 
+static void test_rtu_broadcast_read_rejected(void) {
+    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
+    modlet_client_t client;
+    fake_t fake = {0};
+
+    init_client(&client, &fake, MODLET_CLIENT_RTU, 0u, 100u);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
+                          modlet_client_start(&client, 0u, &request));
+    TEST_ASSERT_EQUAL_INT(MODLET_CLIENT_IDLE, modlet_client_state(&client));
+}
+
 static void test_guards(void) {
     const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
@@ -723,6 +736,7 @@ int main(void) {
     RUN_TEST(test_rtu_wrong_unit_is_ignored);
     RUN_TEST(test_rtu_wrong_function_is_ignored);
     RUN_TEST(test_rtu_broadcast_completes_after_send);
+    RUN_TEST(test_rtu_broadcast_read_rejected);
     RUN_TEST(test_rtu_bad_crc_fails);
     RUN_TEST(test_guards);
     return UNITY_END();

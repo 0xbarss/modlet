@@ -116,6 +116,14 @@ The core processes PDUs and does not route unit addresses. Applications using RT
 must decode ADUs, apply their own unit-address policy, call `modlet_server_process` with the PDU,
 and frame the response. RTU broadcast response suppression is also the wrapper's responsibility.
 
+## RTU Broadcast
+
+Modbus RTU broadcast (unit address `0`) supports write function codes only: FC `05`, `06`, `0F`,
+`10`, `15`, `16`, and `17`. A broadcast request cannot produce a response, so read function codes
+(FC `01`, `02`, `03`, `04`, `14`, `2B/0E`) are rejected by `modlet_client_start` with
+`MODLET_ERR_INVALID_ARGUMENT`. Write function codes are accepted and complete locally after the
+request is sent, with an empty response (`{NULL, 0}`).
+
 ## POSIX adapters
 
 The optional `modlet_posix` library is host-only. Port contexts are caller-owned and must be

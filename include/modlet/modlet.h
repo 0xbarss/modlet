@@ -677,7 +677,10 @@ typedef struct modlet_client {
 modlet_err_t modlet_client_init(modlet_client_t *client, const modlet_client_config_t *config);
 
 /* Encode a request PDU and begin a transaction. start is accepted from IDLE or
-   any terminal state. The transaction ID is used only for TCP framing. */
+   any terminal state. The transaction ID is used only for TCP framing. For RTU
+   broadcast (unit 0), only write function codes are accepted; a read function
+   code returns MODLET_ERR_INVALID_ARGUMENT because a broadcast cannot produce
+   a response. */
 modlet_err_t modlet_client_start(modlet_client_t *client, u16 transaction_id,
                                  const modlet_pdu_t *request);
 

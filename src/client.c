@@ -95,6 +95,21 @@ static modlet_err_t poll_tcp(modlet_client_t *client) {
 #endif
 
 #if MODLET_ENABLE_RTU
+static int rtu_function_is_broadcast_write(u8 function) {
+    switch (function) {
+        case MODLET_FC_WRITE_SINGLE_COIL:          /* 0x05 */
+        case MODLET_FC_WRITE_SINGLE_REGISTER:      /* 0x06 */
+        case MODLET_FC_WRITE_MULTIPLE_COILS:       /* 0x0F */
+        case MODLET_FC_WRITE_MULTIPLE_REGISTERS:   /* 0x10 */
+        case MODLET_FC_WRITE_FILE_RECORD:          /* 0x15 */
+        case MODLET_FC_MASK_WRITE_REGISTER:        /* 0x16 */
+        case MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS: /* 0x17 */
+            return 1;
+        default:
+            return 0;
+    }
+}
+
 static modlet_err_t poll_rtu(modlet_client_t *client) {
     modlet_rtu_adu_t adu;
     usize available = sizeof(client->rx.rtu) - client->rx_len;
@@ -201,6 +216,18 @@ modlet_err_t modlet_client_start(modlet_client_t *client, u16 transaction_id,
     if (request->len > MODLET_MAX_PDU) {
         return MODLET_ERR_MALFORMED;
     }
+
+#if MODLET_ENABLE_RTU
+    /*
+     * RTU broadcast (unit 0) supports only write function codes. Read function
+     * codes cannot produce a response, so reject them up front instead of
+     * completing with a misleading empty response.
+     */
+    if (client->framing == MODLET_CLIENT_RTU && client->unit == 0u &&
+        !rtu_function_is_broadcast_write(request->data[0])) {
+        return MODLET_ERR_INVALID_ARGUMENT;
+    }
+#endif
 
 #if MODLET_ENABLE_RTU && MODLET_ENABLE_TCP
     if (client->framing == MODLET_CLIENT_TCP) {
