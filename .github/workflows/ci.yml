@@ -36,6 +36,28 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+  test-release:
+    name: test (release, ${{ matrix.compiler }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: >
+          cmake -S . -B build-release
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_C_COMPILER=${{ matrix.compiler }}
+          -DBUILD_TESTING=ON
+          -DMODLET_WERROR=ON
+      - name: Build
+        run: cmake --build build-release --parallel
+      - name: Test
+        run: ctest --test-dir build-release --output-on-failure
+
   feature-matrix:
     name: reduced-feature build matrix
     runs-on: ubuntu-latest
