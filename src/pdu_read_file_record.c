@@ -97,7 +97,15 @@ modlet_err_t modlet_read_file_record_request_decode(
     if (function != MODLET_FC_READ_FILE_RECORD) {
         return MODLET_ERR_UNSUPPORTED_FUNCTION;
     }
-    if (byte_count == 0u || byte_count % 7u != 0u) {
+    if (byte_count == 0u) {
+        return MODLET_ERR_MALFORMED;
+    }
+
+    count = 0u;
+    while ((usize)count * 7u < (usize)byte_count) {
+        count++;
+    }
+    if ((usize)count * 7u != (usize)byte_count) {
         return MODLET_ERR_MALFORMED;
     }
 
@@ -109,7 +117,6 @@ modlet_err_t modlet_read_file_record_request_decode(
         return MODLET_ERR_MALFORMED;
     }
 
-    count = (u8)(byte_count / 7u);
     if (count > MODLET_MAX_FC14_SUBREQUESTS) {
         return MODLET_ERR_MALFORMED;
     }
