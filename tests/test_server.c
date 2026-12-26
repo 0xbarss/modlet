@@ -1028,7 +1028,6 @@ static void test_read_device_id_missing_or_reserved(void) {
     modlet_server_callbacks_t callbacks = {0};
     modlet_server_t server;
     const u8 basic_out_of_range[] = {0x2B, 0x0E, 0x01, 0x03};
-    const u8 missing[] = {0x2B, 0x0E, 0x03, 0x81};
     const u8 reserved[] = {0x2B, 0x0E, 0x04, 0x07};
     const u8 address_response[] = {0xAB, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
 
@@ -1036,8 +1035,38 @@ static void test_read_device_id_missing_or_reserved(void) {
     TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
     expect_response(&server, basic_out_of_range, sizeof(basic_out_of_range), address_response,
                     sizeof(address_response));
-    expect_response(&server, missing, sizeof(missing), address_response, sizeof(address_response));
     expect_response(&server, reserved, sizeof(reserved), address_response,
+                    sizeof(address_response));
+}
+
+static void test_read_device_id_missing_stream_restarts_from_zero(void) {
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 missing[] = {0x2B, 0x0E, 0x03, 0x81};
+    const u8 expected_ids[] = {0u, 1u, 2u, 3u, 4u, 0x80u};
+    u8 output[MODLET_MAX_PDU];
+    usize len = 0;
+
+    callbacks.device_id = &dev_id;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    process_device_id(&server, missing, sizeof(missing), output, sizeof(output), &len);
+    assert_device_id_response(output, len, MODLET_DEVID_EXTENDED, 6u, 0u, 0u, expected_ids);
+}
+
+static void test_read_device_id_missing_stream_no_zero_object(void) {
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    const u8 no_zero[] = {0x2B, 0x0E, 0x03, 0x05};
+    const u8 address_response[] = {0xAB, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    const modlet_device_id_object_t no_zero_objects[] = {
+        {MODLET_DEVID_PRODUCT_CODE, 9u, dev_product},
+        {MODLET_DEVID_PRODUCT_NAME, 4u, dev_name},
+    };
+    const modlet_device_id_t no_zero_id = {no_zero_objects, 2u, MODLET_DEVID_EXTENDED};
+
+    callbacks.device_id = &no_zero_id;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+    expect_response(&server, no_zero, sizeof(no_zero), address_response,
                     sizeof(address_response));
 }
 
@@ -1236,6 +1265,8 @@ int main(void) {
     RUN_TEST(test_read_device_id_continuation);
     RUN_TEST(test_read_device_id_continues_at_maximum_pdu_size);
     RUN_TEST(test_read_device_id_missing_or_reserved);
+    RUN_TEST(test_read_device_id_missing_stream_restarts_from_zero);
+    RUN_TEST(test_read_device_id_missing_stream_no_zero_object);
     RUN_TEST(test_read_device_id_missing_table);
     RUN_TEST(test_read_device_id_invalid_table);
     RUN_TEST(test_read_device_id_request_errors);

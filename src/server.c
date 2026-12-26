@@ -486,15 +486,29 @@ static modlet_err_t process_read_device_id(modlet_server_t *server, u8 function,
     if (!modlet_device_id_object_allowed(decoded.read_code, decoded.object_id)) {
         return respond_exception(function, MODLET_EXC_ILLEGAL_DATA_ADDRESS, buf, cap, len);
     }
+    start = 0u;
     for (i = 0u; i < device_id->count; i++) {
         if (objects[i].id == decoded.object_id) {
+            start = i;
             break;
         }
     }
     if (i == device_id->count) {
-        return respond_exception(function, MODLET_EXC_ILLEGAL_DATA_ADDRESS, buf, cap, len);
+        /*
+         * Per Modbus App Protocol Spec v1.1b3 §6.21, stream access (read_code
+         * 1–3) with a missing object_id restarts enumeration from object 0x00.
+         * If object 0x00 is also absent, report exception 02.
+         */
+        for (i = 0u; i < device_id->count; i++) {
+            if (objects[i].id == 0x00u) {
+                start = i;
+                break;
+            }
+        }
+        if (i == device_id->count) {
+            return respond_exception(function, MODLET_EXC_ILLEGAL_DATA_ADDRESS, buf, cap, len);
+        }
     }
-    start = i;
 
     if (cap < 7u) {
         return MODLET_ERR_BUFFER_TOO_SMALL;

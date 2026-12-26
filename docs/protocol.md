@@ -188,6 +188,8 @@ All multi-byte integers in PDUs and MBAP headers are **big-endian** (network byt
   - One object value is at most `MODLET_MAX_DEVICE_ID_OBJECT_LENGTH` (`244`) bytes. Stream responses fill at most `MODLET_MAX_PDU` (`253`) bytes and set continuation fields when more matching objects remain.
 - **Server data source**: The application supplies a `modlet_device_id_t` table sorted by ascending object ID. The core never allocates or copies object values; the table and values must remain valid for the server's lifetime. A missing table produces exception `01`. A missing first object or an out-of-range object ID produces exception `02`. An invalid table entry (zero or oversized length, null value, unsorted or duplicate IDs, reserved IDs, or objects beyond the declared conformity level) produces exception `04`.
 
+For stream access (`read_code` `0x01` to `0x03`), if the requested `object_id` is not present in the table, enumeration restarts from object `0x00` per Modbus App Protocol Spec v1.1b3 §6.21. If object `0x00` is also absent, exception `02` is returned.
+
 ### Exception Response (`src/pdu_exception.c`)
 
 - **PDU (2 bytes)**: `[fc | 0x80 (1)] [exception_code (1)]`
