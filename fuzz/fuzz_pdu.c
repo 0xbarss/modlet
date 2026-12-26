@@ -25,7 +25,8 @@ static const modlet_device_id_object_t fuzz_device_objects[] = {
 static const modlet_device_id_t fuzz_device_table = {fuzz_device_objects, 4u,
                                                      MODLET_DEVID_EXTENDED};
 
-static modlet_err_t read_registers(void *ctx, uint16_t start, uint16_t quantity, uint16_t *registers) {
+static modlet_err_t read_registers(void *ctx, uint16_t start, uint16_t quantity,
+                                   uint16_t *registers) {
     uint16_t i;
 
     (void)ctx;
@@ -61,7 +62,8 @@ static modlet_err_t write_single(void *ctx, uint16_t address, uint16_t value) {
     return MODLET_OK;
 }
 
-static modlet_err_t write_coils(void *ctx, uint16_t start, uint16_t quantity, const uint8_t *values) {
+static modlet_err_t write_coils(void *ctx, uint16_t start, uint16_t quantity,
+                                const uint8_t *values) {
     uint16_t i;
 
     (void)ctx;
@@ -71,12 +73,13 @@ static modlet_err_t write_coils(void *ctx, uint16_t start, uint16_t quantity, co
     for (i = 0; i < quantity; i++) {
         bit_data[(start + i) / 8u] =
             (uint8_t)((bit_data[(start + i) / 8u] & ~(1u << ((start + i) % 8u))) |
-                 (((values[i / 8u] >> (i % 8u)) & 1u) << ((start + i) % 8u)));
+                      (((values[i / 8u] >> (i % 8u)) & 1u) << ((start + i) % 8u)));
     }
     return MODLET_OK;
 }
 
-static modlet_err_t write_registers(void *ctx, uint16_t start, uint16_t quantity, const uint16_t *values) {
+static modlet_err_t write_registers(void *ctx, uint16_t start, uint16_t quantity,
+                                    const uint16_t *values) {
     uint16_t i;
 
     (void)ctx;

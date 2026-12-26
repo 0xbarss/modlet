@@ -51,17 +51,19 @@ static void test_request_rejects_bad_reference_and_lengths(void) {
         1u,
         bad_length,
     };
-    const uint8_t bad_reference[] = {0x15, 0x09, 0x05, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01};
-    const uint8_t zero_length[] = {0x15, 0x09, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t bad_reference[] = {0x15, 0x09, 0x05, 0x00, 0x01, 0x00,
+                                     0x00, 0x00, 0x01, 0x00, 0x01};
+    const uint8_t zero_length[] = {0x15, 0x09, 0x06, 0x00, 0x01, 0x00,
+                                   0x00, 0x00, 0x00, 0x00, 0x01};
     const uint8_t too_many_records[] = {0x15, 0x0B, 0x06, 0x00, 0x01, 0x00, 0x00,
-                                   0x00, 0x7D, 0x00, 0x01, 0x00, 0x02};
+                                        0x00, 0x7D, 0x00, 0x01, 0x00, 0x02};
     modlet_write_file_record_request_t decoded;
     modlet_write_file_record_subrequest_t decoded_subrequests[1];
     uint16_t registers[2];
 
-    TEST_ASSERT_EQUAL_INT(MODLET_ERR_QUANTITY,
-                          modlet_write_file_record_request_encode(&request, (uint8_t[MODLET_MAX_PDU]){0},
-                                                                  MODLET_MAX_PDU, &(size_t){0u}));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_QUANTITY, modlet_write_file_record_request_encode(
+                                                   &request, (uint8_t[MODLET_MAX_PDU]){0},
+                                                   MODLET_MAX_PDU, &(size_t){0u}));
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_VALUE, modlet_write_file_record_request_decode(
                                                 bad_reference, sizeof(bad_reference), &decoded,
                                                 decoded_subrequests, 1u, registers, 2u));
@@ -129,7 +131,8 @@ static void test_response_encode_and_decode(void) {
 
 static void test_response_rejects_invalid_shape(void) {
     const uint8_t bad_byte_count[] = {0x15, 0x08, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00};
-    const uint8_t bad_reference[] = {0x15, 0x09, 0x05, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01};
+    const uint8_t bad_reference[] = {0x15, 0x09, 0x05, 0x00, 0x01, 0x00,
+                                     0x00, 0x00, 0x01, 0x00, 0x01};
     modlet_write_file_record_response_t response;
     modlet_write_file_record_response_subrequest_t subresponses[1];
     uint16_t registers[1];

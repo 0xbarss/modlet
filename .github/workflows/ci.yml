@@ -275,6 +275,7 @@ jobs:
           cmake -S . -B build/linked-size
           -DCMAKE_BUILD_TYPE=Release
           -DBUILD_TESTING=OFF
+          -DMODLET_BUILD_EXAMPLES=ON
           -DMODLET_ENABLE_SERVER=ON
           -DMODLET_ENABLE_CLIENT=OFF
           -DMODLET_ENABLE_RTU=ON

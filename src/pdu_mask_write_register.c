@@ -3,8 +3,8 @@
 #include "cursor.h"
 #include "modlet/modlet.h"
 
-static modlet_err_t encode_fields(uint8_t function, uint16_t address, uint16_t and_mask, uint16_t or_mask, uint8_t *buf,
-                                  size_t cap, size_t *len) {
+static modlet_err_t encode_fields(uint8_t function, uint16_t address, uint16_t and_mask,
+                                  uint16_t or_mask, uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
 
     if (buf == NULL || len == NULL) {
@@ -30,8 +30,8 @@ static modlet_err_t encode_fields(uint8_t function, uint16_t address, uint16_t a
     return MODLET_OK;
 }
 
-static modlet_err_t decode_fields(const uint8_t *buf, size_t len, uint8_t *function, uint16_t *address,
-                                  uint16_t *and_mask, uint16_t *or_mask) {
+static modlet_err_t decode_fields(const uint8_t *buf, size_t len, uint8_t *function,
+                                  uint16_t *address, uint16_t *and_mask, uint16_t *or_mask) {
     modlet_reader_t reader;
     uint8_t decoded_function;
     uint16_t decoded_address;

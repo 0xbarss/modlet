@@ -68,7 +68,8 @@ static void test_tcp_transport(void) {
     modlet_posix_socket_t client = {0};
     modlet_transport_t server_transport;
     modlet_transport_t client_transport;
-    const uint8_t request[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t request[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06,
+                               0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
     const uint8_t response[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x05, 0x01, 0x03, 0x02, 0x12, 0x34};
     uint8_t buffer[32];
     uint16_t port = 0;
@@ -183,11 +184,11 @@ static void test_serial_transport(void) {
     slave_path = ptsname(master);
     TEST_ASSERT_NOT_NULL(slave_path);
     modlet_posix_serial_config_t config_115200 = {
-        .baud = 115200u, .parity = MODLET_SERIAL_PARITY_NONE,
+        .baud = 115200u,
+        .parity = MODLET_SERIAL_PARITY_NONE,
         .stop_bits = MODLET_SERIAL_STOP_BITS_1,
     };
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_serial_open(&serial, slave_path, &config_115200));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_serial_open(&serial, slave_path, &config_115200));
 
     flags = fcntl(master, F_GETFL, 0);
     TEST_ASSERT_TRUE(flags >= 0);
@@ -252,11 +253,11 @@ static void test_serial_oversized_frame_is_discarded(void) {
     slave_path = ptsname(master);
     TEST_ASSERT_NOT_NULL(slave_path);
     modlet_posix_serial_config_t config_115200 = {
-        .baud = 115200u, .parity = MODLET_SERIAL_PARITY_NONE,
+        .baud = 115200u,
+        .parity = MODLET_SERIAL_PARITY_NONE,
         .stop_bits = MODLET_SERIAL_STOP_BITS_1,
     };
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_serial_open(&serial, slave_path, &config_115200));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_serial_open(&serial, slave_path, &config_115200));
 
     flags = fcntl(master, F_GETFL, 0);
     TEST_ASSERT_TRUE(flags >= 0);
@@ -307,8 +308,7 @@ static void test_serial_parity_and_stop_bits_config(void) {
     TEST_ASSERT_NOT_NULL(slave_path);
 
     /* NULL config: defaults to 9600 baud, 8N1. */
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_serial_open(&serial, slave_path, NULL));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_serial_open(&serial, slave_path, NULL));
     modlet_posix_serial_close(&serial);
 
     /* Explicit 8E1 config (Modbus serial default). */
@@ -317,8 +317,7 @@ static void test_serial_parity_and_stop_bits_config(void) {
         .parity = MODLET_SERIAL_PARITY_EVEN,
         .stop_bits = MODLET_SERIAL_STOP_BITS_1,
     };
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_serial_open(&serial, slave_path, &config_8e1));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_serial_open(&serial, slave_path, &config_8e1));
     modlet_posix_serial_close(&serial);
 
     /* Explicit 8N2 config. */
@@ -327,8 +326,7 @@ static void test_serial_parity_and_stop_bits_config(void) {
         .parity = MODLET_SERIAL_PARITY_NONE,
         .stop_bits = MODLET_SERIAL_STOP_BITS_2,
     };
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_serial_open(&serial, slave_path, &config_8n2));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_serial_open(&serial, slave_path, &config_8n2));
     modlet_posix_serial_close(&serial);
 
     /* Invalid baud (0). */
@@ -350,16 +348,14 @@ static void test_serial_parity_and_stop_bits_config(void) {
                           modlet_posix_serial_open(&serial, slave_path, &config_bad_speed));
 
     /* Empty path. */
-    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
-                          modlet_posix_serial_open(&serial, "", NULL));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT, modlet_posix_serial_open(&serial, "", NULL));
 
     /* NULL port. */
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
                           modlet_posix_serial_open(NULL, slave_path, NULL));
 
     /* NULL path. */
-    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
-                          modlet_posix_serial_open(&serial, NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER, modlet_posix_serial_open(&serial, NULL, NULL));
 
     close(master);
 }
@@ -384,11 +380,11 @@ static void test_guards(void) {
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
                           modlet_posix_serial_open(NULL, "/dev/null", NULL));
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER, modlet_posix_serial_open(&serial, NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
-                          modlet_posix_serial_open(&serial, "", NULL));
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT, modlet_posix_serial_open(&serial, "", NULL));
     {
         modlet_posix_serial_config_t config_bad_baud = {
-            .baud = 0u, .parity = MODLET_SERIAL_PARITY_NONE,
+            .baud = 0u,
+            .parity = MODLET_SERIAL_PARITY_NONE,
             .stop_bits = MODLET_SERIAL_STOP_BITS_1,
         };
         TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
@@ -396,7 +392,8 @@ static void test_guards(void) {
     }
     {
         modlet_posix_serial_config_t config_bad_speed = {
-            .baud = 1234567u, .parity = MODLET_SERIAL_PARITY_NONE,
+            .baud = 1234567u,
+            .parity = MODLET_SERIAL_PARITY_NONE,
             .stop_bits = MODLET_SERIAL_STOP_BITS_1,
         };
         TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
@@ -406,7 +403,8 @@ static void test_guards(void) {
                           modlet_posix_serial_open(&serial, "/does/not/exist", NULL));
     {
         modlet_posix_serial_config_t config_valid = {
-            .baud = 9600u, .parity = MODLET_SERIAL_PARITY_NONE,
+            .baud = 9600u,
+            .parity = MODLET_SERIAL_PARITY_NONE,
             .stop_bits = MODLET_SERIAL_STOP_BITS_1,
         };
         TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRANSPORT,
@@ -421,17 +419,14 @@ static void test_port_double_open_rejected(void) {
     uint16_t port = 0;
 
     /* TCP listener: double open must be rejected. */
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_STATE,
                           modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
     modlet_posix_socket_close(&listener);
 
     /* TCP connection: double connect must be rejected. */
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_connect(&connection, "127.0.0.1", port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_connect(&connection, "127.0.0.1", port));
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_STATE,
                           modlet_posix_tcp_connect(&connection, "127.0.0.1", port));
     modlet_posix_socket_close(&connection);
@@ -448,7 +443,8 @@ static void test_port_double_open_rejected(void) {
         TEST_ASSERT_NOT_NULL(slave_path);
 
         modlet_posix_serial_config_t config_valid = {
-            .baud = 9600u, .parity = MODLET_SERIAL_PARITY_NONE,
+            .baud = 9600u,
+            .parity = MODLET_SERIAL_PARITY_NONE,
             .stop_bits = MODLET_SERIAL_STOP_BITS_1,
         };
         TEST_ASSERT_EQUAL_INT(MODLET_OK,
@@ -490,13 +486,11 @@ static void test_serial_rs485_manual_direction_toggle(void) {
         .set_rts_ctx = &rts_enable,
     };
 
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_serial_open(&serial, slave_path, &config));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_serial_open(&serial, slave_path, &config));
     transport = modlet_posix_serial_transport(&serial);
 
     /* Writing should assert then deassert RTS around the transmit. */
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          transport.write(transport.ctx, buf, sizeof(buf), &written));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, transport.write(transport.ctx, buf, sizeof(buf), &written));
     TEST_ASSERT_EQUAL_INT(sizeof(buf), (int)written);
     TEST_ASSERT_EQUAL_INT(0, rts_enable); /* deasserted back to receive mode */
 
@@ -517,8 +511,7 @@ static void test_serial_rs485_default_none(void) {
     TEST_ASSERT_NOT_NULL(slave_path);
 
     /* NULL config: defaults include RS485_NONE. */
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_serial_open(&serial, slave_path, NULL));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_serial_open(&serial, slave_path, NULL));
     modlet_posix_serial_close(&serial);
 
     close(master);
@@ -542,8 +535,7 @@ static void test_posix_serial_fd(void) {
     /* Closed port returns -1. */
     TEST_ASSERT_EQUAL_INT(-1, modlet_posix_serial_fd(&serial));
 
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_serial_open(&serial, slave_path, NULL));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_serial_open(&serial, slave_path, NULL));
 
     /* Open port returns a valid fd. */
     TEST_ASSERT_TRUE(modlet_posix_serial_fd(&serial) >= 0);
@@ -562,15 +554,15 @@ static void test_posix_socket_fd(void) {
     modlet_posix_socket_t connection = {0};
     modlet_transport_t server_transport;
     modlet_transport_t client_transport;
-    const uint8_t request[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t request[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06,
+                               0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
     uint8_t buffer[32];
     uint16_t port = 0;
     size_t total;
 
     TEST_ASSERT_EQUAL_INT(-1, modlet_posix_socket_fd(NULL));
 
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
     TEST_ASSERT_TRUE(port != 0u);
 
     /* Listener fd is valid. */
@@ -603,8 +595,7 @@ static void test_tcp_connect_timeout(void) {
        The peer is reachable but not listening, so connect fails quickly.
        Verifies the connect_timeout_ms field is honoured and no fd leaks. */
     socket.connect_timeout_ms = 100u;
-    TEST_ASSERT_NOT_EQUAL_INT(MODLET_OK,
-                              modlet_posix_tcp_connect(&socket, "127.0.0.1", 1u));
+    TEST_ASSERT_NOT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_connect(&socket, "127.0.0.1", 1u));
     /* No fd leak: socket must not be open after a failed connect. */
     TEST_ASSERT_EQUAL_INT(0, socket.open);
 }
@@ -614,13 +605,11 @@ static void test_tcp_connect_success_with_timeout(void) {
     modlet_posix_socket_t client = {0};
     uint16_t port = 0;
 
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
     TEST_ASSERT_TRUE(port != 0u);
 
     client.connect_timeout_ms = 5000u;
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_connect(&client, "127.0.0.1", port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_connect(&client, "127.0.0.1", port));
 
     modlet_posix_socket_close(&client);
     modlet_posix_socket_close(&listener);
@@ -632,12 +621,10 @@ static void test_tcp_connect_default_timeout_still_works(void) {
     uint16_t port = 0;
 
     /* Zero connect_timeout_ms means blocking connect (existing behavior). */
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
     TEST_ASSERT_TRUE(port != 0u);
 
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_connect(&client, "127.0.0.1", port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_connect(&client, "127.0.0.1", port));
 
     modlet_posix_socket_close(&client);
     modlet_posix_socket_close(&listener);
@@ -649,12 +636,10 @@ static void test_tcp_connect_hostname(void) {
     uint16_t port = 0;
 
     /* Connect using the hostname "localhost" instead of a numeric address. */
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
     TEST_ASSERT_TRUE(port != 0u);
 
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_connect(&client, "localhost", port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_connect(&client, "localhost", port));
 
     modlet_posix_socket_close(&client);
     modlet_posix_socket_close(&listener);
@@ -665,9 +650,8 @@ static void test_tcp_connect_hostname_failure(void) {
 
     /* An unresolvable hostname must return a clear error and not leak an fd. */
     socket.connect_timeout_ms = 100u;
-    TEST_ASSERT_NOT_EQUAL_INT(MODLET_OK,
-                              modlet_posix_tcp_connect(&socket,
-                                                       "host-that-does-not-exist.invalid", 80u));
+    TEST_ASSERT_NOT_EQUAL_INT(
+        MODLET_OK, modlet_posix_tcp_connect(&socket, "host-that-does-not-exist.invalid", 80u));
     TEST_ASSERT_EQUAL_INT(0, socket.open);
 }
 
@@ -678,12 +662,10 @@ static void test_tcp_listen_ipv6(void) {
 
     /* Request IPv6-only listening. */
     listener.address_family = AF_INET6;
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_listen(&listener, "::1", 0u, &port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_listen(&listener, "::1", 0u, &port));
     TEST_ASSERT_TRUE(port != 0u);
 
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_connect(&connection, "::1", port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_connect(&connection, "::1", port));
 
     modlet_posix_socket_close(&connection);
     modlet_posix_socket_close(&listener);
@@ -695,12 +677,10 @@ static void test_tcp_connect_ipv6_loopback(void) {
     uint16_t port = 0;
 
     /* Dual-stack listen (AF_UNSPEC default) on IPv6 loopback. */
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_listen(&listener, "::1", 0u, &port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_listen(&listener, "::1", 0u, &port));
     TEST_ASSERT_TRUE(port != 0u);
 
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_connect(&client, "::1", port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_connect(&client, "::1", port));
 
     modlet_posix_socket_close(&client);
     modlet_posix_socket_close(&listener);
@@ -713,12 +693,10 @@ static void test_tcp_connect_ipv4_still_works(void) {
 
     /* Explicit IPv4-only listen. */
     listener.address_family = AF_INET;
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
     TEST_ASSERT_TRUE(port != 0u);
 
-    TEST_ASSERT_EQUAL_INT(MODLET_OK,
-                          modlet_posix_tcp_connect(&client, "127.0.0.1", port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_connect(&client, "127.0.0.1", port));
 
     modlet_posix_socket_close(&client);
     modlet_posix_socket_close(&listener);

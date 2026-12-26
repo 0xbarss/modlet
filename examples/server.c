@@ -56,7 +56,8 @@ static int fail(const char *message) {
     return 1;
 }
 
-static modlet_err_t copy_registers(const uint16_t *source, uint16_t start, uint16_t quantity, uint16_t *registers) {
+static modlet_err_t copy_registers(const uint16_t *source, uint16_t start, uint16_t quantity,
+                                   uint16_t *registers) {
     uint16_t i;
 
     if (start > DEMO_POINTS || quantity > DEMO_POINTS - start) {
@@ -68,7 +69,8 @@ static modlet_err_t copy_registers(const uint16_t *source, uint16_t start, uint1
     return MODLET_OK;
 }
 
-static modlet_err_t copy_bits(const uint8_t *source, uint16_t start, uint16_t quantity, uint8_t *bits) {
+static modlet_err_t copy_bits(const uint8_t *source, uint16_t start, uint16_t quantity,
+                              uint8_t *bits) {
     uint16_t i;
 
     if (start > DEMO_POINTS || quantity > DEMO_POINTS - start) {
@@ -87,15 +89,18 @@ static modlet_err_t read_coils(void *ctx, uint16_t start, uint16_t quantity, uin
     return copy_bits(((demo_data_t *)ctx)->coils, start, quantity, bits);
 }
 
-static modlet_err_t read_discrete_inputs(void *ctx, uint16_t start, uint16_t quantity, uint8_t *bits) {
+static modlet_err_t read_discrete_inputs(void *ctx, uint16_t start, uint16_t quantity,
+                                         uint8_t *bits) {
     return copy_bits(((demo_data_t *)ctx)->discrete, start, quantity, bits);
 }
 
-static modlet_err_t read_holding_registers(void *ctx, uint16_t start, uint16_t quantity, uint16_t *registers) {
+static modlet_err_t read_holding_registers(void *ctx, uint16_t start, uint16_t quantity,
+                                           uint16_t *registers) {
     return copy_registers(((demo_data_t *)ctx)->holding, start, quantity, registers);
 }
 
-static modlet_err_t read_input_registers(void *ctx, uint16_t start, uint16_t quantity, uint16_t *registers) {
+static modlet_err_t read_input_registers(void *ctx, uint16_t start, uint16_t quantity,
+                                         uint16_t *registers) {
     return copy_registers(((demo_data_t *)ctx)->input, start, quantity, registers);
 }
 
@@ -122,7 +127,8 @@ static modlet_err_t write_single_register(void *ctx, uint16_t address, uint16_t 
     return MODLET_OK;
 }
 
-static modlet_err_t write_multiple_coils(void *ctx, uint16_t start, uint16_t quantity, const uint8_t *values) {
+static modlet_err_t write_multiple_coils(void *ctx, uint16_t start, uint16_t quantity,
+                                         const uint8_t *values) {
     demo_data_t *data = (demo_data_t *)ctx;
     uint16_t i;
 
@@ -309,8 +315,8 @@ static int serve_tcp(const char *host, const char *port_text) {
                 if (err != MODLET_OK) {
                     return fail("parse TCP frame");
                 }
-                err = modlet_server_process_tcp_adu(&server, DEMO_UNIT, &adu, frame,
-                                                    sizeof(frame), &frame_len);
+                err = modlet_server_process_tcp_adu(&server, DEMO_UNIT, &adu, frame, sizeof(frame),
+                                                    &frame_len);
                 if (err == MODLET_ERR_UNIT_ID) {
                     printf("server: ignored frame for unit %u\n", (unsigned)adu.unit);
                     continue;
@@ -416,8 +422,8 @@ static int serve_serial(const char *path, const char *baud_text) {
         {
             size_t frame_len = 0;
 
-            err = modlet_server_process_rtu_adu(&server, DEMO_UNIT, &adu, frame,
-                                                sizeof(frame), &frame_len);
+            err = modlet_server_process_rtu_adu(&server, DEMO_UNIT, &adu, frame, sizeof(frame),
+                                                &frame_len);
             if (err == MODLET_ERR_UNIT_ID) {
                 printf("server: ignored frame for unit %u\n", (unsigned)adu.unit);
                 continue;

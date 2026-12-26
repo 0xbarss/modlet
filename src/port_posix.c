@@ -16,8 +16,8 @@
 #endif
 
 #if defined(__linux__) && MODLET_ENABLE_RTU && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
-#include <sys/ioctl.h>
 #include <linux/serial.h>
+#include <sys/ioctl.h>
 #endif
 
 #if defined(__unix__) && MODLET_ENABLE_TCP && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
@@ -40,7 +40,8 @@
 #include <sys/types.h>
 #endif
 
-#if defined(__unix__) && (MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP)))
+#if defined(__unix__) &&                                                                           \
+    (MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP)))
 uint32_t modlet_posix_clock(void *ctx) {
     struct timespec ts;
 
@@ -48,7 +49,8 @@ uint32_t modlet_posix_clock(void *ctx) {
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
         return 0u;
     }
-    return (uint32_t)((unsigned long)ts.tv_sec * 1000u) + (uint32_t)((unsigned long)ts.tv_nsec / 1000000u);
+    return (uint32_t)((unsigned long)ts.tv_sec * 1000u) +
+           (uint32_t)((unsigned long)ts.tv_nsec / 1000000u);
 }
 #endif
 
@@ -405,8 +407,8 @@ static modlet_err_t set_tcp_nodelay(int fd) {
     return MODLET_OK;
 }
 
-modlet_err_t modlet_posix_tcp_listen(modlet_posix_socket_t *listener, const char *host, uint16_t port,
-                                     uint16_t *bound_port) {
+modlet_err_t modlet_posix_tcp_listen(modlet_posix_socket_t *listener, const char *host,
+                                     uint16_t port, uint16_t *bound_port) {
     struct addrinfo hints;
     struct addrinfo *res = NULL;
     struct addrinfo *rp;
@@ -618,8 +620,7 @@ modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *connection, const c
 
                     /* Socket is writable: connect completed. Check SO_ERROR to
                        distinguish success from failure (e.g. ECONNREFUSED). */
-                    if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &errlen) != 0 ||
-                        err != 0) {
+                    if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &errlen) != 0 || err != 0) {
                         close(fd);
                         fd = -1;
                         break;

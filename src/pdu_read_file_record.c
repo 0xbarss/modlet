@@ -20,8 +20,8 @@ static modlet_err_t validate_read_subrequest(uint8_t reference_type, uint16_t re
 }
 
 modlet_err_t
-modlet_read_file_record_request_encode(const modlet_read_file_record_request_t *request, uint8_t *buf,
-                                       size_t cap, size_t *len) {
+modlet_read_file_record_request_encode(const modlet_read_file_record_request_t *request,
+                                       uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
     size_t required;
     uint8_t i;
@@ -153,8 +153,8 @@ modlet_err_t modlet_read_file_record_request_decode(
 }
 
 modlet_err_t
-modlet_read_file_record_response_encode(const modlet_read_file_record_response_t *response, uint8_t *buf,
-                                        size_t cap, size_t *len) {
+modlet_read_file_record_response_encode(const modlet_read_file_record_response_t *response,
+                                        uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
     size_t byte_count = 0u;
     size_t required;
@@ -214,11 +214,10 @@ modlet_read_file_record_response_encode(const modlet_read_file_record_response_t
     return MODLET_OK;
 }
 
-modlet_err_t
-modlet_read_file_record_response_decode(const uint8_t *buf, size_t len,
-                                        modlet_read_file_record_response_t *response,
-                                        modlet_read_file_record_subresponse_t *subresponses,
-                                        size_t subresponse_cap, uint16_t *registers, size_t register_cap) {
+modlet_err_t modlet_read_file_record_response_decode(
+    const uint8_t *buf, size_t len, modlet_read_file_record_response_t *response,
+    modlet_read_file_record_subresponse_t *subresponses, size_t subresponse_cap,
+    uint16_t *registers, size_t register_cap) {
     modlet_reader_t reader;
     const uint8_t *payload;
     uint8_t function;
@@ -298,7 +297,8 @@ modlet_read_file_record_response_decode(const uint8_t *buf, size_t len,
         subresponses[i].record_length = record_length;
         subresponses[i].registers = registers + total_registers;
         for (j = 0u; j < record_length; j++) {
-            registers[total_registers + j] = modlet_be16_get(payload + offset + 2u + (size_t)j * 2u);
+            registers[total_registers + j] =
+                modlet_be16_get(payload + offset + 2u + (size_t)j * 2u);
         }
         total_registers += record_length;
         offset += (size_t)record_bytes + 1u;

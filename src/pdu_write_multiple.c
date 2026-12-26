@@ -129,7 +129,8 @@ modlet_write_multiple_coils_request_decode(const uint8_t *buf, size_t len,
 }
 
 modlet_err_t modlet_write_multiple_registers_request_encode(
-    const modlet_write_multiple_registers_request_t *request, uint8_t *buf, size_t cap, size_t *len) {
+    const modlet_write_multiple_registers_request_t *request, uint8_t *buf, size_t cap,
+    size_t *len) {
     modlet_writer_t writer;
     size_t required;
     uint16_t i;

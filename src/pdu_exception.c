@@ -13,8 +13,8 @@ static int is_known_code(uint8_t code) {
            code == MODLET_EXC_GATEWAY_TARGET_FAILED_TO_RESPOND;
 }
 
-modlet_err_t modlet_exception_response_encode(const modlet_exception_response_t *response, uint8_t *buf,
-                                              size_t cap, size_t *len) {
+modlet_err_t modlet_exception_response_encode(const modlet_exception_response_t *response,
+                                              uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
 
     if (response == NULL || buf == NULL || len == NULL) {

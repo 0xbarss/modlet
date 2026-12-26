@@ -20,8 +20,8 @@ static modlet_err_t validate_write_subrequest(uint8_t reference_type, uint16_t r
 }
 
 modlet_err_t
-modlet_write_file_record_request_encode(const modlet_write_file_record_request_t *request, uint8_t *buf,
-                                        size_t cap, size_t *len) {
+modlet_write_file_record_request_encode(const modlet_write_file_record_request_t *request,
+                                        uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
     size_t byte_count = 0u;
     size_t required;
@@ -86,8 +86,8 @@ modlet_write_file_record_request_encode(const modlet_write_file_record_request_t
     return MODLET_OK;
 }
 
-modlet_err_t modlet_write_file_record_request_validate(
-    const uint8_t *buf, size_t len, size_t *count, size_t *total_registers) {
+modlet_err_t modlet_write_file_record_request_validate(const uint8_t *buf, size_t len,
+                                                       size_t *count, size_t *total_registers) {
     modlet_reader_t reader;
     const uint8_t *payload;
     uint8_t function;
@@ -159,11 +159,10 @@ modlet_err_t modlet_write_file_record_request_validate(
     return MODLET_OK;
 }
 
-modlet_err_t
-modlet_write_file_record_request_decode(const uint8_t *buf, size_t len,
-                                        modlet_write_file_record_request_t *request,
-                                        modlet_write_file_record_subrequest_t *subrequests,
-                                        size_t subrequest_cap, uint16_t *registers, size_t register_cap) {
+modlet_err_t modlet_write_file_record_request_decode(
+    const uint8_t *buf, size_t len, modlet_write_file_record_request_t *request,
+    modlet_write_file_record_subrequest_t *subrequests, size_t subrequest_cap, uint16_t *registers,
+    size_t register_cap) {
     modlet_reader_t reader;
     const uint8_t *payload;
     uint8_t function;

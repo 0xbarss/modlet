@@ -33,8 +33,8 @@ static int more_follows_valid(uint8_t more_follows) {
     return more_follows == 0u || more_follows == 0xFFu;
 }
 
-static int continuation_valid(uint8_t read_code, uint8_t conformity, uint8_t more_follows, uint8_t next_object_id,
-                              uint8_t last_object_id) {
+static int continuation_valid(uint8_t read_code, uint8_t conformity, uint8_t more_follows,
+                              uint8_t next_object_id, uint8_t last_object_id) {
     if (more_follows == 0u) {
         return next_object_id == 0u;
     }

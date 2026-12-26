@@ -95,8 +95,8 @@ static modlet_err_t transact(modlet_client_t *client, const modlet_pdu_t *reques
     return MODLET_ERR_TIMEOUT;
 }
 
-static int read_registers(modlet_client_t *client, uint8_t function, uint16_t start, uint16_t quantity,
-                          const uint16_t *expected) {
+static int read_registers(modlet_client_t *client, uint8_t function, uint16_t start,
+                          uint16_t quantity, const uint16_t *expected) {
     uint8_t req_buf[8];
     uint16_t registers[MODLET_MAX_READ_REGISTERS];
     size_t req_len;
@@ -171,7 +171,8 @@ static int read_bits(modlet_client_t *client, uint8_t function, uint16_t start, 
     return 0;
 }
 
-static int write_single(modlet_client_t *client, uint8_t function, uint16_t address, uint16_t value) {
+static int write_single(modlet_client_t *client, uint8_t function, uint16_t address,
+                        uint16_t value) {
     uint8_t req_buf[8];
     size_t req_len;
     modlet_write_single_request_t request = {function, address, value};
@@ -200,7 +201,8 @@ static int write_single(modlet_client_t *client, uint8_t function, uint16_t addr
     return 0;
 }
 
-static int mask_write_register(modlet_client_t *client, uint16_t address, uint16_t and_mask, uint16_t or_mask) {
+static int mask_write_register(modlet_client_t *client, uint16_t address, uint16_t and_mask,
+                               uint16_t or_mask) {
     uint8_t req_buf[8];
     size_t req_len;
     modlet_mask_write_register_request_t request = {MODLET_FC_MASK_WRITE_REGISTER, address,
@@ -230,7 +232,8 @@ static int mask_write_register(modlet_client_t *client, uint16_t address, uint16
     return 0;
 }
 
-static int write_coils(modlet_client_t *client, uint16_t start, uint16_t quantity, const uint8_t *values) {
+static int write_coils(modlet_client_t *client, uint16_t start, uint16_t quantity,
+                       const uint8_t *values) {
     uint8_t req_buf[MODLET_MAX_PDU];
     uint8_t packed[(MODLET_MAX_WRITE_COILS + 7u) / 8u];
     size_t req_len;
@@ -270,7 +273,8 @@ static int write_coils(modlet_client_t *client, uint16_t start, uint16_t quantit
     return 0;
 }
 
-static int write_registers(modlet_client_t *client, uint16_t start, uint16_t quantity, const uint16_t *values) {
+static int write_registers(modlet_client_t *client, uint16_t start, uint16_t quantity,
+                           const uint16_t *values) {
     uint8_t req_buf[MODLET_MAX_PDU];
     size_t req_len;
     modlet_write_multiple_registers_request_t request;
@@ -303,8 +307,9 @@ static int write_registers(modlet_client_t *client, uint16_t start, uint16_t qua
     return 0;
 }
 
-static int read_write_registers(modlet_client_t *client, uint16_t read_start, uint16_t read_quantity,
-                                uint16_t write_start, uint16_t write_quantity, const uint16_t *values,
+static int read_write_registers(modlet_client_t *client, uint16_t read_start,
+                                uint16_t read_quantity, uint16_t write_start,
+                                uint16_t write_quantity, const uint16_t *values,
                                 const uint16_t *expected) {
     uint8_t req_buf[MODLET_MAX_PDU];
     uint16_t registers[MODLET_MAX_READ_REGISTERS];
@@ -348,8 +353,8 @@ static int read_write_registers(modlet_client_t *client, uint16_t read_start, ui
     return 0;
 }
 
-static int expect_exception(modlet_client_t *client, uint8_t function, uint16_t start, uint16_t quantity,
-                            uint8_t code) {
+static int expect_exception(modlet_client_t *client, uint8_t function, uint16_t start,
+                            uint16_t quantity, uint8_t code) {
     uint8_t req_buf[8];
     size_t req_len;
     modlet_read_registers_request_t request = {function, start, quantity};
@@ -614,7 +619,8 @@ typedef struct server_data {
     unsigned requests;
 } server_data_t;
 
-static modlet_err_t copy_registers(const uint16_t *source, uint16_t start, uint16_t quantity, uint16_t *registers) {
+static modlet_err_t copy_registers(const uint16_t *source, uint16_t start, uint16_t quantity,
+                                   uint16_t *registers) {
     uint16_t i;
 
     if (start > POINTS || quantity > POINTS - start) {
@@ -626,7 +632,8 @@ static modlet_err_t copy_registers(const uint16_t *source, uint16_t start, uint1
     return MODLET_OK;
 }
 
-static modlet_err_t copy_bits(const uint8_t *source, uint16_t start, uint16_t quantity, uint8_t *bits) {
+static modlet_err_t copy_bits(const uint8_t *source, uint16_t start, uint16_t quantity,
+                              uint8_t *bits) {
     uint16_t i;
 
     if (start > POINTS || quantity > POINTS - start) {
@@ -645,15 +652,18 @@ static modlet_err_t server_read_coils(void *ctx, uint16_t start, uint16_t quanti
     return copy_bits(((server_data_t *)ctx)->coils, start, quantity, bits);
 }
 
-static modlet_err_t server_read_discrete(void *ctx, uint16_t start, uint16_t quantity, uint8_t *bits) {
+static modlet_err_t server_read_discrete(void *ctx, uint16_t start, uint16_t quantity,
+                                         uint8_t *bits) {
     return copy_bits(((server_data_t *)ctx)->discrete, start, quantity, bits);
 }
 
-static modlet_err_t server_read_holding(void *ctx, uint16_t start, uint16_t quantity, uint16_t *registers) {
+static modlet_err_t server_read_holding(void *ctx, uint16_t start, uint16_t quantity,
+                                        uint16_t *registers) {
     return copy_registers(((server_data_t *)ctx)->holding, start, quantity, registers);
 }
 
-static modlet_err_t server_read_input(void *ctx, uint16_t start, uint16_t quantity, uint16_t *registers) {
+static modlet_err_t server_read_input(void *ctx, uint16_t start, uint16_t quantity,
+                                      uint16_t *registers) {
     return copy_registers(((server_data_t *)ctx)->input, start, quantity, registers);
 }
 
@@ -722,8 +732,9 @@ static modlet_err_t server_read_file_record(void *ctx, uint16_t file_number, uin
     return MODLET_OK;
 }
 
-static modlet_err_t server_write_file_record(void *ctx, uint16_t file_number, uint16_t record_number,
-                                             uint16_t record_length, const uint16_t *registers) {
+static modlet_err_t server_write_file_record(void *ctx, uint16_t file_number,
+                                             uint16_t record_number, uint16_t record_length,
+                                             const uint16_t *registers) {
     server_data_t *data = (server_data_t *)ctx;
     uint16_t i;
 

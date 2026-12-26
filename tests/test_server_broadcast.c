@@ -11,7 +11,8 @@ typedef struct broadcast_app {
     unsigned writes;
 } broadcast_app_t;
 
-static modlet_err_t read_holding_registers(void *ctx, uint16_t start, uint16_t quantity, uint16_t *registers) {
+static modlet_err_t read_holding_registers(void *ctx, uint16_t start, uint16_t quantity,
+                                           uint16_t *registers) {
     broadcast_app_t *app = (broadcast_app_t *)ctx;
 
     if (start != 4u || quantity != 1u) {
@@ -35,8 +36,9 @@ static modlet_err_t write_single_register(void *ctx, uint16_t address, uint16_t 
 
 static void test_supported_broadcast_writes(void) {
     const uint8_t function_codes[] = {MODLET_FC_WRITE_SINGLE_COIL, MODLET_FC_WRITE_SINGLE_REGISTER,
-                                 MODLET_FC_WRITE_MULTIPLE_COILS, MODLET_FC_WRITE_MULTIPLE_REGISTERS,
-                                 MODLET_FC_MASK_WRITE_REGISTER};
+                                      MODLET_FC_WRITE_MULTIPLE_COILS,
+                                      MODLET_FC_WRITE_MULTIPLE_REGISTERS,
+                                      MODLET_FC_MASK_WRITE_REGISTER};
     size_t i;
 
     for (i = 0; i < sizeof(function_codes); i++) {

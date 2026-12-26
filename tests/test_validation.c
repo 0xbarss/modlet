@@ -19,7 +19,7 @@ static void test_encode_exception_response(void) {
 
 static void test_encode_device_exception_codes(void) {
     const uint8_t codes[] = {MODLET_EXC_ILLEGAL_FUNCTION, MODLET_EXC_ILLEGAL_DATA_ADDRESS,
-                        MODLET_EXC_ILLEGAL_DATA_VALUE, MODLET_EXC_SERVER_DEVICE_FAILURE};
+                             MODLET_EXC_ILLEGAL_DATA_VALUE, MODLET_EXC_SERVER_DEVICE_FAILURE};
     uint8_t buf[2];
     size_t len;
     size_t i;
@@ -38,7 +38,7 @@ static void test_encode_device_exception_codes(void) {
 static void test_encode_rejects_invalid_fields(void) {
     const modlet_exception_response_t flagged = {0x83, MODLET_EXC_ILLEGAL_FUNCTION};
     const uint8_t codes[] = {0x00, 0x05, MODLET_EXC_GATEWAY_PATH_UNAVAILABLE,
-                        MODLET_EXC_GATEWAY_TARGET_FAILED_TO_RESPOND, 0xFF};
+                             MODLET_EXC_GATEWAY_TARGET_FAILED_TO_RESPOND, 0xFF};
     uint8_t buf[2];
     size_t len;
     size_t i;

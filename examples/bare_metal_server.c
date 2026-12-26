@@ -79,8 +79,8 @@
 typedef struct bare_metal_uart {
     void (*init)(uint32_t baud_rate);
     void (*write_byte)(uint8_t byte);
-    int  (*read_byte)(uint8_t *byte); /* 1 = a byte was read, 0 = none available */
-    uint32_t  (*now_ms)(void);        /* monotonic millisecond clock */
+    int (*read_byte)(uint8_t *byte); /* 1 = a byte was read, 0 = none available */
+    uint32_t (*now_ms)(void);        /* monotonic millisecond clock */
 } bare_metal_uart_t;
 
 /*
@@ -132,10 +132,10 @@ static const bare_metal_uart_t stub_uart = {
  */
 #define BARE_METAL_RX_RING_SIZE 256u
 
-static volatile uint8_t  rx_ring[BARE_METAL_RX_RING_SIZE];
+static volatile uint8_t rx_ring[BARE_METAL_RX_RING_SIZE];
 static volatile uint16_t rx_head; /* ISR writes here */
 static volatile uint16_t rx_tail; /* main loop reads here */
-static volatile int rx_overflow; /* set if ring buffer overflowed */
+static volatile int rx_overflow;  /* set if ring buffer overflowed */
 
 static void rx_ring_init(void) {
     rx_head = 0;
@@ -181,8 +181,7 @@ static int rx_ring_pop(uint8_t *byte) {
 }
 
 static uint16_t rx_ring_count(void) {
-    return (uint16_t)((rx_head + BARE_METAL_RX_RING_SIZE - rx_tail) %
-                 BARE_METAL_RX_RING_SIZE);
+    return (uint16_t)((rx_head + BARE_METAL_RX_RING_SIZE - rx_tail) % BARE_METAL_RX_RING_SIZE);
 }
 
 /* ==================================================================== */
@@ -231,8 +230,7 @@ static modlet_err_t copy_u16_array(const uint16_t *source, uint16_t start, uint1
                                    uint16_t *registers) {
     uint16_t i;
 
-    if (start > BARE_METAL_DEMO_POINTS ||
-        quantity > BARE_METAL_DEMO_POINTS - start) {
+    if (start > BARE_METAL_DEMO_POINTS || quantity > BARE_METAL_DEMO_POINTS - start) {
         return MODLET_ERR_ADDRESS;
     }
     for (i = 0; i < quantity; i++) {
@@ -252,11 +250,11 @@ static modlet_err_t copy_u16_array(const uint16_t *source, uint16_t start, uint1
  * stub does not yet use; real implementations will reference them.
  */
 static modlet_err_t read_coils_cb(void *ctx, uint16_t start, uint16_t quantity, uint8_t *bits) {
-    (void)ctx;            /* application context, not used by stub */
-    (void)start;          /* starting coil address */
-    (void)quantity;       /* number of coils to read */
-    (void)bits;           /* output buffer for packed coil values (LSB first) */
-    return MODLET_OK;     /* implementer fills bits[0..quantity-1] */
+    (void)ctx;        /* application context, not used by stub */
+    (void)start;      /* starting coil address */
+    (void)quantity;   /* number of coils to read */
+    (void)bits;       /* output buffer for packed coil values (LSB first) */
+    return MODLET_OK; /* implementer fills bits[0..quantity-1] */
 }
 
 static modlet_err_t read_discrete_inputs_cb(void *ctx, uint16_t start, uint16_t quantity,
@@ -281,34 +279,34 @@ static modlet_err_t read_input_registers_cb(void *ctx, uint16_t start, uint16_t 
 }
 
 static modlet_err_t write_single_coil_cb(void *ctx, uint16_t address, uint16_t value) {
-    (void)ctx;            /* application context, not used by stub */
-    (void)address;        /* coil address to write */
-    (void)value;          /* MODLET_COIL_OFF or MODLET_COIL_ON */
+    (void)ctx;     /* application context, not used by stub */
+    (void)address; /* coil address to write */
+    (void)value;   /* MODLET_COIL_OFF or MODLET_COIL_ON */
     return MODLET_OK;
 }
 
 static modlet_err_t write_single_register_cb(void *ctx, uint16_t address, uint16_t value) {
     (void)ctx;
-    (void)address;        /* holding register address */
-    (void)value;          /* 16-bit value to write */
+    (void)address; /* holding register address */
+    (void)value;   /* 16-bit value to write */
     return MODLET_OK;
 }
 
 static modlet_err_t write_multiple_coils_cb(void *ctx, uint16_t start, uint16_t quantity,
                                             const uint8_t *values) {
     (void)ctx;
-    (void)start;          /* starting coil address */
-    (void)quantity;       /* number of coils to write */
-    (void)values;         /* packed coil values (LSB first) */
+    (void)start;    /* starting coil address */
+    (void)quantity; /* number of coils to write */
+    (void)values;   /* packed coil values (LSB first) */
     return MODLET_OK;
 }
 
-static modlet_err_t write_multiple_registers_cb(void *ctx, uint16_t start,
-                                                uint16_t quantity, const uint16_t *values) {
+static modlet_err_t write_multiple_registers_cb(void *ctx, uint16_t start, uint16_t quantity,
+                                                const uint16_t *values) {
     (void)ctx;
-    (void)start;          /* starting holding register address */
-    (void)quantity;       /* number of registers to write */
-    (void)values;         /* register values to write */
+    (void)start;    /* starting holding register address */
+    (void)quantity; /* number of registers to write */
+    (void)values;   /* register values to write */
     return MODLET_OK;
 }
 
@@ -319,7 +317,7 @@ static modlet_err_t write_multiple_registers_cb(void *ctx, uint16_t start,
  * (illegal function) for them.
  */
 static const modlet_server_callbacks_t demo_callbacks = {
-    NULL,                                  /* ctx */
+    NULL, /* ctx */
     read_coils_cb,
     read_discrete_inputs_cb,
     read_holding_registers_cb,
@@ -328,9 +326,9 @@ static const modlet_server_callbacks_t demo_callbacks = {
     write_single_register_cb,
     write_multiple_coils_cb,
     write_multiple_registers_cb,
-    NULL,                                  /* read_file_record  (FC 14) */
-    NULL,                                  /* write_file_record (FC 15) */
-    NULL,                                  /* device_id         (FC 2B/0E) */
+    NULL, /* read_file_record  (FC 14) */
+    NULL, /* write_file_record (FC 15) */
+    NULL, /* device_id         (FC 2B/0E) */
 };
 
 /* ==================================================================== */
@@ -339,15 +337,15 @@ static const modlet_server_callbacks_t demo_callbacks = {
 
 int main(void) {
     modlet_server_t server;
-    uint32_t             baud = 115200u;
-    uint32_t             gap_ms;
-    uint8_t              frame[MODLET_MAX_RTU_ADU];
-    size_t           rx_len = 0;
-    uint32_t             frame_start_ms = 0u;
-    int             frame_in_progress = 0;
-    uint8_t              tx_buf[MODLET_MAX_RTU_ADU];
-    size_t           tx_len = 0;
-    size_t           i;
+    uint32_t baud = 115200u;
+    uint32_t gap_ms;
+    uint8_t frame[MODLET_MAX_RTU_ADU];
+    size_t rx_len = 0;
+    uint32_t frame_start_ms = 0u;
+    int frame_in_progress = 0;
+    uint8_t tx_buf[MODLET_MAX_RTU_ADU];
+    size_t tx_len = 0;
+    size_t i;
 
     /*
      * Step 1: Initialize the UART driver at the configured baud rate.
@@ -436,12 +434,11 @@ int main(void) {
          * and frame_start_ms are both unsigned and wraparound-safe, this
          * comparison works correctly across millisecond clock rollover.
          */
-        if (frame_in_progress && rx_len > 0u &&
-            (uint32_t)(now - frame_start_ms) >= gap_ms) {
+        if (frame_in_progress && rx_len > 0u && (uint32_t)(now - frame_start_ms) >= gap_ms) {
 
             modlet_rtu_adu_t adu;
-            uint8_t               response[MODLET_MAX_RTU_ADU];
-            size_t            response_len = 0;
+            uint8_t response[MODLET_MAX_RTU_ADU];
+            size_t response_len = 0;
 
             /*
              * Step A: Decode the raw bytes into an RTU ADU. This validates
@@ -457,16 +454,14 @@ int main(void) {
                  * callback, and encodes the normal or exception response
                  * PDU into response[].
                  */
-                if (modlet_server_process(&server, &adu.pdu, response,
-                                          sizeof(response), &response_len) ==
-                    MODLET_OK) {
+                if (modlet_server_process(&server, &adu.pdu, response, sizeof(response),
+                                          &response_len) == MODLET_OK) {
                     /*
                      * Step C: Encode the reply as a complete RTU ADU
                      * (unit + PDU + CRC) and transmit it byte by byte.
                      */
-                    if (modlet_rtu_adu_encode(
-                            adu.unit, &(modlet_pdu_t){response, response_len},
-                            tx_buf, sizeof(tx_buf), &tx_len) == MODLET_OK) {
+                    if (modlet_rtu_adu_encode(adu.unit, &(modlet_pdu_t){response, response_len},
+                                              tx_buf, sizeof(tx_buf), &tx_len) == MODLET_OK) {
                         for (i = 0; i < tx_len; i++) {
                             stub_uart.write_byte(tx_buf[i]);
                         }

@@ -29,8 +29,8 @@ static modlet_err_t read_header(const uint8_t *buf, size_t len, uint16_t *length
     return MODLET_OK;
 }
 
-modlet_err_t modlet_tcp_adu_encode(uint16_t transaction_id, uint8_t unit, const modlet_pdu_t *pdu, uint8_t *buf,
-                                   size_t cap, size_t *len) {
+modlet_err_t modlet_tcp_adu_encode(uint16_t transaction_id, uint8_t unit, const modlet_pdu_t *pdu,
+                                   uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
 
     if (pdu == NULL || buf == NULL || len == NULL) {

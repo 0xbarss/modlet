@@ -9,17 +9,17 @@
    encoding the request, and tx data is no longer needed once fully sent
    (tx_off == tx_len). response.data points into this buffer and is valid
    until the next start/init, which is never called mid-transaction. */
-# define CLIENT_TX_PTR(c) ((c)->tx_rx)
-# define CLIENT_TX_SIZE(c) (sizeof((c)->tx_rx))
-# define CLIENT_RTU_RX_PTR(c) ((c)->tx_rx)
-# define CLIENT_RTU_RX_SIZE(c) (sizeof((c)->tx_rx))
+#define CLIENT_TX_PTR(c) ((c)->tx_rx)
+#define CLIENT_TX_SIZE(c) (sizeof((c)->tx_rx))
+#define CLIENT_RTU_RX_PTR(c) ((c)->tx_rx)
+#define CLIENT_RTU_RX_SIZE(c) (sizeof((c)->tx_rx))
 #else
-# define CLIENT_TX_PTR(c) ((c)->tx)
-# define CLIENT_TX_SIZE(c) (sizeof((c)->tx))
-# if MODLET_ENABLE_RTU
-#  define CLIENT_RTU_RX_PTR(c) ((c)->rx.rtu)
-#  define CLIENT_RTU_RX_SIZE(c) (sizeof((c)->rx.rtu))
-# endif
+#define CLIENT_TX_PTR(c) ((c)->tx)
+#define CLIENT_TX_SIZE(c) (sizeof((c)->tx))
+#if MODLET_ENABLE_RTU
+#define CLIENT_RTU_RX_PTR(c) ((c)->rx.rtu)
+#define CLIENT_RTU_RX_SIZE(c) (sizeof((c)->rx.rtu))
+#endif
 #endif
 
 static modlet_err_t fail(modlet_client_t *client, modlet_err_t status) {
@@ -53,7 +53,7 @@ static modlet_err_t poll_tcp(modlet_client_t *client) {
     size_t received;
     size_t free;
     size_t i;
-    size_t bytes_read;        /* total bytes read in this poll_tcp invocation */
+    size_t bytes_read; /* total bytes read in this poll_tcp invocation */
     modlet_tcp_adu_t adu;
     modlet_err_t status;
 
@@ -89,9 +89,8 @@ static modlet_err_t poll_tcp(modlet_client_t *client) {
         /* Read directly into the parser buffer instead of a temporary stack
            buffer, so no bytes are lost between reads. */
         received = 0;
-        status = client->transport.read(client->transport.ctx,
-                                        client->rx.tcp.buffer + client->rx.tcp.end, free,
-                                        &received);
+        status = client->transport.read(
+            client->transport.ctx, client->rx.tcp.buffer + client->rx.tcp.end, free, &received);
         if (status != MODLET_OK) {
             return fail(client, status);
         }
@@ -130,16 +129,16 @@ static modlet_err_t poll_tcp(modlet_client_t *client) {
 #if MODLET_ENABLE_RTU
 static int rtu_function_is_broadcast_write(uint8_t function) {
     switch (function) {
-        case MODLET_FC_WRITE_SINGLE_COIL:          /* 0x05 */
-        case MODLET_FC_WRITE_SINGLE_REGISTER:      /* 0x06 */
-        case MODLET_FC_WRITE_MULTIPLE_COILS:       /* 0x0F */
-        case MODLET_FC_WRITE_MULTIPLE_REGISTERS:   /* 0x10 */
-        case MODLET_FC_WRITE_FILE_RECORD:          /* 0x15 */
-        case MODLET_FC_MASK_WRITE_REGISTER:        /* 0x16 */
-        case MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS: /* 0x17 */
-            return 1;
-        default:
-            return 0;
+    case MODLET_FC_WRITE_SINGLE_COIL:             /* 0x05 */
+    case MODLET_FC_WRITE_SINGLE_REGISTER:         /* 0x06 */
+    case MODLET_FC_WRITE_MULTIPLE_COILS:          /* 0x0F */
+    case MODLET_FC_WRITE_MULTIPLE_REGISTERS:      /* 0x10 */
+    case MODLET_FC_WRITE_FILE_RECORD:             /* 0x15 */
+    case MODLET_FC_MASK_WRITE_REGISTER:           /* 0x16 */
+    case MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS: /* 0x17 */
+        return 1;
+    default:
+        return 0;
     }
 }
 
@@ -153,9 +152,8 @@ static modlet_err_t poll_rtu(modlet_client_t *client) {
         return fail(client, MODLET_ERR_MALFORMED);
     }
 
-    status = client->transport.read(client->transport.ctx,
-                                    CLIENT_RTU_RX_PTR(client) + client->rx_len,
-                                    available, &received);
+    status = client->transport.read(
+        client->transport.ctx, CLIENT_RTU_RX_PTR(client) + client->rx_len, available, &received);
     if (status != MODLET_OK) {
         return fail(client, status);
     }
@@ -265,17 +263,15 @@ modlet_err_t modlet_client_start(modlet_client_t *client, uint16_t transaction_i
 
 #if MODLET_ENABLE_RTU && MODLET_ENABLE_TCP
     if (client->framing == MODLET_CLIENT_TCP) {
-        status = modlet_tcp_adu_encode(transaction_id, client->unit, request,
-                                       CLIENT_TX_PTR(client), CLIENT_TX_SIZE(client),
-                                       &client->tx_len);
+        status = modlet_tcp_adu_encode(transaction_id, client->unit, request, CLIENT_TX_PTR(client),
+                                       CLIENT_TX_SIZE(client), &client->tx_len);
     } else {
         status = modlet_rtu_adu_encode(client->unit, request, CLIENT_TX_PTR(client),
                                        CLIENT_TX_SIZE(client), &client->tx_len);
     }
 #elif MODLET_ENABLE_TCP
-    status = modlet_tcp_adu_encode(transaction_id, client->unit, request,
-                                   CLIENT_TX_PTR(client), CLIENT_TX_SIZE(client),
-                                   &client->tx_len);
+    status = modlet_tcp_adu_encode(transaction_id, client->unit, request, CLIENT_TX_PTR(client),
+                                   CLIENT_TX_SIZE(client), &client->tx_len);
 #else
     status = modlet_rtu_adu_encode(client->unit, request, CLIENT_TX_PTR(client),
                                    CLIENT_TX_SIZE(client), &client->tx_len);
@@ -339,9 +335,8 @@ modlet_err_t modlet_client_poll(modlet_client_t *client) {
     if (client->state == MODLET_CLIENT_SENDING) {
         remaining = client->tx_len - client->tx_off;
         written = 0;
-        status = client->transport.write(client->transport.ctx,
-                                         CLIENT_TX_PTR(client) + client->tx_off,
-                                         remaining, &written);
+        status = client->transport.write(
+            client->transport.ctx, CLIENT_TX_PTR(client) + client->tx_off, remaining, &written);
         if (status != MODLET_OK) {
             return fail(client, status);
         }
@@ -394,8 +389,7 @@ modlet_err_t modlet_client_response(const modlet_client_t *client, modlet_pdu_t 
 }
 
 uint32_t modlet_client_deadline_ms(const modlet_client_t *client, uint32_t now) {
-    if (client == NULL || client->timeout_ms == 0u ||
-        client->state == MODLET_CLIENT_IDLE) {
+    if (client == NULL || client->timeout_ms == 0u || client->state == MODLET_CLIENT_IDLE) {
         return 0u;
     }
     if ((uint32_t)(now - client->started_ms) >= client->timeout_ms) {
@@ -418,9 +412,9 @@ modlet_err_t modlet_client_read_holding_registers_build(uint16_t start, uint16_t
     return modlet_read_registers_request_encode(&request, buf, cap, len);
 }
 
-modlet_err_t modlet_client_read_holding_registers_validate(
-    const modlet_pdu_t *response, uint16_t expected_quantity,
-    uint16_t *registers, size_t cap) {
+modlet_err_t modlet_client_read_holding_registers_validate(const modlet_pdu_t *response,
+                                                           uint16_t expected_quantity,
+                                                           uint16_t *registers, size_t cap) {
     modlet_read_registers_response_t decoded;
 
     if (response == NULL || registers == NULL) {
@@ -432,8 +426,8 @@ modlet_err_t modlet_client_read_holding_registers_validate(
     if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
         return MODLET_ERR_EXCEPTION;
     }
-    if (modlet_read_registers_response_decode(response->data, response->len, &decoded,
-                                              registers, cap) != MODLET_OK) {
+    if (modlet_read_registers_response_decode(response->data, response->len, &decoded, registers,
+                                              cap) != MODLET_OK) {
         return MODLET_ERR_MALFORMED;
     }
     if (decoded.function != MODLET_FC_READ_HOLDING_REGISTERS) {
@@ -456,9 +450,9 @@ modlet_err_t modlet_client_read_input_registers_build(uint16_t start, uint16_t q
     return modlet_read_registers_request_encode(&request, buf, cap, len);
 }
 
-modlet_err_t modlet_client_read_input_registers_validate(
-    const modlet_pdu_t *response, uint16_t expected_quantity,
-    uint16_t *registers, size_t cap) {
+modlet_err_t modlet_client_read_input_registers_validate(const modlet_pdu_t *response,
+                                                         uint16_t expected_quantity,
+                                                         uint16_t *registers, size_t cap) {
     modlet_read_registers_response_t decoded;
 
     if (response == NULL || registers == NULL) {
@@ -470,8 +464,8 @@ modlet_err_t modlet_client_read_input_registers_validate(
     if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
         return MODLET_ERR_EXCEPTION;
     }
-    if (modlet_read_registers_response_decode(response->data, response->len, &decoded,
-                                              registers, cap) != MODLET_OK) {
+    if (modlet_read_registers_response_decode(response->data, response->len, &decoded, registers,
+                                              cap) != MODLET_OK) {
         return MODLET_ERR_MALFORMED;
     }
     if (decoded.function != MODLET_FC_READ_INPUT_REGISTERS) {
@@ -484,8 +478,8 @@ modlet_err_t modlet_client_read_input_registers_validate(
 }
 
 /* FC 01: Read Coils */
-modlet_err_t modlet_client_read_coils_build(uint16_t start, uint16_t quantity,
-                                            uint8_t *buf, size_t cap, size_t *len) {
+modlet_err_t modlet_client_read_coils_build(uint16_t start, uint16_t quantity, uint8_t *buf,
+                                            size_t cap, size_t *len) {
     modlet_read_bits_request_t request = {MODLET_FC_READ_COILS, start, quantity};
 
     if (buf == NULL || len == NULL) {
@@ -495,8 +489,8 @@ modlet_err_t modlet_client_read_coils_build(uint16_t start, uint16_t quantity,
 }
 
 modlet_err_t modlet_client_read_coils_validate(const modlet_pdu_t *response,
-                                                uint16_t expected_quantity,
-                                                uint8_t *bits, size_t cap) {
+                                               uint16_t expected_quantity, uint8_t *bits,
+                                               size_t cap) {
     modlet_read_bits_response_t decoded;
 
     if (response == NULL || bits == NULL) {
@@ -508,8 +502,8 @@ modlet_err_t modlet_client_read_coils_validate(const modlet_pdu_t *response,
     if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
         return MODLET_ERR_EXCEPTION;
     }
-    if (modlet_read_bits_response_decode(response->data, response->len, &decoded,
-                                         expected_quantity, bits, cap) != MODLET_OK) {
+    if (modlet_read_bits_response_decode(response->data, response->len, &decoded, expected_quantity,
+                                         bits, cap) != MODLET_OK) {
         return MODLET_ERR_MALFORMED;
     }
     if (decoded.function != MODLET_FC_READ_COILS) {
@@ -523,7 +517,7 @@ modlet_err_t modlet_client_read_coils_validate(const modlet_pdu_t *response,
 
 /* FC 02: Read Discrete Inputs */
 modlet_err_t modlet_client_read_discrete_inputs_build(uint16_t start, uint16_t quantity,
-                                                       uint8_t *buf, size_t cap, size_t *len) {
+                                                      uint8_t *buf, size_t cap, size_t *len) {
     modlet_read_bits_request_t request = {MODLET_FC_READ_DISCRETE_INPUTS, start, quantity};
 
     if (buf == NULL || len == NULL) {
@@ -533,8 +527,8 @@ modlet_err_t modlet_client_read_discrete_inputs_build(uint16_t start, uint16_t q
 }
 
 modlet_err_t modlet_client_read_discrete_inputs_validate(const modlet_pdu_t *response,
-                                                          uint16_t expected_quantity,
-                                                          uint8_t *bits, size_t cap) {
+                                                         uint16_t expected_quantity, uint8_t *bits,
+                                                         size_t cap) {
     modlet_read_bits_response_t decoded;
 
     if (response == NULL || bits == NULL) {
@@ -546,8 +540,8 @@ modlet_err_t modlet_client_read_discrete_inputs_validate(const modlet_pdu_t *res
     if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
         return MODLET_ERR_EXCEPTION;
     }
-    if (modlet_read_bits_response_decode(response->data, response->len, &decoded,
-                                         expected_quantity, bits, cap) != MODLET_OK) {
+    if (modlet_read_bits_response_decode(response->data, response->len, &decoded, expected_quantity,
+                                         bits, cap) != MODLET_OK) {
         return MODLET_ERR_MALFORMED;
     }
     if (decoded.function != MODLET_FC_READ_DISCRETE_INPUTS) {
@@ -560,8 +554,8 @@ modlet_err_t modlet_client_read_discrete_inputs_validate(const modlet_pdu_t *res
 }
 
 /* FC 05: Write Single Coil */
-modlet_err_t modlet_client_write_single_coil_build(uint16_t address, uint16_t value,
-                                                    uint8_t *buf, size_t cap, size_t *len) {
+modlet_err_t modlet_client_write_single_coil_build(uint16_t address, uint16_t value, uint8_t *buf,
+                                                   size_t cap, size_t *len) {
     modlet_write_single_request_t request = {MODLET_FC_WRITE_SINGLE_COIL, address, value};
 
     if (buf == NULL || len == NULL) {
@@ -571,7 +565,8 @@ modlet_err_t modlet_client_write_single_coil_build(uint16_t address, uint16_t va
 }
 
 modlet_err_t modlet_client_write_single_coil_validate(const modlet_pdu_t *response,
-                                                        uint16_t expected_address, uint16_t expected_value) {
+                                                      uint16_t expected_address,
+                                                      uint16_t expected_value) {
     modlet_write_single_response_t decoded;
 
     if (response == NULL) {
@@ -583,8 +578,7 @@ modlet_err_t modlet_client_write_single_coil_validate(const modlet_pdu_t *respon
     if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
         return MODLET_ERR_EXCEPTION;
     }
-    if (modlet_write_single_response_decode(response->data, response->len, &decoded) !=
-        MODLET_OK) {
+    if (modlet_write_single_response_decode(response->data, response->len, &decoded) != MODLET_OK) {
         return MODLET_ERR_MALFORMED;
     }
     if (decoded.function != MODLET_FC_WRITE_SINGLE_COIL) {
@@ -598,7 +592,7 @@ modlet_err_t modlet_client_write_single_coil_validate(const modlet_pdu_t *respon
 
 /* FC 06: Write Single Register */
 modlet_err_t modlet_client_write_single_register_build(uint16_t address, uint16_t value,
-                                                        uint8_t *buf, size_t cap, size_t *len) {
+                                                       uint8_t *buf, size_t cap, size_t *len) {
     modlet_write_single_request_t request = {MODLET_FC_WRITE_SINGLE_REGISTER, address, value};
 
     if (buf == NULL || len == NULL) {
@@ -608,7 +602,8 @@ modlet_err_t modlet_client_write_single_register_build(uint16_t address, uint16_
 }
 
 modlet_err_t modlet_client_write_single_register_validate(const modlet_pdu_t *response,
-                                                            uint16_t expected_address, uint16_t expected_value) {
+                                                          uint16_t expected_address,
+                                                          uint16_t expected_value) {
     modlet_write_single_response_t decoded;
 
     if (response == NULL) {
@@ -620,8 +615,7 @@ modlet_err_t modlet_client_write_single_register_validate(const modlet_pdu_t *re
     if ((response->data[0] & MODLET_EXCEPTION_FLAG) != 0u) {
         return MODLET_ERR_EXCEPTION;
     }
-    if (modlet_write_single_response_decode(response->data, response->len, &decoded) !=
-        MODLET_OK) {
+    if (modlet_write_single_response_decode(response->data, response->len, &decoded) != MODLET_OK) {
         return MODLET_ERR_MALFORMED;
     }
     if (decoded.function != MODLET_FC_WRITE_SINGLE_REGISTER) {
@@ -635,10 +629,10 @@ modlet_err_t modlet_client_write_single_register_validate(const modlet_pdu_t *re
 
 /* FC 0F: Write Multiple Coils */
 modlet_err_t modlet_client_write_multiple_coils_build(uint16_t start, uint16_t quantity,
-                                                       const uint8_t *values,
-                                                       uint8_t *buf, size_t cap, size_t *len) {
-    modlet_write_multiple_coils_request_t request = {
-        MODLET_FC_WRITE_MULTIPLE_COILS, start, quantity, values};
+                                                      const uint8_t *values, uint8_t *buf,
+                                                      size_t cap, size_t *len) {
+    modlet_write_multiple_coils_request_t request = {MODLET_FC_WRITE_MULTIPLE_COILS, start,
+                                                     quantity, values};
 
     if (buf == NULL || len == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -647,7 +641,8 @@ modlet_err_t modlet_client_write_multiple_coils_build(uint16_t start, uint16_t q
 }
 
 modlet_err_t modlet_client_write_multiple_coils_validate(const modlet_pdu_t *response,
-                                                          uint16_t expected_start, uint16_t expected_quantity) {
+                                                         uint16_t expected_start,
+                                                         uint16_t expected_quantity) {
     modlet_write_multiple_response_t decoded;
 
     if (response == NULL) {
@@ -674,10 +669,10 @@ modlet_err_t modlet_client_write_multiple_coils_validate(const modlet_pdu_t *res
 
 /* FC 10: Write Multiple Registers */
 modlet_err_t modlet_client_write_multiple_registers_build(uint16_t start, uint16_t quantity,
-                                                           const uint16_t *values,
-                                                           uint8_t *buf, size_t cap, size_t *len) {
-    modlet_write_multiple_registers_request_t request = {
-        MODLET_FC_WRITE_MULTIPLE_REGISTERS, start, quantity, values};
+                                                          const uint16_t *values, uint8_t *buf,
+                                                          size_t cap, size_t *len) {
+    modlet_write_multiple_registers_request_t request = {MODLET_FC_WRITE_MULTIPLE_REGISTERS, start,
+                                                         quantity, values};
 
     if (buf == NULL || len == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -686,7 +681,8 @@ modlet_err_t modlet_client_write_multiple_registers_build(uint16_t start, uint16
 }
 
 modlet_err_t modlet_client_write_multiple_registers_validate(const modlet_pdu_t *response,
-                                                              uint16_t expected_start, uint16_t expected_quantity) {
+                                                             uint16_t expected_start,
+                                                             uint16_t expected_quantity) {
     modlet_write_multiple_response_t decoded;
 
     if (response == NULL) {
@@ -712,8 +708,9 @@ modlet_err_t modlet_client_write_multiple_registers_validate(const modlet_pdu_t 
 }
 
 /* FC 16: Mask Write Register */
-modlet_err_t modlet_client_mask_write_register_build(uint16_t address, uint16_t and_mask, uint16_t or_mask,
-                                                      uint8_t *buf, size_t cap, size_t *len) {
+modlet_err_t modlet_client_mask_write_register_build(uint16_t address, uint16_t and_mask,
+                                                     uint16_t or_mask, uint8_t *buf, size_t cap,
+                                                     size_t *len) {
     modlet_mask_write_register_request_t request = {MODLET_FC_MASK_WRITE_REGISTER, address,
                                                     and_mask, or_mask};
 
@@ -724,8 +721,9 @@ modlet_err_t modlet_client_mask_write_register_build(uint16_t address, uint16_t 
 }
 
 modlet_err_t modlet_client_mask_write_register_validate(const modlet_pdu_t *response,
-                                                         uint16_t expected_address, uint16_t expected_and_mask,
-                                                         uint16_t expected_or_mask) {
+                                                        uint16_t expected_address,
+                                                        uint16_t expected_and_mask,
+                                                        uint16_t expected_or_mask) {
     modlet_mask_write_register_response_t decoded;
 
     if (response == NULL) {
@@ -753,12 +751,15 @@ modlet_err_t modlet_client_mask_write_register_validate(const modlet_pdu_t *resp
 
 /* FC 17: Read/Write Multiple Registers */
 modlet_err_t modlet_client_read_write_registers_build(uint16_t read_start, uint16_t read_quantity,
-                                                       uint16_t write_start, uint16_t write_quantity,
-                                                       const uint16_t *values,
-                                                       uint8_t *buf, size_t cap, size_t *len) {
-    modlet_read_write_registers_request_t request = {
-        MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS, read_start, read_quantity,
-        write_start, write_quantity, values};
+                                                      uint16_t write_start, uint16_t write_quantity,
+                                                      const uint16_t *values, uint8_t *buf,
+                                                      size_t cap, size_t *len) {
+    modlet_read_write_registers_request_t request = {MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS,
+                                                     read_start,
+                                                     read_quantity,
+                                                     write_start,
+                                                     write_quantity,
+                                                     values};
 
     if (buf == NULL || len == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -767,8 +768,8 @@ modlet_err_t modlet_client_read_write_registers_build(uint16_t read_start, uint1
 }
 
 modlet_err_t modlet_client_read_write_registers_validate(const modlet_pdu_t *response,
-                                                          uint16_t expected_read_quantity,
-                                                          uint16_t *registers, size_t cap) {
+                                                         uint16_t expected_read_quantity,
+                                                         uint16_t *registers, size_t cap) {
     modlet_read_write_registers_response_t decoded;
 
     if (response == NULL || registers == NULL) {

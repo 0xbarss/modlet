@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(modlet VERSION 0.2.0 LANGUAGES C)
+project(modlet VERSION 0.3.0 LANGUAGES C)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -254,7 +254,7 @@ install(FILES LICENSE README.md CHANGELOG.md
 install(FILES
   docs/api.md
   docs/architecture.md
-  docs/benchmarks.md
+  docs/benchmarks/README.md
   docs/compatibility.md
   docs/decisions.md
   docs/protocol.md

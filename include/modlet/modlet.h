@@ -177,15 +177,15 @@ typedef struct modlet_read_bits_response {
     const uint8_t *bits;
 } modlet_read_bits_response_t;
 
-modlet_err_t modlet_read_bits_request_encode(const modlet_read_bits_request_t *request, uint8_t *buf,
-                                             size_t cap, size_t *len);
+modlet_err_t modlet_read_bits_request_encode(const modlet_read_bits_request_t *request,
+                                             uint8_t *buf, size_t cap, size_t *len);
 modlet_err_t modlet_read_bits_request_decode(const uint8_t *buf, size_t len,
                                              modlet_read_bits_request_t *request);
-modlet_err_t modlet_read_bits_response_encode(const modlet_read_bits_response_t *response, uint8_t *buf,
-                                              size_t cap, size_t *len);
+modlet_err_t modlet_read_bits_response_encode(const modlet_read_bits_response_t *response,
+                                              uint8_t *buf, size_t cap, size_t *len);
 modlet_err_t modlet_read_bits_response_decode(const uint8_t *buf, size_t len,
-                                              modlet_read_bits_response_t *response, uint16_t quantity,
-                                              uint8_t *bits, size_t cap);
+                                              modlet_read_bits_response_t *response,
+                                              uint16_t quantity, uint8_t *bits, size_t cap);
 
 /* FC 05 and FC 06 request PDU: function, address, value. For FC 05 the value
    must be MODLET_COIL_OFF or MODLET_COIL_ON; for FC 06 any 16-bit value is
@@ -276,7 +276,8 @@ modlet_write_multiple_coils_request_decode(const uint8_t *buf, size_t len,
                                            modlet_write_multiple_coils_request_t *request,
                                            uint8_t *values, size_t cap);
 modlet_err_t modlet_write_multiple_registers_request_encode(
-    const modlet_write_multiple_registers_request_t *request, uint8_t *buf, size_t cap, size_t *len);
+    const modlet_write_multiple_registers_request_t *request, uint8_t *buf, size_t cap,
+    size_t *len);
 modlet_err_t
 modlet_write_multiple_registers_request_decode(const uint8_t *buf, size_t len,
                                                modlet_write_multiple_registers_request_t *request,
@@ -314,19 +315,18 @@ typedef struct modlet_read_file_record_response {
 } modlet_read_file_record_response_t;
 
 modlet_err_t
-modlet_read_file_record_request_encode(const modlet_read_file_record_request_t *request, uint8_t *buf,
-                                       size_t cap, size_t *len);
+modlet_read_file_record_request_encode(const modlet_read_file_record_request_t *request,
+                                       uint8_t *buf, size_t cap, size_t *len);
 modlet_err_t modlet_read_file_record_request_decode(
     const uint8_t *buf, size_t len, modlet_read_file_record_request_t *request,
     modlet_read_file_record_subrequest_t *subrequests, size_t cap);
 modlet_err_t
-modlet_read_file_record_response_encode(const modlet_read_file_record_response_t *response, uint8_t *buf,
-                                        size_t cap, size_t *len);
-modlet_err_t
-modlet_read_file_record_response_decode(const uint8_t *buf, size_t len,
-                                        modlet_read_file_record_response_t *response,
-                                        modlet_read_file_record_subresponse_t *subresponses,
-                                        size_t subresponse_cap, uint16_t *registers, size_t register_cap);
+modlet_read_file_record_response_encode(const modlet_read_file_record_response_t *response,
+                                        uint8_t *buf, size_t cap, size_t *len);
+modlet_err_t modlet_read_file_record_response_decode(
+    const uint8_t *buf, size_t len, modlet_read_file_record_response_t *response,
+    modlet_read_file_record_subresponse_t *subresponses, size_t subresponse_cap,
+    uint16_t *registers, size_t register_cap);
 
 /* FC 15 request subrequests write 1 to 120 registers at record numbers 0 to
    9999. The register arrays are caller-owned and are not retained. */
@@ -358,13 +358,12 @@ typedef struct modlet_write_file_record_response {
 } modlet_write_file_record_response_t;
 
 modlet_err_t
-modlet_write_file_record_request_encode(const modlet_write_file_record_request_t *request, uint8_t *buf,
-                                        size_t cap, size_t *len);
-modlet_err_t
-modlet_write_file_record_request_decode(const uint8_t *buf, size_t len,
-                                        modlet_write_file_record_request_t *request,
-                                        modlet_write_file_record_subrequest_t *subrequests,
-                                        size_t subrequest_cap, uint16_t *registers, size_t register_cap);
+modlet_write_file_record_request_encode(const modlet_write_file_record_request_t *request,
+                                        uint8_t *buf, size_t cap, size_t *len);
+modlet_err_t modlet_write_file_record_request_decode(
+    const uint8_t *buf, size_t len, modlet_write_file_record_request_t *request,
+    modlet_write_file_record_subrequest_t *subrequests, size_t subrequest_cap, uint16_t *registers,
+    size_t register_cap);
 modlet_err_t modlet_write_file_record_request_validate(const uint8_t *buf, size_t len,
                                                        size_t *count, size_t *total_registers);
 modlet_err_t
@@ -476,8 +475,8 @@ typedef struct modlet_exception_response {
     uint8_t code;
 } modlet_exception_response_t;
 
-modlet_err_t modlet_exception_response_encode(const modlet_exception_response_t *response, uint8_t *buf,
-                                              size_t cap, size_t *len);
+modlet_err_t modlet_exception_response_encode(const modlet_exception_response_t *response,
+                                              uint8_t *buf, size_t cap, size_t *len);
 modlet_err_t modlet_exception_response_decode(const uint8_t *buf, size_t len,
                                               modlet_exception_response_t *response);
 
@@ -489,19 +488,24 @@ modlet_err_t modlet_exception_response_decode(const uint8_t *buf, size_t len,
    belong to the server and must not be retained. read_bits fills packed values
    with the first value in the least significant bit; padding bits are ignored.
    device_id may be null when device identification is not supported. */
-typedef modlet_err_t (*modlet_server_read_registers_fn)(void *ctx, uint16_t start, uint16_t quantity,
-                                                        uint16_t *registers);
-typedef modlet_err_t (*modlet_server_read_bits_fn)(void *ctx, uint16_t start, uint16_t quantity, uint8_t *bits);
+typedef modlet_err_t (*modlet_server_read_registers_fn)(void *ctx, uint16_t start,
+                                                        uint16_t quantity, uint16_t *registers);
+typedef modlet_err_t (*modlet_server_read_bits_fn)(void *ctx, uint16_t start, uint16_t quantity,
+                                                   uint8_t *bits);
 typedef modlet_err_t (*modlet_server_write_single_fn)(void *ctx, uint16_t address, uint16_t value);
-typedef modlet_err_t (*modlet_server_write_multiple_coils_fn)(void *ctx, uint16_t start, uint16_t quantity,
+typedef modlet_err_t (*modlet_server_write_multiple_coils_fn)(void *ctx, uint16_t start,
+                                                              uint16_t quantity,
                                                               const uint8_t *values);
 typedef modlet_err_t (*modlet_server_write_multiple_registers_fn)(void *ctx, uint16_t start,
-                                                                  uint16_t quantity, const uint16_t *values);
+                                                                  uint16_t quantity,
+                                                                  const uint16_t *values);
 typedef modlet_err_t (*modlet_server_read_file_record_fn)(void *ctx, uint16_t file_number,
-                                                          uint16_t record_number, uint16_t record_length,
+                                                          uint16_t record_number,
+                                                          uint16_t record_length,
                                                           uint16_t *registers);
 typedef modlet_err_t (*modlet_server_write_file_record_fn)(void *ctx, uint16_t file_number,
-                                                           uint16_t record_number, uint16_t record_length,
+                                                           uint16_t record_number,
+                                                           uint16_t record_length,
                                                            const uint16_t *registers);
 
 /* FC 16 dispatch requires read_holding_registers and write_single_register.
@@ -550,8 +554,8 @@ modlet_err_t modlet_server_init(modlet_server_t *server,
    A server context must not be processed concurrently or re-entered from a
    callback. Separate contexts may be used concurrently if their callback
    state is independently safe. */
-modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *request, uint8_t *buf,
-                                   size_t cap, size_t *len);
+modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *request,
+                                   uint8_t *buf, size_t cap, size_t *len);
 #endif
 
 #if MODLET_ENABLE_RTU
@@ -580,9 +584,9 @@ modlet_err_t modlet_rtu_adu_decode(const uint8_t *buf, size_t len, modlet_rtu_ad
    MODLET_ERR_UNIT_ID when the unit address does not match (skip the frame),
    or a negative error code when processing or encoding failed. Allocation-free;
    no I/O; all buffers caller-provided. */
-modlet_err_t modlet_server_process_rtu_adu(
-    modlet_server_t *server, uint8_t server_unit, const modlet_rtu_adu_t *adu,
-    uint8_t *frame, size_t cap, size_t *frame_len);
+modlet_err_t modlet_server_process_rtu_adu(modlet_server_t *server, uint8_t server_unit,
+                                           const modlet_rtu_adu_t *adu, uint8_t *frame, size_t cap,
+                                           size_t *frame_len);
 #endif
 #endif
 
@@ -600,8 +604,8 @@ typedef struct modlet_tcp_adu {
     modlet_pdu_t pdu;
 } modlet_tcp_adu_t;
 
-modlet_err_t modlet_tcp_adu_encode(uint16_t transaction_id, uint8_t unit, const modlet_pdu_t *pdu, uint8_t *buf,
-                                   size_t cap, size_t *len);
+modlet_err_t modlet_tcp_adu_encode(uint16_t transaction_id, uint8_t unit, const modlet_pdu_t *pdu,
+                                   uint8_t *buf, size_t cap, size_t *len);
 modlet_err_t modlet_tcp_adu_decode(const uint8_t *buf, size_t len, modlet_tcp_adu_t *adu);
 
 #if MODLET_ENABLE_SERVER
@@ -611,9 +615,9 @@ modlet_err_t modlet_tcp_adu_decode(const uint8_t *buf, size_t len, modlet_tcp_ad
    MODLET_ERR_UNIT_ID when the unit address does not match (skip the frame),
    or a negative error code when processing or encoding failed. Allocation-free;
    no I/O; all buffers caller-provided. */
-modlet_err_t modlet_server_process_tcp_adu(
-    modlet_server_t *server, uint8_t server_unit, const modlet_tcp_adu_t *adu,
-    uint8_t *frame, size_t cap, size_t *frame_len);
+modlet_err_t modlet_server_process_tcp_adu(modlet_server_t *server, uint8_t server_unit,
+                                           const modlet_tcp_adu_t *adu, uint8_t *frame, size_t cap,
+                                           size_t *frame_len);
 #endif
 
 /* Streaming TCP parser. The caller owns the context, which buffers at most one
@@ -644,7 +648,8 @@ modlet_err_t modlet_tcp_parser_next(modlet_tcp_parser_t *parser, modlet_tcp_adu_
    For TCP framing, a read may return any stream fragment. */
 typedef modlet_err_t (*modlet_transport_write_fn)(void *ctx, const uint8_t *data, size_t len,
                                                   size_t *written);
-typedef modlet_err_t (*modlet_transport_read_fn)(void *ctx, uint8_t *data, size_t cap, size_t *received);
+typedef modlet_err_t (*modlet_transport_read_fn)(void *ctx, uint8_t *data, size_t cap,
+                                                 size_t *received);
 
 typedef struct modlet_transport {
     void *ctx;
@@ -787,9 +792,9 @@ modlet_err_t modlet_client_read_holding_registers_build(uint16_t start, uint16_t
    code matches, quantity matches, and decodes the register values. Returns
    MODLET_ERR_EXCEPTION for exception responses. The starting address is not
    echoed in FC 03 responses and cannot be validated here. */
-modlet_err_t modlet_client_read_holding_registers_validate(
-    const modlet_pdu_t *response, uint16_t expected_quantity,
-    uint16_t *registers, size_t cap);
+modlet_err_t modlet_client_read_holding_registers_validate(const modlet_pdu_t *response,
+                                                           uint16_t expected_quantity,
+                                                           uint16_t *registers, size_t cap);
 
 /* Build an FC 04 (read input registers) request PDU. */
 modlet_err_t modlet_client_read_input_registers_build(uint16_t start, uint16_t quantity,
@@ -797,93 +802,99 @@ modlet_err_t modlet_client_read_input_registers_build(uint16_t start, uint16_t q
 
 /* Validate and decode an FC 04 response PDU. The starting address is not
    echoed in FC 04 responses and cannot be validated here. */
-modlet_err_t modlet_client_read_input_registers_validate(
-    const modlet_pdu_t *response, uint16_t expected_quantity,
-    uint16_t *registers, size_t cap);
+modlet_err_t modlet_client_read_input_registers_validate(const modlet_pdu_t *response,
+                                                         uint16_t expected_quantity,
+                                                         uint16_t *registers, size_t cap);
 
 /* Build an FC 01 (read coils) request PDU. */
-modlet_err_t modlet_client_read_coils_build(uint16_t start, uint16_t quantity,
-                                            uint8_t *buf, size_t cap, size_t *len);
+modlet_err_t modlet_client_read_coils_build(uint16_t start, uint16_t quantity, uint8_t *buf,
+                                            size_t cap, size_t *len);
 
 /* Validate and decode an FC 01 response PDU. The bits buffer holds packed
    coil values (one bit per coil, LSB first). The starting address is not
    echoed in FC 01 responses and cannot be validated here. */
 modlet_err_t modlet_client_read_coils_validate(const modlet_pdu_t *response,
-                                                uint16_t expected_quantity,
-                                                uint8_t *bits, size_t cap);
+                                               uint16_t expected_quantity, uint8_t *bits,
+                                               size_t cap);
 
 /* Build an FC 02 (read discrete inputs) request PDU. */
 modlet_err_t modlet_client_read_discrete_inputs_build(uint16_t start, uint16_t quantity,
-                                                       uint8_t *buf, size_t cap, size_t *len);
+                                                      uint8_t *buf, size_t cap, size_t *len);
 
 /* Validate and decode an FC 02 response PDU. The bits buffer holds packed
    discrete input values (one bit per input, LSB first). The starting address is
    not echoed in FC 02 responses and cannot be validated here. */
 modlet_err_t modlet_client_read_discrete_inputs_validate(const modlet_pdu_t *response,
-                                                          uint16_t expected_quantity,
-                                                          uint8_t *bits, size_t cap);
+                                                         uint16_t expected_quantity, uint8_t *bits,
+                                                         size_t cap);
 
 /* Build an FC 05 (write single coil) request PDU. value must be MODLET_COIL_OFF
    or MODLET_COIL_ON. */
-modlet_err_t modlet_client_write_single_coil_build(uint16_t address, uint16_t value,
-                                                    uint8_t *buf, size_t cap, size_t *len);
+modlet_err_t modlet_client_write_single_coil_build(uint16_t address, uint16_t value, uint8_t *buf,
+                                                   size_t cap, size_t *len);
 
 /* Validate and decode an FC 05 response PDU. Checks that address and value are
    echoed back correctly. */
 modlet_err_t modlet_client_write_single_coil_validate(const modlet_pdu_t *response,
-                                                        uint16_t expected_address, uint16_t expected_value);
+                                                      uint16_t expected_address,
+                                                      uint16_t expected_value);
 
 /* Build an FC 06 (write single register) request PDU. */
 modlet_err_t modlet_client_write_single_register_build(uint16_t address, uint16_t value,
-                                                        uint8_t *buf, size_t cap, size_t *len);
+                                                       uint8_t *buf, size_t cap, size_t *len);
 
 /* Validate and decode an FC 06 response PDU. Checks that address and value are
    echoed back correctly. */
 modlet_err_t modlet_client_write_single_register_validate(const modlet_pdu_t *response,
-                                                            uint16_t expected_address, uint16_t expected_value);
+                                                          uint16_t expected_address,
+                                                          uint16_t expected_value);
 
 /* Build an FC 0F (write multiple coils) request PDU. values holds packed coil
    values (one bit per coil, LSB first). */
 modlet_err_t modlet_client_write_multiple_coils_build(uint16_t start, uint16_t quantity,
-                                                       const uint8_t *values,
-                                                       uint8_t *buf, size_t cap, size_t *len);
+                                                      const uint8_t *values, uint8_t *buf,
+                                                      size_t cap, size_t *len);
 
 /* Validate and decode an FC 0F response PDU. Checks that start and quantity are
    echoed back correctly. */
 modlet_err_t modlet_client_write_multiple_coils_validate(const modlet_pdu_t *response,
-                                                          uint16_t expected_start, uint16_t expected_quantity);
+                                                         uint16_t expected_start,
+                                                         uint16_t expected_quantity);
 
 /* Build an FC 10 (write multiple registers) request PDU. */
 modlet_err_t modlet_client_write_multiple_registers_build(uint16_t start, uint16_t quantity,
-                                                           const uint16_t *values,
-                                                           uint8_t *buf, size_t cap, size_t *len);
+                                                          const uint16_t *values, uint8_t *buf,
+                                                          size_t cap, size_t *len);
 
 /* Validate and decode an FC 10 response PDU. Checks that start and quantity are
    echoed back correctly. */
 modlet_err_t modlet_client_write_multiple_registers_validate(const modlet_pdu_t *response,
-                                                              uint16_t expected_start, uint16_t expected_quantity);
+                                                             uint16_t expected_start,
+                                                             uint16_t expected_quantity);
 
 /* Build an FC 16 (mask write register) request PDU. */
-modlet_err_t modlet_client_mask_write_register_build(uint16_t address, uint16_t and_mask, uint16_t or_mask,
-                                                      uint8_t *buf, size_t cap, size_t *len);
+modlet_err_t modlet_client_mask_write_register_build(uint16_t address, uint16_t and_mask,
+                                                     uint16_t or_mask, uint8_t *buf, size_t cap,
+                                                     size_t *len);
 
 /* Validate and decode an FC 16 response PDU. Checks that address, AND mask, and
    OR mask are echoed back correctly. */
 modlet_err_t modlet_client_mask_write_register_validate(const modlet_pdu_t *response,
-                                                         uint16_t expected_address, uint16_t expected_and_mask,
-                                                         uint16_t expected_or_mask);
+                                                        uint16_t expected_address,
+                                                        uint16_t expected_and_mask,
+                                                        uint16_t expected_or_mask);
 
 /* Build an FC 17 (read/write multiple registers) request PDU. */
 modlet_err_t modlet_client_read_write_registers_build(uint16_t read_start, uint16_t read_quantity,
-                                                       uint16_t write_start, uint16_t write_quantity,
-                                                       const uint16_t *values,
-                                                       uint8_t *buf, size_t cap, size_t *len);
+                                                      uint16_t write_start, uint16_t write_quantity,
+                                                      const uint16_t *values, uint8_t *buf,
+                                                      size_t cap, size_t *len);
 
 /* Validate and decode an FC 17 response PDU. Checks that read quantity matches
    and decodes the read register values. */
 modlet_err_t modlet_client_read_write_registers_validate(const modlet_pdu_t *response,
-                                                          uint16_t expected_read_quantity,
-                                                          uint16_t *registers, size_t cap);
+                                                         uint16_t expected_read_quantity,
+                                                         uint16_t *registers, size_t cap);
 #endif
 
 #if MODLET_ENABLE_RTU
@@ -907,7 +918,8 @@ uint16_t modlet_crc16_table(const uint8_t *data, size_t len);
    and runs without linking them. Port contexts are caller-owned and must be
    zero-initialized before first use. */
 
-#if defined(__unix__) && (MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP)))
+#if defined(__unix__) &&                                                                           \
+    (MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP)))
 /* Monotonic millisecond clock backed by CLOCK_MONOTONIC. The context is unused. */
 uint32_t modlet_posix_clock(void *ctx);
 #endif
@@ -1006,11 +1018,12 @@ typedef struct modlet_posix_socket {
 } modlet_posix_socket_t;
 
 #if defined(__unix__)
-modlet_err_t modlet_posix_tcp_listen(modlet_posix_socket_t *listener, const char *host, uint16_t port,
-                                     uint16_t *bound_port);
+modlet_err_t modlet_posix_tcp_listen(modlet_posix_socket_t *listener, const char *host,
+                                     uint16_t port, uint16_t *bound_port);
 modlet_err_t modlet_posix_tcp_accept(modlet_posix_socket_t *listener,
                                      modlet_posix_socket_t *connection);
-modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *socket, const char *host, uint16_t port);
+modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *socket, const char *host,
+                                      uint16_t port);
 void modlet_posix_socket_close(modlet_posix_socket_t *socket);
 modlet_transport_t modlet_posix_socket_transport(modlet_posix_socket_t *socket);
 

@@ -53,7 +53,8 @@ static modlet_err_t transact(modlet_client_t *client, const modlet_pdu_t *reques
     }
 }
 
-static int read_registers(modlet_client_t *client, uint8_t function, uint16_t start, uint16_t quantity) {
+static int read_registers(modlet_client_t *client, uint8_t function, uint16_t start,
+                          uint16_t quantity) {
     uint8_t req_buf[8];
     uint16_t registers[MODLET_MAX_READ_REGISTERS];
     size_t req_len = 0;
@@ -123,7 +124,8 @@ static int read_bits(modlet_client_t *client, uint8_t function, uint16_t start, 
     return 0;
 }
 
-static int write_single(modlet_client_t *client, uint8_t function, uint16_t address, uint16_t value) {
+static int write_single(modlet_client_t *client, uint8_t function, uint16_t address,
+                        uint16_t value) {
     uint8_t req_buf[8];
     size_t req_len = 0;
     modlet_write_single_request_t request = {function, address, value};
@@ -152,7 +154,8 @@ static int write_single(modlet_client_t *client, uint8_t function, uint16_t addr
     return 0;
 }
 
-static int mask_write_register(modlet_client_t *client, uint16_t address, uint16_t and_mask, uint16_t or_mask) {
+static int mask_write_register(modlet_client_t *client, uint16_t address, uint16_t and_mask,
+                               uint16_t or_mask) {
     uint8_t req_buf[8];
     size_t req_len = 0;
     modlet_mask_write_register_request_t request = {MODLET_FC_MASK_WRITE_REGISTER, address,
@@ -182,7 +185,8 @@ static int mask_write_register(modlet_client_t *client, uint16_t address, uint16
     return 0;
 }
 
-static int write_registers(modlet_client_t *client, uint16_t start, uint16_t quantity, const uint16_t *values) {
+static int write_registers(modlet_client_t *client, uint16_t start, uint16_t quantity,
+                           const uint16_t *values) {
     uint8_t req_buf[MODLET_MAX_PDU];
     size_t req_len = 0;
     modlet_write_multiple_registers_request_t request;
@@ -215,7 +219,8 @@ static int write_registers(modlet_client_t *client, uint16_t start, uint16_t qua
     return 0;
 }
 
-static int write_coils(modlet_client_t *client, uint16_t start, uint16_t quantity, const uint8_t *values) {
+static int write_coils(modlet_client_t *client, uint16_t start, uint16_t quantity,
+                       const uint8_t *values) {
     uint8_t req_buf[MODLET_MAX_PDU];
     uint8_t packed[(MODLET_MAX_WRITE_COILS + 7u) / 8u];
     size_t req_len = 0;
@@ -255,8 +260,9 @@ static int write_coils(modlet_client_t *client, uint16_t start, uint16_t quantit
     return 0;
 }
 
-static int read_write_registers(modlet_client_t *client, uint16_t read_start, uint16_t read_quantity,
-                                uint16_t write_start, uint16_t write_quantity, const uint16_t *values) {
+static int read_write_registers(modlet_client_t *client, uint16_t read_start,
+                                uint16_t read_quantity, uint16_t write_start,
+                                uint16_t write_quantity, const uint16_t *values) {
     uint8_t req_buf[MODLET_MAX_PDU];
     uint16_t registers[MODLET_MAX_READ_REGISTERS];
     size_t req_len = 0;

@@ -33,7 +33,8 @@ int modlet_address_range_valid(uint16_t start, uint16_t quantity) {
 }
 
 int modlet_file_record_range_valid(uint16_t start, uint16_t quantity) {
-    return quantity != 0u && (uint32_t)start + (uint32_t)quantity <= (uint32_t)MODLET_MAX_FILE_RECORD_NUMBER + 1u;
+    return quantity != 0u &&
+           (uint32_t)start + (uint32_t)quantity <= (uint32_t)MODLET_MAX_FILE_RECORD_NUMBER + 1u;
 }
 
 int modlet_device_id_object_allowed(uint8_t read_code, uint8_t object_id) {
