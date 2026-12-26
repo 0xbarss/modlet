@@ -6,7 +6,7 @@
 #include <time.h>
 #endif
 
-#if MODLET_ENABLE_RTU && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
+#if defined(__unix__) && MODLET_ENABLE_RTU && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
 #define MODLET_POSIX_RTU 1
 #include <errno.h>
 #include <fcntl.h>
@@ -15,7 +15,7 @@
 #include <unistd.h>
 #endif
 
-#if MODLET_ENABLE_TCP && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
+#if defined(__unix__) && MODLET_ENABLE_TCP && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
 #define MODLET_POSIX_TCP 1
 #include <arpa/inet.h>
 #include <errno.h>
@@ -32,7 +32,7 @@
 #include <sys/types.h>
 #endif
 
-#if MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP))
+#if defined(__unix__) && (MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP)))
 u32 modlet_posix_clock(void *ctx) {
     struct timespec ts;
 

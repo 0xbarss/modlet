@@ -410,3 +410,28 @@ endfunction()
     )
   endif()
 endif()
+
+option(MODLET_ARM_COMPILE_CHECK "Compile-check port_posix.c for ARM bare-metal" OFF)
+if(MODLET_ARM_COMPILE_CHECK)
+  find_program(ARM_CC arm-none-eabi-gcc)
+  if(ARM_CC)
+    execute_process(
+      COMMAND ${ARM_CC} -std=c99 -Wall -Wextra -Wpedantic -Werror
+        -mcpu=cortex-m0plus -mthumb
+        -DMODLET_ENABLE_RTU=1 -DMODLET_ENABLE_TCP=1
+        -DMODLET_ENABLE_CLIENT=1 -DMODLET_ENABLE_SERVER=1
+        -I ${CMAKE_CURRENT_SOURCE_DIR}/include
+        -c ${CMAKE_CURRENT_SOURCE_DIR}/src/port_posix.c
+        -o ${CMAKE_CURRENT_BINARY_DIR}/port_posix_arm.o
+      OUTPUT_VARIABLE ARM_OUTPUT
+      ERROR_VARIABLE ARM_ERROR
+      RESULT_VARIABLE ARM_RESULT
+      OUTPUT_QUIET ERROR_QUIET
+    )
+    if(NOT ARM_RESULT EQUAL 0)
+      message(FATAL_ERROR "ARM compile check failed:\n${ARM_ERROR}")
+    endif()
+  else()
+    message(WARNING "MODLET_ARM_COMPILE_CHECK=ON but arm-none-eabi-gcc not found; skipping.")
+  endif()
+endif()

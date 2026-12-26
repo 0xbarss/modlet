@@ -761,7 +761,7 @@ u16 modlet_crc16_table(const u8 *data, usize len);
    and runs without linking them. Port contexts are caller-owned and must be
    zero-initialized before first use. */
 
-#if MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP))
+#if defined(__unix__) && (MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP)))
 /* Monotonic millisecond clock backed by CLOCK_MONOTONIC. The context is unused. */
 u32 modlet_posix_clock(void *ctx);
 #endif
@@ -803,10 +803,12 @@ typedef struct modlet_posix_serial {
     u8 buffer[MODLET_MAX_RTU_ADU];
 } modlet_posix_serial_t;
 
+#if defined(__unix__)
 modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *path,
                                       const modlet_posix_serial_config_t *config);
 void modlet_posix_serial_close(modlet_posix_serial_t *port);
 modlet_transport_t modlet_posix_serial_transport(modlet_posix_serial_t *port);
+#endif
 #endif
 
 #if MODLET_ENABLE_TCP && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
@@ -822,6 +824,7 @@ typedef struct modlet_posix_socket {
     int open;
 } modlet_posix_socket_t;
 
+#if defined(__unix__)
 modlet_err_t modlet_posix_tcp_listen(modlet_posix_socket_t *listener, const char *host, u16 port,
                                      u16 *bound_port);
 modlet_err_t modlet_posix_tcp_accept(modlet_posix_socket_t *listener,
@@ -829,6 +832,7 @@ modlet_err_t modlet_posix_tcp_accept(modlet_posix_socket_t *listener,
 modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *socket, const char *host, u16 port);
 void modlet_posix_socket_close(modlet_posix_socket_t *socket);
 modlet_transport_t modlet_posix_socket_transport(modlet_posix_socket_t *socket);
+#endif
 #endif
 
 #endif /* MODLET_MODLET_H */
