@@ -402,51 +402,79 @@ static modlet_err_t set_tcp_nodelay(int fd) {
     return MODLET_OK;
 }
 
-static int fill_address(const char *host, u16 port, int passive, struct sockaddr_in *address) {
-    memset(address, 0, sizeof(*address));
-    address->sin_family = AF_INET;
-    address->sin_port = htons(port);
-    if (host == NULL) {
-        if (!passive) {
-            return 0;
-        }
-        address->sin_addr.s_addr = htonl(INADDR_ANY);
-        return 1;
-    }
-    return inet_pton(AF_INET, host, &address->sin_addr) == 1;
-}
-
 modlet_err_t modlet_posix_tcp_listen(modlet_posix_socket_t *listener, const char *host, u16 port,
                                      u16 *bound_port) {
-    struct sockaddr_in address;
-    struct sockaddr_in actual;
-    socklen_t actual_len = sizeof(actual);
+    struct addrinfo hints;
+    struct addrinfo *res = NULL;
+    struct addrinfo *rp;
+    char port_str[6];
+    int fd = -1;
     int reuse = 1;
-    int fd;
+    int v6only = 0;
 
     if (listener == NULL) {
         return MODLET_ERR_NULL_POINTER;
     }
-    if (!fill_address(host, port, 1, &address)) {
+
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_socktype = SOCK_STREAM;
+    hints.ai_protocol = IPPROTO_TCP;
+    hints.ai_flags = AI_PASSIVE;
+    hints.ai_family = listener->address_family;
+
+    snprintf(port_str, sizeof(port_str), "%u", (unsigned)port);
+
+    if (getaddrinfo(host, port_str, &hints, &res) != 0) {
         return MODLET_ERR_INVALID_ARGUMENT;
     }
 
-    fd = socket(AF_INET, SOCK_STREAM, 0);
+    for (rp = res; rp != NULL; rp = rp->ai_next) {
+        fd = socket(rp->ai_family, rp->ai_socktype, rp->ai_protocol);
+        if (fd < 0) {
+            continue;
+        }
+
+        /* Dual-stack: when address_family is AF_UNSPEC and we bound an IPv6
+           socket, allow IPv4 connections too (IPV6_V6ONLY = 0). */
+        if (rp->ai_family == AF_INET6 && listener->address_family == AF_UNSPEC) {
+            if (setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &v6only, sizeof(v6only)) != 0) {
+                close(fd);
+                fd = -1;
+                continue;
+            }
+        }
+
+        if (set_tcp_nodelay(fd) != MODLET_OK ||
+            setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0 ||
+            bind(fd, rp->ai_addr, rp->ai_addrlen) != 0 || listen(fd, 8) != 0) {
+            close(fd);
+            fd = -1;
+            continue;
+        }
+
+        if (bound_port != NULL) {
+            struct sockaddr_storage actual;
+            socklen_t actual_len = sizeof(actual);
+
+            if (getsockname(fd, (struct sockaddr *)&actual, &actual_len) != 0) {
+                close(fd);
+                fd = -1;
+                continue;
+            }
+            if (actual.ss_family == AF_INET) {
+                *bound_port = ntohs(((struct sockaddr_in *)&actual)->sin_port);
+            } else if (actual.ss_family == AF_INET6) {
+                *bound_port = ntohs(((struct sockaddr_in6 *)&actual)->sin6_port);
+            }
+        }
+
+        break;
+    }
+
+    freeaddrinfo(res);
+
     if (fd < 0) {
         return MODLET_ERR_TRANSPORT;
-    }
-    if (set_tcp_nodelay(fd) != MODLET_OK ||
-        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0 ||
-        bind(fd, (struct sockaddr *)&address, sizeof(address)) != 0 || listen(fd, 8) != 0) {
-        close(fd);
-        return MODLET_ERR_TRANSPORT;
-    }
-    if (bound_port != NULL) {
-        if (getsockname(fd, (struct sockaddr *)&actual, &actual_len) != 0) {
-            close(fd);
-            return MODLET_ERR_TRANSPORT;
-        }
-        *bound_port = ntohs(actual.sin_port);
     }
 
     listener->fd = fd;
@@ -499,7 +527,7 @@ modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *connection, const c
     }
 
     memset(&hints, 0, sizeof(hints));
-    hints.ai_family = AF_INET;
+    hints.ai_family = connection->address_family;
     hints.ai_socktype = SOCK_STREAM;
     hints.ai_protocol = IPPROTO_TCP;
 

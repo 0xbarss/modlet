@@ -6,6 +6,7 @@
 
 #include <fcntl.h>
 #include <stdlib.h>
+#include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -624,6 +625,59 @@ static void test_tcp_connect_hostname_failure(void) {
     TEST_ASSERT_EQUAL_INT(0, socket.open);
 }
 
+static void test_tcp_listen_ipv6(void) {
+    modlet_posix_socket_t listener = {0};
+    modlet_posix_socket_t connection = {0};
+    u16 port = 0;
+
+    /* Request IPv6-only listening. */
+    listener.address_family = AF_INET6;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_listen(&listener, "::1", 0u, &port));
+    TEST_ASSERT_TRUE(port != 0u);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_connect(&connection, "::1", port));
+
+    modlet_posix_socket_close(&connection);
+    modlet_posix_socket_close(&listener);
+}
+
+static void test_tcp_connect_ipv6_loopback(void) {
+    modlet_posix_socket_t listener = {0};
+    modlet_posix_socket_t client = {0};
+    u16 port = 0;
+
+    /* Dual-stack listen (AF_UNSPEC default) on IPv6 loopback. */
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_listen(&listener, "::1", 0u, &port));
+    TEST_ASSERT_TRUE(port != 0u);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_connect(&client, "::1", port));
+
+    modlet_posix_socket_close(&client);
+    modlet_posix_socket_close(&listener);
+}
+
+static void test_tcp_connect_ipv4_still_works(void) {
+    modlet_posix_socket_t listener = {0};
+    modlet_posix_socket_t client = {0};
+    u16 port = 0;
+
+    /* Explicit IPv4-only listen. */
+    listener.address_family = AF_INET;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_TRUE(port != 0u);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_connect(&client, "127.0.0.1", port));
+
+    modlet_posix_socket_close(&client);
+    modlet_posix_socket_close(&listener);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_clock_is_monotonic);
@@ -640,6 +694,9 @@ int main(void) {
     RUN_TEST(test_tcp_connect_default_timeout_still_works);
     RUN_TEST(test_tcp_connect_hostname);
     RUN_TEST(test_tcp_connect_hostname_failure);
+    RUN_TEST(test_tcp_listen_ipv6);
+    RUN_TEST(test_tcp_connect_ipv6_loopback);
+    RUN_TEST(test_tcp_connect_ipv4_still_works);
     RUN_TEST(test_serial_rs485_manual_direction_toggle);
     RUN_TEST(test_guards);
     return UNITY_END();

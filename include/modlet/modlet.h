@@ -978,13 +978,19 @@ int modlet_posix_serial_fd(modlet_posix_serial_t *port);
 #endif
 
 #if MODLET_ENABLE_TCP && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
-/* POSIX IPv4 TCP socket. The same type represents a listener and a connection.
-   Host strings are dotted-quad IPv4 literals. listen binds to host, or to all
+/* POSIX TCP socket. The same type represents a listener and a connection.
+   Supports IPv4 and IPv6. Set address_family before listen/connect to select
+   AF_INET (IPv4 only), AF_INET6 (IPv6 only), or AF_UNSPEC (dual-stack; try
+   IPv6 then IPv4, default). Host strings may be numeric addresses or
+   hostnames resolved via getaddrinfo. listen binds to host, or to all
    interfaces when host is null, and accepts port 0 to choose an ephemeral
    port. It reports the bound port through bound_port when that pointer is not
    null. accept and connect block during setup; the resulting transport is
    non-blocking. */
 typedef struct modlet_posix_socket {
+    /* Address family: AF_INET (IPv4), AF_INET6 (IPv6), or AF_UNSPEC (default,
+       dual-stack where supported). Set before calling listen or connect. */
+    int address_family;
     /* Connect timeout in milliseconds. Zero (default) means blocking connect
        with no application-level timeout. Set before calling
        modlet_posix_tcp_connect. */
