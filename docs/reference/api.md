@@ -21,7 +21,7 @@ transport are enabled. It links to `modlet::modlet` and supplies POSIX serial, I
 monotonic-clock adapters. Consumers that use only the portable core do not need the POSIX target.
 
 The package installs `modlet/modlet.h`, `modlet/types.h`, the CMake package files, and the documentation
-under the configured install prefix. See [releasing](releases.md) for release archive contents.
+under the configured install prefix. See [releasing](../releases.md) for release archive contents.
 
 ## Feature selection
 

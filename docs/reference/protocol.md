@@ -42,7 +42,7 @@ All multi-byte integers in PDUs and MBAP headers are **big-endian** (network byt
 |   Unit Address    |        PDU         | CRC Low | CRC High|
 |     (1 byte)      |   (1..253 bytes)   | (1 byte)| (1 byte)|
 +-------------------+--------------------+---------+---------+
-|<------------------- CRC-16/MODBUS ------------------->|
+|<---------------------- CRC-16/MODBUS --------------------->|
 ```
 
 - **Valid frame length**: `4` to `256` bytes (`< 4` -> `MODLET_ERR_TRUNCATED`, `> 256` -> `MODLET_ERR_MALFORMED`).

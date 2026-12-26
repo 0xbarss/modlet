@@ -39,7 +39,7 @@ cmake --build build/bench --target modlet_bench --parallel
 
 The two optional arguments are iterations per repetition and the repetition count; defaults are `100000` and `5`. The CI job runs on `ubuntu-24.04` and uploads its CSV output with the exact configure/build/run commands, commit SHA, OS details, CPU information, CMake version, GCC version, and kernel information. Record the same metadata when collecting local results. This records the environment and workload but does not make different CPUs or compiler versions directly comparable.
 
-The [recorded benchmark snapshot](benchmarks.md) lists one local run, its environment, medians,
+The [recorded benchmark snapshot](../benchmarks/README.md) lists one local run, its environment, medians,
 and repetition ranges. Treat these numbers as an example measurement, not a performance
 guarantee.
 
@@ -115,4 +115,4 @@ Every push to `main`, pull request, and manual workflow dispatch runs eight CI j
 The separate [release workflow](https://github.com/0xbarss/modlet/blob/main/.github/workflows/release.yml) runs for `vMAJOR.MINOR.PATCH`
 tags, verifies the tag against the CMake project version, builds and installs the Release package,
 smoke-tests its exported CMake targets, and publishes the Linux archive with a SHA-256 checksum.
-See the [release guide](releases.md) for the package contents and tagging requirements.
+See the [release guide](../releases.md) for the package contents and tagging requirements.

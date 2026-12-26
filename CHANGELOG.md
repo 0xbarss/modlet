@@ -35,7 +35,7 @@
 
 - TCP client now reads directly into the receive buffer instead of a temporary stack buffer, eliminating byte loss on coalesced frames
 - Preserve TCP parser state (coalesced next-frame bytes) across transactions on the same connection; parser is (re)initialized only by `modlet_client_init`
-- Reset the TCP parser after framing errors (`MODLET_ERR_PROTOCOL_ID`/`MODLET_ERR_MALFORMED`) and document the reconnect requirement in `modlet_client_poll` and `docs/api.md`
+- Reset the TCP parser after framing errors (`MODLET_ERR_PROTOCOL_ID`/`MODLET_ERR_MALFORMED`) and document the reconnect requirement in `modlet_client_poll` and `docs/reference/api.md`
 - Reject non-write function codes on RTU broadcast (unit 0); only write FCs (`05`, `06`, `0F`, `10`, `15`, `16`, `17`) are accepted
 - Restart FC 2B/0E Read Device Identification stream enumeration from object `0x00` on a missing `object_id`; return exception `02` if object `0x00` is also absent
 - Cap `write_coils_cb` copy at `sizeof(app->seen_bits)` to silence `-Werror=stringop-overflow` in Release builds
