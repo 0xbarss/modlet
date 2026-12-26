@@ -77,6 +77,18 @@ option(
   ON
 )
 
+set(
+  MODLET_CRC_MODE
+  "nibble"
+  CACHE STRING "CRC-16 mode: bitwise or nibble (nibble default, 32-byte table)"
+)
+
+set_property(CACHE MODLET_CRC_MODE PROPERTY STRINGS "bitwise" "nibble")
+
+if(NOT MODLET_CRC_MODE STREQUAL "bitwise" AND NOT MODLET_CRC_MODE STREQUAL "nibble")
+  message(FATAL_ERROR "Invalid MODLET_CRC_MODE '${MODLET_CRC_MODE}'; must be 'bitwise' or 'nibble'")
+endif()
+
 set(MODLET_SOURCES
   src/cursor.c
   src/validate.c
@@ -124,6 +136,12 @@ target_compile_definitions(modlet PUBLIC
   MODLET_ENABLE_FILE_RECORDS=$<BOOL:${MODLET_ENABLE_FILE_RECORDS}>
   MODLET_ENABLE_DEVICE_ID=$<BOOL:${MODLET_ENABLE_DEVICE_ID}>
 )
+
+if(MODLET_CRC_MODE STREQUAL "nibble")
+  target_compile_definitions(modlet PUBLIC MODLET_CRC_MODE=1)
+else()
+  target_compile_definitions(modlet PUBLIC MODLET_CRC_MODE=0)
+endif()
 target_link_libraries(modlet PRIVATE $<BUILD_INTERFACE:modlet_build_options>)
 
 if(MODLET_LTO)

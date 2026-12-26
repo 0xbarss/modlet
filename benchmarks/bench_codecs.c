@@ -116,6 +116,14 @@ static u32 benchmark_tcp_adu(void) {
 static u32 benchmark_crc16(void) {
     return modlet_crc16(input_bytes, sizeof(input_bytes));
 }
+
+static u32 benchmark_crc16_bitwise(void) {
+    return modlet_crc16_bitwise(input_bytes, sizeof(input_bytes));
+}
+
+static u32 benchmark_crc16_nibble(void) {
+    return modlet_crc16_nibble(input_bytes, sizeof(input_bytes));
+}
 #endif
 
 static unsigned long parse_count(const char *value, const char *name) {
@@ -177,6 +185,8 @@ int main(int argc, char **argv) {
         {"read_registers_response_roundtrip", benchmark_read_registers_response},
 #if MODLET_ENABLE_RTU
         {"crc16_256_bytes", benchmark_crc16},
+        {"crc16_bitwise_256_bytes", benchmark_crc16_bitwise},
+        {"crc16_nibble_256_bytes", benchmark_crc16_nibble},
         {"rtu_adu_roundtrip", benchmark_rtu_adu},
 #endif
 #if MODLET_ENABLE_TCP
