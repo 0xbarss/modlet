@@ -8,25 +8,31 @@ machine and toolchain.
 
 ## Local snapshot
 
-- **Date:** 2026-12-16
-- **Source revision:** `5b38729`
+- **Date:** 2026-12-26
+- **Source revision:** `4fea481`
 - **Workload:** 100,000 measured iterations per repetition, five repetitions, plus 1,000 warmups
   for each case
-- **Build:** Release, GCC 16.2.1, CMake 4.5.0, all default RTU/TCP features enabled
-- **System:** EndeavourOS x86_64, Linux `7.3.4-arch1-2`, Intel Core i7-1165G7 (4 cores, 8
+- **Build:** Release, GCC 16.2.1, CMake 4.5.2, all default RTU/TCP features enabled
+- **System:** EndeavourOS x86_64, Linux `7.3.9-arch1-1`, Intel Core i7-1165G7 (4 cores, 8
   logical CPUs)
 
 | Benchmark | Median operations/s | Repetition range | Checksum per repetition |
 |---|---:|---:|---:|
-| `read_registers_request_roundtrip` | 52.659 M | 46.577-54.259 M | 478500000 |
-| `read_registers_response_roundtrip` | 4.219 M | 3.953-4.248 M | 3190200000 |
-| `crc16_256_bytes` | 0.440 M | 0.438-0.442 M | 3007300000 |
-| `rtu_adu_roundtrip` | 5.941 M | 5.923-5.963 M | 100000 |
-| `tcp_adu_roundtrip` | 69.589 M | 69.300-70.028 M | 466100000 |
+| `read_registers_request_roundtrip` | 51.440 M | 38.580–52.329 M | 478500000 |
+| `read_registers_response_roundtrip` | 3.598 M | 3.561–3.904 M | 3190200000 |
+| `crc16_256_bytes` | 1.069 M | 1.065–1.091 M | 3007300000 |
+| `crc16_bitwise_256_bytes` | 0.421 M | 0.404–0.424 M | 3007300000 |
+| `crc16_nibble_256_bytes` | 1.099 M | 1.090–1.109 M | 3007300000 |
+| `crc16_table_256_bytes` | 1.992 M | 1.983–2.034 M | 3007300000 |
+| `rtu_adu_roundtrip` | 20.276 M | 19.972–21.030 M | 100000 |
+| `tcp_adu_roundtrip` | 69.109 M | 65.317–70.028 M | 466100000 |
 
 The PDU request and response entries each count one encode/decode round-trip; the RTU and TCP
 entries each count one ADU encode/decode round-trip. `crc16_256_bytes` measures one CRC over a
-256-byte input. The checksum is the benchmark's sum over all operations in one repetition.
+256-byte input using the default nibble-table CRC mode. `crc16_bitwise_256_bytes`,
+`crc16_nibble_256_bytes`, and `crc16_table_256_bytes` measure the same CRC over a 256-byte input
+using the bitwise, nibble-table, and full-table implementations respectively. The checksum is the
+benchmark's sum over all operations in one repetition.
 
 ## Reproduce
 
