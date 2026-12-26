@@ -380,6 +380,17 @@ modlet_err_t modlet_client_response(const modlet_client_t *client, modlet_pdu_t 
     return MODLET_OK;
 }
 
+u32 modlet_client_deadline_ms(const modlet_client_t *client, u32 now) {
+    if (client == NULL || client->timeout_ms == 0u ||
+        client->state == MODLET_CLIENT_IDLE) {
+        return 0u;
+    }
+    if ((u32)(now - client->started_ms) >= client->timeout_ms) {
+        return 0u;
+    }
+    return client->timeout_ms - (u32)(now - client->started_ms);
+}
+
 #if MODLET_ENABLE_CLIENT
 /* --- Typed client request helpers -------------------------------------- */
 

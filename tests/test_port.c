@@ -477,6 +477,78 @@ static void test_serial_rs485_default_none(void) {
     close(master);
 }
 
+static void test_posix_serial_fd(void) {
+    modlet_posix_serial_t serial = {0};
+    char *slave_path;
+    int master;
+
+    master = posix_openpt(O_RDWR | O_NOCTTY);
+    TEST_ASSERT_TRUE(master >= 0);
+    TEST_ASSERT_EQUAL_INT(0, grantpt(master));
+    TEST_ASSERT_EQUAL_INT(0, unlockpt(master));
+    slave_path = ptsname(master);
+    TEST_ASSERT_NOT_NULL(slave_path);
+
+    /* NULL port returns -1. */
+    TEST_ASSERT_EQUAL_INT(-1, modlet_posix_serial_fd(NULL));
+
+    /* Closed port returns -1. */
+    TEST_ASSERT_EQUAL_INT(-1, modlet_posix_serial_fd(&serial));
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_serial_open(&serial, slave_path, NULL));
+
+    /* Open port returns a valid fd. */
+    TEST_ASSERT_TRUE(modlet_posix_serial_fd(&serial) >= 0);
+
+    modlet_posix_serial_close(&serial);
+
+    /* Closed port returns -1 again. */
+    TEST_ASSERT_EQUAL_INT(-1, modlet_posix_serial_fd(&serial));
+
+    close(master);
+}
+
+static void test_posix_socket_fd(void) {
+    modlet_posix_socket_t listener = {0};
+    modlet_posix_socket_t client_socket = {0};
+    modlet_posix_socket_t connection = {0};
+    modlet_transport_t server_transport;
+    modlet_transport_t client_transport;
+    const u8 request[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    u8 buffer[32];
+    u16 port = 0;
+    usize total;
+
+    TEST_ASSERT_EQUAL_INT(-1, modlet_posix_socket_fd(NULL));
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_TRUE(port != 0u);
+
+    /* Listener fd is valid. */
+    TEST_ASSERT_TRUE(modlet_posix_socket_fd(&listener) >= 0);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_connect(&client_socket, "127.0.0.1", port));
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_accept(&listener, &connection));
+    modlet_posix_socket_close(&listener);
+
+    /* Connection fd is valid. */
+    TEST_ASSERT_TRUE(modlet_posix_socket_fd(&connection) >= 0);
+
+    server_transport = modlet_posix_socket_transport(&connection);
+    client_transport = modlet_posix_socket_transport(&client_socket);
+
+    total = write_all(&client_transport, request, sizeof(request));
+    TEST_ASSERT_EQUAL_INT((int)sizeof(request), (int)total);
+    total = read_until(&server_transport, buffer, sizeof(request));
+    TEST_ASSERT_EQUAL_INT((int)sizeof(request), (int)total);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(request, buffer, sizeof(request));
+
+    modlet_posix_socket_close(&connection);
+    modlet_posix_socket_close(&client_socket);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_clock_is_monotonic);
@@ -486,6 +558,8 @@ int main(void) {
     RUN_TEST(test_serial_oversized_frame_is_discarded);
     RUN_TEST(test_serial_parity_and_stop_bits_config);
     RUN_TEST(test_serial_rs485_default_none);
+    RUN_TEST(test_posix_serial_fd);
+    RUN_TEST(test_posix_socket_fd);
     RUN_TEST(test_serial_rs485_manual_direction_toggle);
     RUN_TEST(test_guards);
     return UNITY_END();

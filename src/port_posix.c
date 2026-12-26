@@ -368,6 +368,13 @@ modlet_transport_t modlet_posix_serial_transport(modlet_posix_serial_t *port) {
     transport.read = serial_read;
     return transport;
 }
+
+int modlet_posix_serial_fd(modlet_posix_serial_t *port) {
+    if (port == NULL) {
+        return -1;
+    }
+    return port->open ? port->fd : -1;
+}
 #endif
 
 #if defined(MODLET_POSIX_TCP)
@@ -590,5 +597,12 @@ modlet_transport_t modlet_posix_socket_transport(modlet_posix_socket_t *socket) 
     transport.write = socket_write;
     transport.read = socket_read;
     return transport;
+}
+
+int modlet_posix_socket_fd(modlet_posix_socket_t *socket) {
+    if (socket == NULL) {
+        return -1;
+    }
+    return socket->open ? socket->fd : -1;
 }
 #endif

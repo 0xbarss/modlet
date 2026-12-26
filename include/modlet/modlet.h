@@ -764,6 +764,13 @@ modlet_client_state_t modlet_client_state(const modlet_client_t *client);
    MODLET_ERR_STATE unless the client is COMPLETE. */
 modlet_err_t modlet_client_response(const modlet_client_t *client, modlet_pdu_t *response);
 
+/* Return the milliseconds remaining until the client's transaction deadline
+   expires, computed as started_ms + timeout_ms - now. Returns 0 when the
+   deadline has already passed or when no timeout is configured
+   (timeout_ms == 0). Callers can use this with poll()/epoll() to wait only
+   until the next deadline instead of spinning. */
+u32 modlet_client_deadline_ms(const modlet_client_t *client, u32 now);
+
 /* --- Typed client request helpers -------------------------------------- */
 
 /* Build an FC 03 (read holding registers) request PDU. The function code is
@@ -962,6 +969,11 @@ modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *p
                                       const modlet_posix_serial_config_t *config);
 void modlet_posix_serial_close(modlet_posix_serial_t *port);
 modlet_transport_t modlet_posix_serial_transport(modlet_posix_serial_t *port);
+
+/* Return the underlying POSIX file descriptor for a serial port, or -1 if the
+   port is NULL or not open. Callers can use this with poll()/epoll() instead
+   of spinning. */
+int modlet_posix_serial_fd(modlet_posix_serial_t *port);
 #endif
 #endif
 
@@ -986,6 +998,11 @@ modlet_err_t modlet_posix_tcp_accept(modlet_posix_socket_t *listener,
 modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *socket, const char *host, u16 port);
 void modlet_posix_socket_close(modlet_posix_socket_t *socket);
 modlet_transport_t modlet_posix_socket_transport(modlet_posix_socket_t *socket);
+
+/* Return the underlying POSIX file descriptor for a TCP socket, or -1 if the
+   socket is NULL or not open. Callers can use this with poll()/epoll()
+   instead of spinning. */
+int modlet_posix_socket_fd(modlet_posix_socket_t *socket);
 #endif
 #endif
 

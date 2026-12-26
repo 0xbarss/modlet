@@ -951,6 +951,65 @@ static void test_typed_null_pointer_guards(void) {
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
                           modlet_client_write_single_register_validate(NULL, 0u, 0u));
 }
+
+static void test_client_deadline_ms(void) {
+    modlet_client_t client;
+    modlet_client_config_t config;
+    fake_t fake = {0};
+
+    config.transport.ctx = &fake;
+    config.transport.write = fake_write;
+    config.transport.read = fake_read;
+    config.clock = fake_clock;
+    config.clock_ctx = &fake;
+    config.framing = MODLET_CLIENT_TCP;
+    config.unit = 0x01;
+    config.timeout_ms = 100u;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_init(&client, &config));
+
+    /* No transaction started: started_ms == 0, deadline is 0. */
+    TEST_ASSERT_EQUAL_INT(0u, modlet_client_deadline_ms(&client, 0u));
+
+    /* Start a transaction. */
+    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 1u, &request));
+
+    /* Now == started_ms: full timeout remaining. */
+    TEST_ASSERT_EQUAL_INT(100u, modlet_client_deadline_ms(&client, client.started_ms));
+
+    /* Now halfway to deadline: 50 ms remaining. */
+    TEST_ASSERT_EQUAL_INT(50u, modlet_client_deadline_ms(&client, client.started_ms + 50u));
+
+    /* Now at deadline: 0 ms remaining. */
+    TEST_ASSERT_EQUAL_INT(0u, modlet_client_deadline_ms(&client, client.started_ms + 100u));
+
+    /* Now past deadline: 0 ms remaining (clamped). */
+    TEST_ASSERT_EQUAL_INT(0u, modlet_client_deadline_ms(&client, client.started_ms + 200u));
+
+    /* NULL client returns 0. */
+    TEST_ASSERT_EQUAL_INT(0u, modlet_client_deadline_ms(NULL, 0u));
+}
+
+static void test_client_zero_timeout_no_deadline(void) {
+    modlet_client_t client;
+    modlet_client_config_t config;
+    fake_t fake = {0};
+
+    config.transport.ctx = &fake;
+    config.transport.write = fake_write;
+    config.transport.read = fake_read;
+    config.clock = fake_clock;
+    config.clock_ctx = &fake;
+    config.framing = MODLET_CLIENT_TCP;
+    config.unit = 0x01;
+    config.timeout_ms = 0u;
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_init(&client, &config));
+    TEST_ASSERT_EQUAL_INT(0u, modlet_client_deadline_ms(&client, 1000u));
+}
+
 #endif
 
 static void test_guards(void) {
@@ -1060,6 +1119,8 @@ int main(void) {
     RUN_TEST(test_typed_read_write_registers_wrong_quantity);
     RUN_TEST(test_typed_read_write_registers_exception);
     RUN_TEST(test_typed_null_pointer_guards);
+    RUN_TEST(test_client_deadline_ms);
+    RUN_TEST(test_client_zero_timeout_no_deadline);
 #endif
 #if MODLET_ENABLE_TCP && MODLET_ENABLE_RTU
     RUN_TEST(test_guards);

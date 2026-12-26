@@ -365,6 +365,26 @@ static int serve_serial(const char *path, const char *baud_text) {
     printf("server: serial %s at %u baud\n", path, (unsigned)baud);
     fflush(stdout);
 
+    /* Event-loop integration example (commented out):
+     *
+     *   int fd = modlet_posix_serial_fd(&serial);
+     *   struct pollfd pfd = { .fd = fd, .events = POLLIN };
+     *
+     *   for (;;) {
+     *       u32 now = modlet_posix_clock(NULL);
+     *       u32 deadline_ms = modlet_client_deadline_ms(&client, now);
+     *       int timeout = deadline_ms > 0 ? (int)deadline_ms : DEMO_IDLE_MS;
+     *
+     *       if (poll(&pfd, 1, timeout) <= 0) {
+     *           continue;
+     *       }
+     *
+     *       if (modlet_client_poll(&client) != MODLET_OK) {
+     *           break;
+     *       }
+     *   }
+     */
+
     for (;;) {
         usize received = 0;
         modlet_rtu_adu_t adu;
