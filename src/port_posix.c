@@ -15,6 +15,11 @@
 #include <unistd.h>
 #endif
 
+#if defined(__linux__) && MODLET_ENABLE_RTU && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
+#include <sys/ioctl.h>
+#include <linux/serial.h>
+#endif
+
 #if defined(__unix__) && MODLET_ENABLE_TCP && (MODLET_ENABLE_CLIENT || MODLET_ENABLE_SERVER)
 #define MODLET_POSIX_TCP 1
 #include <arpa/inet.h>
@@ -165,6 +170,23 @@ modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *p
     port->gap_ms = rtu_gap_ms(baud);
     port->last_ms = 0;
     port->len = 0;
+    if (config != NULL) {
+        port->rs485 = config->rs485;
+        port->set_rts = config->set_rts;
+        port->set_rts_ctx = config->set_rts_ctx;
+#if defined(__linux__) && defined(TIOCSRS485)
+        if (port->rs485 == MODLET_SERIAL_RS485_AUTO) {
+            struct serial_rs485 rs485_conf;
+
+            memset(&rs485_conf, 0, sizeof(rs485_conf));
+            rs485_conf.flags = SER_RS485_ENABLED | SER_RS485_RX_DURING_TX;
+            if (ioctl(fd, TIOCSRS485, &rs485_conf) != 0) {
+                close(fd);
+                return MODLET_ERR_TRANSPORT;
+            }
+        }
+#endif
+    }
     return MODLET_OK;
 }
 
@@ -196,14 +218,38 @@ static modlet_err_t serial_write(void *ctx, const u8 *data, usize len, usize *wr
         return MODLET_OK;
     }
 
+    /* Assert driver-enable for RS-485 transmit mode (manual control). */
+    if (port->rs485 == MODLET_SERIAL_RS485_MANUAL && port->set_rts != NULL) {
+        port->set_rts(port->set_rts_ctx, 1);
+    }
+
     count = write(port->fd, data, len);
     if (count < 0) {
         if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
+            if (port->rs485 == MODLET_SERIAL_RS485_MANUAL && port->set_rts != NULL) {
+                port->set_rts(port->set_rts_ctx, 0);
+            }
             return MODLET_OK;
+        }
+        if (port->rs485 == MODLET_SERIAL_RS485_MANUAL && port->set_rts != NULL) {
+            port->set_rts(port->set_rts_ctx, 0);
         }
         return MODLET_ERR_TRANSPORT;
     }
     *written = (usize)count;
+
+    /* Wait for all bits to be transmitted before returning to receive mode. */
+    if (tcdrain(port->fd) != 0) {
+        if (port->rs485 == MODLET_SERIAL_RS485_MANUAL && port->set_rts != NULL) {
+            port->set_rts(port->set_rts_ctx, 0);
+        }
+        return MODLET_ERR_TRANSPORT;
+    }
+
+    /* Deassert driver-enable, return to RS-485 receive mode. */
+    if (port->rs485 == MODLET_SERIAL_RS485_MANUAL && port->set_rts != NULL) {
+        port->set_rts(port->set_rts_ctx, 0);
+    }
     return MODLET_OK;
 }
 

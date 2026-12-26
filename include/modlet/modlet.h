@@ -914,12 +914,29 @@ typedef enum {
     MODLET_SERIAL_STOP_BITS_2 = 2,
 } modlet_serial_stop_bits_t;
 
+/* RS-485 direction control mode for the POSIX serial port. NONE (default)
+   disables direction control. AUTO uses the Linux TIOCSRS485 ioctl when
+   available. MANUAL uses the set_rts callback for GPIO-driven direction
+   toggling around transmits. */
+typedef enum {
+    MODLET_SERIAL_RS485_NONE = 0,
+    MODLET_SERIAL_RS485_AUTO = 1,
+    MODLET_SERIAL_RS485_MANUAL = 2,
+} modlet_serial_rs485_t;
+
+/* Optional callback for manual RS-485 direction control. enable=1 asserts
+   the driver-enable pin (transmit mode); enable=0 returns to receive mode. */
+typedef void (*modlet_serial_set_rts_fn)(void *ctx, int enable);
+
 /* POSIX serial port configuration. Zero-initialized defaults give 8N1 at the
    requested baud. Modbus serial default is 8E1 (even parity, one stop bit). */
 typedef struct modlet_posix_serial_config {
     u32 baud;
     modlet_serial_parity_t parity;
     modlet_serial_stop_bits_t stop_bits;
+    modlet_serial_rs485_t rs485;
+    modlet_serial_set_rts_fn set_rts;
+    void *set_rts_ctx;
 } modlet_posix_serial_config_t;
 
 /* POSIX serial port. open configures raw mode and non-blocking I/O. baud sets
@@ -935,6 +952,9 @@ typedef struct modlet_posix_serial {
     u32 last_ms;
     usize len;
     u8 buffer[MODLET_MAX_RTU_ADU];
+    modlet_serial_rs485_t rs485;
+    modlet_serial_set_rts_fn set_rts;
+    void *set_rts_ctx;
 } modlet_posix_serial_t;
 
 #if defined(__unix__)

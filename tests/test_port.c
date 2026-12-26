@@ -413,6 +413,70 @@ static void test_guards(void) {
     }
 }
 
+static void rs485_set_rts_cb(void *ctx, int enable) {
+    int *state = (int *)ctx;
+    *state = enable;
+}
+
+static void test_serial_rs485_manual_direction_toggle(void) {
+    modlet_posix_serial_t serial = {0};
+    char *slave_path;
+    int master;
+    int rts_enable = -1;
+    modlet_transport_t transport;
+    u8 buf[] = {0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    usize written = 0;
+
+    master = posix_openpt(O_RDWR | O_NOCTTY);
+    TEST_ASSERT_TRUE(master >= 0);
+    TEST_ASSERT_EQUAL_INT(0, grantpt(master));
+    TEST_ASSERT_EQUAL_INT(0, unlockpt(master));
+    slave_path = ptsname(master);
+    TEST_ASSERT_NOT_NULL(slave_path);
+
+    modlet_posix_serial_config_t config = {
+        .baud = 115200u,
+        .parity = MODLET_SERIAL_PARITY_NONE,
+        .stop_bits = MODLET_SERIAL_STOP_BITS_1,
+        .rs485 = MODLET_SERIAL_RS485_MANUAL,
+        .set_rts = rs485_set_rts_cb,
+        .set_rts_ctx = &rts_enable,
+    };
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_serial_open(&serial, slave_path, &config));
+    transport = modlet_posix_serial_transport(&serial);
+
+    /* Writing should assert then deassert RTS around the transmit. */
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          transport.write(transport.ctx, buf, sizeof(buf), &written));
+    TEST_ASSERT_EQUAL_INT(sizeof(buf), (int)written);
+    TEST_ASSERT_EQUAL_INT(0, rts_enable); /* deasserted back to receive mode */
+
+    modlet_posix_serial_close(&serial);
+    close(master);
+}
+
+static void test_serial_rs485_default_none(void) {
+    modlet_posix_serial_t serial = {0};
+    char *slave_path;
+    int master;
+
+    master = posix_openpt(O_RDWR | O_NOCTTY);
+    TEST_ASSERT_TRUE(master >= 0);
+    TEST_ASSERT_EQUAL_INT(0, grantpt(master));
+    TEST_ASSERT_EQUAL_INT(0, unlockpt(master));
+    slave_path = ptsname(master);
+    TEST_ASSERT_NOT_NULL(slave_path);
+
+    /* NULL config: defaults include RS485_NONE. */
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_serial_open(&serial, slave_path, NULL));
+    modlet_posix_serial_close(&serial);
+
+    close(master);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_clock_is_monotonic);
@@ -421,6 +485,8 @@ int main(void) {
     RUN_TEST(test_serial_transport);
     RUN_TEST(test_serial_oversized_frame_is_discarded);
     RUN_TEST(test_serial_parity_and_stop_bits_config);
+    RUN_TEST(test_serial_rs485_default_none);
+    RUN_TEST(test_serial_rs485_manual_direction_toggle);
     RUN_TEST(test_guards);
     return UNITY_END();
 }

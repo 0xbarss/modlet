@@ -347,6 +347,16 @@ static int serve_serial(const char *path, const char *baud_text) {
         .parity = MODLET_SERIAL_PARITY_NONE,
         .stop_bits = MODLET_SERIAL_STOP_BITS_1,
     };
+    /* RS-485 direction control examples (commented out):
+     *
+     *   Linux TIOCSRS485 (kernel handles direction toggling):
+     *     .rs485 = MODLET_SERIAL_RS485_AUTO,
+     *
+     *   GPIO-driven direction toggling via callback:
+     *     .rs485 = MODLET_SERIAL_RS485_MANUAL,
+     *     .set_rts = my_gpio_set_rts,
+     *     .set_rts_ctx = my_gpio_ctx,
+     */
     if (modlet_posix_serial_open(&serial, path, &serial_config) != MODLET_OK) {
         return fail("open serial port");
     }
