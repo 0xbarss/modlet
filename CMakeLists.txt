@@ -48,6 +48,11 @@ option(
 if(MODLET_WERROR)
   target_compile_options(modlet_build_options INTERFACE -Werror)
 endif()
+option(
+  MODLET_LTO
+  "Enable link-time optimization"
+  OFF
+)
 if(MODLET_SANITIZE)
   target_compile_options(modlet_build_options INTERFACE
     -fsanitize=address,undefined
@@ -101,6 +106,16 @@ target_compile_definitions(modlet PUBLIC
   MODLET_ENABLE_TCP=$<BOOL:${MODLET_ENABLE_TCP}>
 )
 target_link_libraries(modlet PRIVATE $<BUILD_INTERFACE:modlet_build_options>)
+
+if(MODLET_LTO)
+  include(CheckIPOSupported)
+  check_ipo_supported(RESULT modlet_ipo_supported LANGUAGES C)
+  if(modlet_ipo_supported)
+    set_target_properties(modlet PROPERTIES INTERPROCEDURAL_OPTIMIZATION TRUE)
+  else()
+    message(WARNING "MODLET_LTO=ON but interprocedural optimization is not supported by this compiler; ignoring.")
+  endif()
+endif()
 
 option(MODLET_BUILD_BENCHMARKS "Build standalone codec benchmarks" OFF)
 if(MODLET_BUILD_BENCHMARKS)

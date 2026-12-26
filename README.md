@@ -217,6 +217,14 @@ The library is compiled with `-ffunction-sections -fdata-sections`, so each func
 lives in its own ELF section. To remove unused code, link your application with
 `-Wl,--gc-sections`; otherwise the full archive is linked and no size savings are realized.
 
+Link-time optimization (LTO) is opt-in via `MODLET_LTO=ON`. Because LTO archives are
+compiler-version-tied, the option defaults to OFF. Enable it for minimal linked size:
+
+```sh
+cmake -S . -B build/lto -DCMAKE_BUILD_TYPE=Release -DMODLET_LTO=ON
+cmake --build build/lto --parallel
+```
+
 Sanitizer build:
 
 ```sh
