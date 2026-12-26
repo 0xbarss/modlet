@@ -1,7 +1,7 @@
 #ifndef MODLET_BYTES_H
 #define MODLET_BYTES_H
 
-#include "types.h"
+#include "modlet/types.h"
 
 /* Wire values are big-endian. Helpers operate on exactly two bytes and do
    not read or write beyond them. */

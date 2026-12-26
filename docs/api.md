@@ -2,7 +2,7 @@
 
 The public C99 API is declared in
 [`include/modlet/modlet.h`](https://github.com/0xbarss/modlet/blob/main/include/modlet/modlet.h),
-which includes [`include/types.h`](https://github.com/0xbarss/modlet/blob/main/include/types.h).
+which includes [`include/modlet/types.h`](https://github.com/0xbarss/modlet/blob/main/include/modlet/types.h).
 This guide explains how to select features, use the API groups, and manage caller-owned memory.
 The header is authoritative for function signatures, constants, and conditional declarations.
 
@@ -20,7 +20,7 @@ features. The optional `modlet::modlet_posix` target is installed when at least 
 transport are enabled. It links to `modlet::modlet` and supplies POSIX serial, IPv4 TCP, and
 monotonic-clock adapters. Consumers that use only the portable core do not need the POSIX target.
 
-The package installs `modlet/modlet.h`, `types.h`, the CMake package files, and the documentation
+The package installs `modlet/modlet.h`, `modlet/types.h`, the CMake package files, and the documentation
 under the configured install prefix. See [releasing](releases.md) for release archive contents.
 
 ## Feature selection

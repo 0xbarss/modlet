@@ -1,7 +1,7 @@
 #ifndef MODLET_MODLET_H
 #define MODLET_MODLET_H
 
-#include "types.h"
+#include "modlet/types.h"
 
 #ifndef MODLET_ENABLE_CLIENT
 #define MODLET_ENABLE_CLIENT 1

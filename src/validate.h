@@ -1,7 +1,7 @@
 #ifndef MODLET_VALIDATE_H
 #define MODLET_VALIDATE_H
 
-#include "types.h"
+#include "modlet/types.h"
 
 /* Shared request validation. The quantity limit depends on the function
    code; zero is not a valid limit, so unsupported functions fail. */

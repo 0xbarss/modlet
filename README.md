@@ -157,7 +157,7 @@ received exception code outside the known set is treated as malformed.
 
 ```text
 include/modlet/modlet.h   public API
-include/types.h           u8, u16, u32, usize aliases
+include/modlet/types.h    u8, u16, u32, usize aliases
 src/                      PDU codecs, CRC, server, client, RTU, TCP, ports
 docs/                     architecture, protocol, decisions, and testing guides
 tests/                    Unity suites and negative tests
