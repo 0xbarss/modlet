@@ -14,7 +14,14 @@ target_compile_options(
   modlet_build_options
   INTERFACE
     -Wall -Wextra -Wpedantic
+    -ffunction-sections
+    -fdata-sections
 )
+
+# -ffunction-sections / -fdata-sections place each function/object in its own
+# section, enabling consumers to drop unused code with -Wl,--gc-sections at
+# link time. The library itself does not force gc-sections; consumers add that
+# flag to their own link step when they want the size reduction.
 
 option(MODLET_ENABLE_CLIENT "Build the non-blocking client" ON)
 option(MODLET_ENABLE_SERVER "Build the PDU server" ON)

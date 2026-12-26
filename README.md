@@ -213,6 +213,10 @@ In a consumer project, call `find_package(modlet CONFIG REQUIRED)` and link
 build includes them. See the [public API guide](docs/api.md) for feature selection, ownership,
 and error-handling details.
 
+The library is compiled with `-ffunction-sections -fdata-sections`, so each function and object
+lives in its own ELF section. To remove unused code, link your application with
+`-Wl,--gc-sections`; otherwise the full archive is linked and no size savings are realized.
+
 Sanitizer build:
 
 ```sh
@@ -307,8 +311,8 @@ Validation snapshot from commit `3e81775` (16 December 2026):
 | Cortex-M0+ footprint | 12,376 bytes text, 0 bytes data, 0 bytes bss in `MinSizeRel` |
 
 The footprint is measured with `arm-none-eabi-size -t` on the core `libmodlet.a` built with
-`-mcpu=cortex-m0plus -mthumb`. It is a compile-only measurement; no physical hardware validation
-is claimed.
+`-mcpu=cortex-m0plus -mthumb` and `-ffunction-sections -fdata-sections`. It is a compile-only
+measurement; no physical hardware validation is claimed.
 
 Run the interoperability checks with a pinned pymodbus environment:
 
