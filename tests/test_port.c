@@ -596,6 +596,34 @@ static void test_tcp_connect_default_timeout_still_works(void) {
     modlet_posix_socket_close(&listener);
 }
 
+static void test_tcp_connect_hostname(void) {
+    modlet_posix_socket_t listener = {0};
+    modlet_posix_socket_t client = {0};
+    u16 port = 0;
+
+    /* Connect using the hostname "localhost" instead of a numeric address. */
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
+    TEST_ASSERT_TRUE(port != 0u);
+
+    TEST_ASSERT_EQUAL_INT(MODLET_OK,
+                          modlet_posix_tcp_connect(&client, "localhost", port));
+
+    modlet_posix_socket_close(&client);
+    modlet_posix_socket_close(&listener);
+}
+
+static void test_tcp_connect_hostname_failure(void) {
+    modlet_posix_socket_t socket = {0};
+
+    /* An unresolvable hostname must return a clear error and not leak an fd. */
+    socket.connect_timeout_ms = 100u;
+    TEST_ASSERT_NOT_EQUAL_INT(MODLET_OK,
+                              modlet_posix_tcp_connect(&socket,
+                                                       "host-that-does-not-exist.invalid", 80u));
+    TEST_ASSERT_EQUAL_INT(0, socket.open);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_clock_is_monotonic);
@@ -610,6 +638,8 @@ int main(void) {
     RUN_TEST(test_tcp_connect_timeout);
     RUN_TEST(test_tcp_connect_success_with_timeout);
     RUN_TEST(test_tcp_connect_default_timeout_still_works);
+    RUN_TEST(test_tcp_connect_hostname);
+    RUN_TEST(test_tcp_connect_hostname_failure);
     RUN_TEST(test_serial_rs485_manual_direction_toggle);
     RUN_TEST(test_guards);
     return UNITY_END();
