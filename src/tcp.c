@@ -1,7 +1,5 @@
 #include "modlet/types.h"
 
-#include <string.h>
-
 #include "bytes.h"
 #include "cursor.h"
 #include "modlet/modlet.h"
@@ -107,7 +105,7 @@ void modlet_tcp_parser_init(modlet_tcp_parser_t *parser) {
 static void parser_compact(modlet_tcp_parser_t *parser) {
     size_t remaining = parser->end - parser->start;
 
-    memmove(parser->buffer, parser->buffer + parser->start, remaining);
+    modlet_memmove(parser->buffer, parser->buffer + parser->start, remaining);
     parser->start = 0;
     parser->end = remaining;
 }
@@ -135,7 +133,7 @@ modlet_err_t modlet_tcp_parser_feed(modlet_tcp_parser_t *parser, const uint8_t *
     }
 
     count = len < free ? len : free;
-    memcpy(parser->buffer + parser->end, data, count);
+    modlet_memcpy(parser->buffer + parser->end, data, count);
     parser->end += count;
     *consumed = count;
     return MODLET_OK;

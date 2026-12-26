@@ -1,7 +1,5 @@
 #include "modlet/types.h"
 
-#include <string.h>
-
 #include "bytes.h"
 #include "cursor.h"
 
@@ -130,6 +128,10 @@ void modlet_writer_put(modlet_writer_t *w, const uint8_t *data, size_t n) {
         return;
     }
 
-    memcpy(w->data + w->pos, data, n);
+    if (n == 0) {
+        return;
+    }
+
+    modlet_memcpy(w->data + w->pos, data, n);
     w->pos += n;
 }

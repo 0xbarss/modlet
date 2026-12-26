@@ -18,14 +18,14 @@ machine and toolchain.
 
 | Benchmark | Median operations/s | Repetition range | Checksum per repetition |
 |---|---:|---:|---:|
-| `read_registers_request_roundtrip` | 51.440 M | 38.580–52.329 M | 478500000 |
-| `read_registers_response_roundtrip` | 3.598 M | 3.561–3.904 M | 3190200000 |
-| `crc16_256_bytes` | 1.069 M | 1.065–1.091 M | 3007300000 |
-| `crc16_bitwise_256_bytes` | 0.421 M | 0.404–0.424 M | 3007300000 |
-| `crc16_nibble_256_bytes` | 1.099 M | 1.090–1.109 M | 3007300000 |
-| `crc16_table_256_bytes` | 1.992 M | 1.983–2.034 M | 3007300000 |
-| `rtu_adu_roundtrip` | 20.276 M | 19.972–21.030 M | 100000 |
-| `tcp_adu_roundtrip` | 69.109 M | 65.317–70.028 M | 466100000 |
+| `read_registers_request_roundtrip` | 43.497 M | 30.266–51.894 M | 478500000 |
+| `read_registers_response_roundtrip` | 3.733 M | 3.608–4.034 M | 3190200000 |
+| `crc16_256_bytes` | 1.113 M | 0.939–1.118 M | 3007300000 |
+| `crc16_bitwise_256_bytes` | 0.427 M | 0.422–0.431 M | 3007300000 |
+| `crc16_nibble_256_bytes` | 1.104 M | 1.090–1.108 M | 3007300000 |
+| `crc16_table_256_bytes` | 1.924 M | 1.913–1.992 M | 3007300000 |
+| `rtu_adu_roundtrip` | 19.493 M | 19.099–19.747 M | 100000 |
+| `tcp_adu_roundtrip` | 67.522 M | 62.305–68.587 M | 466100000 |
 
 The PDU request and response entries each count one encode/decode round-trip; the RTU and TCP
 entries each count one ADU encode/decode round-trip. `crc16_256_bytes` measures one CRC over a
