@@ -1,5 +1,7 @@
 #include "modlet/types.h"
 
+#include <string.h>
+
 #include "bytes.h"
 #include "cursor.h"
 #include "modlet/modlet.h"
@@ -90,6 +92,9 @@ static modlet_err_t process_read_bits(modlet_server_t *server, uint8_t function,
     if (cap < required) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
     }
+
+    /* Zero scratch buffer before callback to prevent stale data exposure. */
+    memset(server->scratch.bits, 0, modlet_bit_byte_count(decoded.quantity));
 
     status = callback(server->callbacks.ctx, decoded.start, decoded.quantity, server->scratch.bits);
     if (status != MODLET_OK) {
