@@ -6,23 +6,23 @@
    xor. The wire order is low byte first, which the RTU framing layer handles. */
 
 /* Bitwise (no-table) implementation. Uses zero bytes of table memory. */
-u16 modlet_crc16_bitwise(const u8 *data, usize len) {
-    u16 crc = 0xFFFFu;
-    usize i;
+uint16_t modlet_crc16_bitwise(const uint8_t *data, size_t len) {
+    uint16_t crc = 0xFFFFu;
+    size_t i;
 
     if (data == NULL) {
         return crc;
     }
 
     for (i = 0; i < len; i++) {
-        u8 bit;
+        uint8_t bit;
 
-        crc ^= (u16)data[i];
+        crc ^= (uint16_t)data[i];
         for (bit = 0; bit < 8u; bit++) {
             if ((crc & 1u) != 0u) {
-                crc = (u16)((crc >> 1) ^ 0xA001u);
+                crc = (uint16_t)((crc >> 1) ^ 0xA001u);
             } else {
-                crc = (u16)(crc >> 1);
+                crc = (uint16_t)(crc >> 1);
             }
         }
     }
@@ -30,37 +30,37 @@ u16 modlet_crc16_bitwise(const u8 *data, usize len) {
     return crc;
 }
 
-/* Nibble-table implementation. Uses a 32-byte table (16 u16 entries).
+/* Nibble-table implementation. Uses a 32-byte table (16 uint16_t entries).
    Processes 4 bits per table lookup (~2.3x faster than bitwise on x86_64
    -O2) while producing identical results. */
-static const u16 crc16_nibble_table[16] = {
+static const uint16_t crc16_nibble_table[16] = {
     0x0000u, 0xCC01u, 0xD801u, 0x1400u, 0xF001u, 0x3C00u, 0x2800u, 0xE401u,
     0xA001u, 0x6C00u, 0x7800u, 0xB401u, 0x5000u, 0x9C01u, 0x8801u, 0x4400u,
 };
 
-u16 modlet_crc16_nibble(const u8 *data, usize len) {
-    u16 crc = 0xFFFFu;
-    usize i;
+uint16_t modlet_crc16_nibble(const uint8_t *data, size_t len) {
+    uint16_t crc = 0xFFFFu;
+    size_t i;
 
     if (data == NULL) {
         return crc;
     }
 
     for (i = 0; i < len; i++) {
-        crc = (u16)((crc >> 4) ^
-                    crc16_nibble_table[(u8)(crc ^ data[i]) & 0xFu]);
-        crc = (u16)((crc >> 4) ^
-                    crc16_nibble_table[(u8)(crc ^ (data[i] >> 4)) & 0xFu]);
+        crc = (uint16_t)((crc >> 4) ^
+                    crc16_nibble_table[(uint8_t)(crc ^ data[i]) & 0xFu]);
+        crc = (uint16_t)((crc >> 4) ^
+                    crc16_nibble_table[(uint8_t)(crc ^ (data[i] >> 4)) & 0xFu]);
     }
 
     return crc;
 }
 
-/* Full-table implementation. Uses a 512-byte table (256 u16 entries).
+/* Full-table implementation. Uses a 512-byte table (256 uint16_t entries).
    Processes one byte per table lookup (~4x faster than nibble on x86_64
    -O2) while producing identical results. Larger flash footprint; intended
    for host builds where speed matters more than code size. */
-static const u16 crc16_table[256] = {
+static const uint16_t crc16_table[256] = {
     0x0000u, 0xC0C1u, 0xC181u, 0x0140u, 0xC301u, 0x03C0u, 0x0280u, 0xC241u,
     0xC601u, 0x06C0u, 0x0780u, 0xC741u, 0x0500u, 0xC5C1u, 0xC481u, 0x0440u,
     0xCC01u, 0x0CC0u, 0x0D80u, 0xCD41u, 0x0F00u, 0xCFC1u, 0xCE81u, 0x0E40u,
@@ -95,22 +95,22 @@ static const u16 crc16_table[256] = {
     0x8201u, 0x42C0u, 0x4380u, 0x8341u, 0x4100u, 0x81C1u, 0x8081u, 0x4040u,
 };
 
-u16 modlet_crc16_table(const u8 *data, usize len) {
-    u16 crc = 0xFFFFu;
-    usize i;
+uint16_t modlet_crc16_table(const uint8_t *data, size_t len) {
+    uint16_t crc = 0xFFFFu;
+    size_t i;
 
     if (data == NULL) {
         return crc;
     }
 
     for (i = 0; i < len; i++) {
-        crc = (u16)((crc >> 8) ^ crc16_table[(u8)(crc ^ data[i])]);
+        crc = (uint16_t)((crc >> 8) ^ crc16_table[(uint8_t)(crc ^ data[i])]);
     }
 
     return crc;
 }
 
-u16 modlet_crc16(const u8 *data, usize len) {
+uint16_t modlet_crc16(const uint8_t *data, size_t len) {
 #if MODLET_CRC_MODE == MODLET_CRC_MODE_TABLE
     return modlet_crc16_table(data, len);
 #elif MODLET_CRC_MODE == MODLET_CRC_MODE_NIBBLE

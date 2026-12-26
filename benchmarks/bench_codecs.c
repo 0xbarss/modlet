@@ -10,15 +10,15 @@
 #define DEFAULT_REPETITIONS 5ul
 #define WARMUP_ITERATIONS 1000ul
 
-typedef u32 (*benchmark_fn)(void);
+typedef uint32_t (*benchmark_fn)(void);
 
 typedef struct benchmark_case {
     const char *name;
     benchmark_fn run;
 } benchmark_case_t;
 
-static u16 register_values[MODLET_MAX_READ_REGISTERS];
-static u8 input_bytes[256];
+static uint16_t register_values[MODLET_MAX_READ_REGISTERS];
+static uint8_t input_bytes[256];
 
 static void check_status(const char *operation, modlet_err_t status) {
     if (status != MODLET_OK) {
@@ -27,12 +27,12 @@ static void check_status(const char *operation, modlet_err_t status) {
     }
 }
 
-static u32 benchmark_read_registers_request(void) {
+static uint32_t benchmark_read_registers_request(void) {
     const modlet_read_registers_request_t request = {MODLET_FC_READ_HOLDING_REGISTERS, 0x1234u,
                                                      MODLET_MAX_READ_REGISTERS};
     modlet_read_registers_request_t decoded;
-    u8 buffer[5];
-    usize len;
+    uint8_t buffer[5];
+    size_t len;
 
     check_status("read-registers request encode",
                  modlet_read_registers_request_encode(&request, buffer, sizeof(buffer), &len));
@@ -47,16 +47,16 @@ static u32 benchmark_read_registers_request(void) {
         fprintf(stderr, "read-registers request round-trip mismatch\n");
         exit(EXIT_FAILURE);
     }
-    return (u32)decoded.start + decoded.quantity;
+    return (uint32_t)decoded.start + decoded.quantity;
 }
 
-static u32 benchmark_read_registers_response(void) {
+static uint32_t benchmark_read_registers_response(void) {
     const modlet_read_registers_response_t response = {MODLET_FC_READ_HOLDING_REGISTERS,
                                                        MODLET_MAX_READ_REGISTERS, register_values};
     modlet_read_registers_response_t decoded;
-    u16 decoded_values[MODLET_MAX_READ_REGISTERS];
-    u8 buffer[MODLET_MAX_PDU];
-    usize len;
+    uint16_t decoded_values[MODLET_MAX_READ_REGISTERS];
+    uint8_t buffer[MODLET_MAX_PDU];
+    size_t len;
 
     check_status("read-registers response encode",
                  modlet_read_registers_response_encode(&response, buffer, sizeof(buffer), &len));
@@ -70,16 +70,16 @@ static u32 benchmark_read_registers_response(void) {
         fprintf(stderr, "read-registers response round-trip mismatch\n");
         exit(EXIT_FAILURE);
     }
-    return (u32)decoded_values[0] + decoded_values[MODLET_MAX_READ_REGISTERS - 1u];
+    return (uint32_t)decoded_values[0] + decoded_values[MODLET_MAX_READ_REGISTERS - 1u];
 }
 
 #if MODLET_ENABLE_RTU
-static u32 benchmark_rtu_adu(void) {
-    const u8 pdu_bytes[] = {MODLET_FC_READ_HOLDING_REGISTERS, 0x12u, 0x34u, 0x00u, 0x7Du};
+static uint32_t benchmark_rtu_adu(void) {
+    const uint8_t pdu_bytes[] = {MODLET_FC_READ_HOLDING_REGISTERS, 0x12u, 0x34u, 0x00u, 0x7Du};
     const modlet_pdu_t pdu = {pdu_bytes, sizeof(pdu_bytes)};
     modlet_rtu_adu_t decoded;
-    u8 buffer[MODLET_MAX_RTU_ADU];
-    usize len;
+    uint8_t buffer[MODLET_MAX_RTU_ADU];
+    size_t len;
 
     check_status("RTU ADU encode", modlet_rtu_adu_encode(1u, &pdu, buffer, sizeof(buffer), &len));
     check_status("RTU ADU decode", modlet_rtu_adu_decode(buffer, len, &decoded));
@@ -88,17 +88,17 @@ static u32 benchmark_rtu_adu(void) {
         fprintf(stderr, "RTU ADU round-trip mismatch\n");
         exit(EXIT_FAILURE);
     }
-    return (u32)decoded.unit + modlet_crc16(buffer, len);
+    return (uint32_t)decoded.unit + modlet_crc16(buffer, len);
 }
 #endif
 
 #if MODLET_ENABLE_TCP
-static u32 benchmark_tcp_adu(void) {
-    const u8 pdu_bytes[] = {MODLET_FC_READ_HOLDING_REGISTERS, 0x12u, 0x34u, 0x00u, 0x7Du};
+static uint32_t benchmark_tcp_adu(void) {
+    const uint8_t pdu_bytes[] = {MODLET_FC_READ_HOLDING_REGISTERS, 0x12u, 0x34u, 0x00u, 0x7Du};
     const modlet_pdu_t pdu = {pdu_bytes, sizeof(pdu_bytes)};
     modlet_tcp_adu_t decoded;
-    u8 buffer[MODLET_MAX_TCP_ADU];
-    usize len;
+    uint8_t buffer[MODLET_MAX_TCP_ADU];
+    size_t len;
 
     check_status("TCP ADU encode",
                  modlet_tcp_adu_encode(0x1234u, 1u, &pdu, buffer, sizeof(buffer), &len));
@@ -108,24 +108,24 @@ static u32 benchmark_tcp_adu(void) {
         fprintf(stderr, "TCP ADU round-trip mismatch\n");
         exit(EXIT_FAILURE);
     }
-    return (u32)decoded.transaction_id + decoded.unit;
+    return (uint32_t)decoded.transaction_id + decoded.unit;
 }
 #endif
 
 #if MODLET_ENABLE_RTU
-static u32 benchmark_crc16(void) {
+static uint32_t benchmark_crc16(void) {
     return modlet_crc16(input_bytes, sizeof(input_bytes));
 }
 
-static u32 benchmark_crc16_bitwise(void) {
+static uint32_t benchmark_crc16_bitwise(void) {
     return modlet_crc16_bitwise(input_bytes, sizeof(input_bytes));
 }
 
-static u32 benchmark_crc16_nibble(void) {
+static uint32_t benchmark_crc16_nibble(void) {
     return modlet_crc16_nibble(input_bytes, sizeof(input_bytes));
 }
 
-static u32 benchmark_crc16_table(void) {
+static uint32_t benchmark_crc16_table(void) {
     return modlet_crc16_table(input_bytes, sizeof(input_bytes));
 }
 #endif
@@ -202,17 +202,17 @@ int main(int argc, char **argv) {
         argc > 1 ? parse_count(argv[1], "iteration count") : DEFAULT_ITERATIONS;
     const unsigned long repetitions =
         argc > 2 ? parse_count(argv[2], "repetition count") : DEFAULT_REPETITIONS;
-    usize i;
+    size_t i;
 
     if (argc > 3) {
         fprintf(stderr, "usage: %s [iterations [repetitions]]\n", argv[0]);
         return EXIT_FAILURE;
     }
     for (i = 0u; i < sizeof(register_values) / sizeof(register_values[0]); i++) {
-        register_values[i] = (u16)(i * 257u + 17u);
+        register_values[i] = (uint16_t)(i * 257u + 17u);
     }
     for (i = 0u; i < sizeof(input_bytes); i++) {
-        input_bytes[i] = (u8)(i * 37u + 11u);
+        input_bytes[i] = (uint8_t)(i * 37u + 11u);
     }
 
     puts("benchmark,repeat,iterations,cpu_seconds,operations_per_second,checksum");

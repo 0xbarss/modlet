@@ -157,7 +157,7 @@ received exception code outside the known set is treated as malformed.
 
 ```text
 include/modlet/modlet.h   public API
-include/modlet/types.h    u8, u16, u32, usize aliases
+include/modlet/types.h    uint8_t, uint16_t, uint32_t, size_t types
 src/                      PDU codecs, CRC, server, client, RTU, TCP, ports
 docs/                     architecture, protocol, decisions, and testing guides
 tests/                    Unity suites and negative tests
@@ -340,7 +340,7 @@ Include `modlet/modlet.h`. All buffers and contexts are caller-owned.
 
 | API group | Main declarations |
 |---|---|
-| Common types | `modlet_err_t`, `modlet_pdu_t`, `u8`, `u16`, `u32`, `usize` |
+| Common types | `modlet_err_t`, `modlet_pdu_t`, `uint8_t`, `uint16_t`, `uint32_t`, `size_t` |
 | PDU codecs | `modlet_read_bits_*`, `modlet_read_registers_*`, `modlet_write_single_*`, `modlet_write_multiple_*`, `modlet_mask_write_register_*`, `modlet_read_write_registers_*`, `modlet_read_file_record_*`, `modlet_write_file_record_*`, `modlet_read_device_id_*` |
 | Exceptions | `modlet_exception_response_encode`, `modlet_exception_response_decode` |
 | Server | `modlet_server_t`, `modlet_server_callbacks_t`, `modlet_server_init`, `modlet_server_process` |

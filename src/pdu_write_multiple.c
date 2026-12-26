@@ -5,25 +5,25 @@
 #include "modlet/modlet.h"
 #include "validate.h"
 
-static int is_write_multiple_coils_function(u8 function) {
+static int is_write_multiple_coils_function(uint8_t function) {
     return function == MODLET_FC_WRITE_MULTIPLE_COILS;
 }
 
-static int is_write_multiple_registers_function(u8 function) {
+static int is_write_multiple_registers_function(uint8_t function) {
     return function == MODLET_FC_WRITE_MULTIPLE_REGISTERS;
 }
 
-static int is_write_multiple_function(u8 function) {
+static int is_write_multiple_function(uint8_t function) {
     return is_write_multiple_coils_function(function) ||
            is_write_multiple_registers_function(function);
 }
 
 modlet_err_t
 modlet_write_multiple_coils_request_encode(const modlet_write_multiple_coils_request_t *request,
-                                           u8 *buf, usize cap, usize *len) {
+                                           uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
-    usize byte_count;
-    usize required;
+    size_t byte_count;
+    size_t required;
 
     if (request == NULL || buf == NULL || len == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -51,7 +51,7 @@ modlet_write_multiple_coils_request_encode(const modlet_write_multiple_coils_req
     modlet_writer_put_u8(&writer, request->function);
     modlet_writer_put_u16(&writer, request->start);
     modlet_writer_put_u16(&writer, request->quantity);
-    modlet_writer_put_u8(&writer, (u8)byte_count);
+    modlet_writer_put_u8(&writer, (uint8_t)byte_count);
     modlet_writer_put(&writer, request->values, byte_count);
     if (modlet_writer_status(&writer) != MODLET_OK) {
         return modlet_writer_status(&writer);
@@ -63,17 +63,17 @@ modlet_write_multiple_coils_request_encode(const modlet_write_multiple_coils_req
 }
 
 modlet_err_t
-modlet_write_multiple_coils_request_decode(const u8 *buf, usize len,
+modlet_write_multiple_coils_request_decode(const uint8_t *buf, size_t len,
                                            modlet_write_multiple_coils_request_t *request,
-                                           u8 *values, usize cap) {
+                                           uint8_t *values, size_t cap) {
     modlet_reader_t reader;
-    const u8 *input;
-    u8 function;
-    u16 start;
-    u16 quantity;
-    u8 byte_count;
-    usize expected;
-    usize i;
+    const uint8_t *input;
+    uint8_t function;
+    uint16_t start;
+    uint16_t quantity;
+    uint8_t byte_count;
+    size_t expected;
+    size_t i;
 
     if (request == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -95,7 +95,7 @@ modlet_write_multiple_coils_request_decode(const u8 *buf, usize len,
     }
 
     expected = modlet_bit_byte_count(quantity);
-    if ((usize)byte_count != expected) {
+    if ((size_t)byte_count != expected) {
         return MODLET_ERR_MALFORMED;
     }
 
@@ -129,10 +129,10 @@ modlet_write_multiple_coils_request_decode(const u8 *buf, usize len,
 }
 
 modlet_err_t modlet_write_multiple_registers_request_encode(
-    const modlet_write_multiple_registers_request_t *request, u8 *buf, usize cap, usize *len) {
+    const modlet_write_multiple_registers_request_t *request, uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
-    usize required;
-    u16 i;
+    size_t required;
+    uint16_t i;
 
     if (request == NULL || buf == NULL || len == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -150,7 +150,7 @@ modlet_err_t modlet_write_multiple_registers_request_encode(
         return MODLET_ERR_NULL_POINTER;
     }
 
-    required = 6u + (usize)request->quantity * 2u;
+    required = 6u + (size_t)request->quantity * 2u;
     if (cap < required) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
     }
@@ -159,7 +159,7 @@ modlet_err_t modlet_write_multiple_registers_request_encode(
     modlet_writer_put_u8(&writer, request->function);
     modlet_writer_put_u16(&writer, request->start);
     modlet_writer_put_u16(&writer, request->quantity);
-    modlet_writer_put_u8(&writer, (u8)(request->quantity * 2u));
+    modlet_writer_put_u8(&writer, (uint8_t)(request->quantity * 2u));
     for (i = 0; i < request->quantity; i++) {
         modlet_writer_put_u16(&writer, request->values[i]);
     }
@@ -172,16 +172,16 @@ modlet_err_t modlet_write_multiple_registers_request_encode(
 }
 
 modlet_err_t
-modlet_write_multiple_registers_request_decode(const u8 *buf, usize len,
+modlet_write_multiple_registers_request_decode(const uint8_t *buf, size_t len,
                                                modlet_write_multiple_registers_request_t *request,
-                                               u16 *values, usize cap) {
+                                               uint16_t *values, size_t cap) {
     modlet_reader_t reader;
-    const u8 *input;
-    u8 function;
-    u16 start;
-    u16 quantity;
-    u8 byte_count;
-    u16 i;
+    const uint8_t *input;
+    uint8_t function;
+    uint16_t start;
+    uint16_t quantity;
+    uint8_t byte_count;
+    uint16_t i;
 
     if (request == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -201,7 +201,7 @@ modlet_write_multiple_registers_request_decode(const u8 *buf, usize len,
     if (!modlet_quantity_valid(function, quantity)) {
         return MODLET_ERR_QUANTITY;
     }
-    if ((usize)byte_count != (usize)quantity * 2u) {
+    if ((size_t)byte_count != (size_t)quantity * 2u) {
         return MODLET_ERR_MALFORMED;
     }
 
@@ -218,12 +218,12 @@ modlet_write_multiple_registers_request_decode(const u8 *buf, usize len,
     if (values == NULL) {
         return MODLET_ERR_NULL_POINTER;
     }
-    if ((usize)quantity > cap) {
+    if ((size_t)quantity > cap) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
     }
 
     for (i = 0; i < quantity; i++) {
-        values[i] = modlet_be16_get(input + (usize)i * 2u);
+        values[i] = modlet_be16_get(input + (size_t)i * 2u);
     }
 
     request->function = function;
@@ -234,7 +234,7 @@ modlet_write_multiple_registers_request_decode(const u8 *buf, usize len,
 }
 
 modlet_err_t modlet_write_multiple_response_encode(const modlet_write_multiple_response_t *response,
-                                                   u8 *buf, usize cap, usize *len) {
+                                                   uint8_t *buf, size_t cap, size_t *len) {
     modlet_writer_t writer;
 
     if (response == NULL || buf == NULL || len == NULL) {
@@ -265,12 +265,12 @@ modlet_err_t modlet_write_multiple_response_encode(const modlet_write_multiple_r
     return MODLET_OK;
 }
 
-modlet_err_t modlet_write_multiple_response_decode(const u8 *buf, usize len,
+modlet_err_t modlet_write_multiple_response_decode(const uint8_t *buf, size_t len,
                                                    modlet_write_multiple_response_t *response) {
     modlet_reader_t reader;
-    u8 function;
-    u16 start;
-    u16 quantity;
+    uint8_t function;
+    uint16_t start;
+    uint16_t quantity;
 
     if (response == NULL) {
         return MODLET_ERR_NULL_POINTER;

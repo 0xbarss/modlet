@@ -3,7 +3,7 @@
 #include "modlet/modlet.h"
 #include "validate.h"
 
-static u16 quantity_limit(u8 function) {
+static uint16_t quantity_limit(uint8_t function) {
     switch (function) {
     case MODLET_FC_READ_COILS:
     case MODLET_FC_READ_DISCRETE_INPUTS:
@@ -20,23 +20,23 @@ static u16 quantity_limit(u8 function) {
     }
 }
 
-int modlet_quantity_valid(u8 function, u16 quantity) {
+int modlet_quantity_valid(uint8_t function, uint16_t quantity) {
     return modlet_quantity_in_range(quantity, quantity_limit(function));
 }
 
-int modlet_quantity_in_range(u16 quantity, u16 limit) {
+int modlet_quantity_in_range(uint16_t quantity, uint16_t limit) {
     return limit != 0u && quantity >= 1u && quantity <= limit;
 }
 
-int modlet_address_range_valid(u16 start, u16 quantity) {
-    return (u32)start + (u32)quantity <= 0x10000u;
+int modlet_address_range_valid(uint16_t start, uint16_t quantity) {
+    return (uint32_t)start + (uint32_t)quantity <= 0x10000u;
 }
 
-int modlet_file_record_range_valid(u16 start, u16 quantity) {
-    return quantity != 0u && (u32)start + (u32)quantity <= (u32)MODLET_MAX_FILE_RECORD_NUMBER + 1u;
+int modlet_file_record_range_valid(uint16_t start, uint16_t quantity) {
+    return quantity != 0u && (uint32_t)start + (uint32_t)quantity <= (uint32_t)MODLET_MAX_FILE_RECORD_NUMBER + 1u;
 }
 
-int modlet_device_id_object_allowed(u8 read_code, u8 object_id) {
+int modlet_device_id_object_allowed(uint8_t read_code, uint8_t object_id) {
     switch (read_code) {
     case MODLET_DEVID_BASIC:
         return object_id <= MODLET_DEVID_MAJOR_MINOR_REVISION;
@@ -50,14 +50,14 @@ int modlet_device_id_object_allowed(u8 read_code, u8 object_id) {
     }
 }
 
-usize modlet_bit_byte_count(u16 quantity) {
-    return ((usize)quantity + 7u) / 8u;
+size_t modlet_bit_byte_count(uint16_t quantity) {
+    return ((size_t)quantity + 7u) / 8u;
 }
 
-void modlet_clear_padding_bits(u8 *bytes, usize byte_count, u16 quantity) {
-    u16 remainder = (u16)(quantity % 8u);
+void modlet_clear_padding_bits(uint8_t *bytes, size_t byte_count, uint16_t quantity) {
+    uint16_t remainder = (uint16_t)(quantity % 8u);
 
     if (remainder != 0u) {
-        bytes[byte_count - 1u] &= (u8)((1u << remainder) - 1u);
+        bytes[byte_count - 1u] &= (uint8_t)((1u << remainder) - 1u);
     }
 }

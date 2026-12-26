@@ -7,22 +7,22 @@ void tearDown(void) {}
 #define FAKE_CAP 2048u
 
 typedef struct fake {
-    u8 rx[FAKE_CAP];
-    usize rx_len;
-    usize rx_pos;
-    usize read_limit;
+    uint8_t rx[FAKE_CAP];
+    size_t rx_len;
+    size_t rx_pos;
+    size_t read_limit;
     modlet_err_t read_status;
-    u8 tx[FAKE_CAP];
-    usize tx_len;
-    usize write_limit;
+    uint8_t tx[FAKE_CAP];
+    size_t tx_len;
+    size_t write_limit;
     modlet_err_t write_status;
-    u32 now;
+    uint32_t now;
 } fake_t;
 
-static modlet_err_t fake_write(void *ctx, const u8 *data, usize len, usize *written) {
+static modlet_err_t fake_write(void *ctx, const uint8_t *data, size_t len, size_t *written) {
     fake_t *fake = (fake_t *)ctx;
-    usize count = len;
-    usize i;
+    size_t count = len;
+    size_t i;
 
     *written = 0;
     if (fake->write_status != MODLET_OK) {
@@ -42,10 +42,10 @@ static modlet_err_t fake_write(void *ctx, const u8 *data, usize len, usize *writ
     return MODLET_OK;
 }
 
-static modlet_err_t fake_read(void *ctx, u8 *data, usize cap, usize *received) {
+static modlet_err_t fake_read(void *ctx, uint8_t *data, size_t cap, size_t *received) {
     fake_t *fake = (fake_t *)ctx;
-    usize count = fake->rx_len - fake->rx_pos;
-    usize i;
+    size_t count = fake->rx_len - fake->rx_pos;
+    size_t i;
 
     *received = 0;
     if (fake->read_status != MODLET_OK) {
@@ -65,12 +65,12 @@ static modlet_err_t fake_read(void *ctx, u8 *data, usize cap, usize *received) {
     return MODLET_OK;
 }
 
-static u32 fake_clock(void *ctx) {
+static uint32_t fake_clock(void *ctx) {
     return ((fake_t *)ctx)->now;
 }
 
-static void fake_append(fake_t *fake, const u8 *data, usize len) {
-    usize i;
+static void fake_append(fake_t *fake, const uint8_t *data, size_t len) {
+    size_t i;
 
     TEST_ASSERT_TRUE(fake->rx_len + len <= sizeof(fake->rx));
     for (i = 0; i < len; i++) {
@@ -80,7 +80,7 @@ static void fake_append(fake_t *fake, const u8 *data, usize len) {
 }
 
 static void init_client(modlet_client_t *client, fake_t *fake, modlet_client_framing_t framing,
-                        u8 unit, u32 timeout_ms) {
+                        uint8_t unit, uint32_t timeout_ms) {
     modlet_client_config_t config;
 
     config.transport.ctx = fake;
@@ -95,10 +95,10 @@ static void init_client(modlet_client_t *client, fake_t *fake, modlet_client_fra
 }
 
 #if MODLET_ENABLE_TCP
-static usize make_tcp_frame(u16 transaction_id, u8 unit, const u8 *pdu, usize pdu_len, u8 *buf,
-                            usize cap) {
+static size_t make_tcp_frame(uint16_t transaction_id, uint8_t unit, const uint8_t *pdu, size_t pdu_len, uint8_t *buf,
+                            size_t cap) {
     const modlet_pdu_t view = {pdu, pdu_len};
-    usize len = 0;
+    size_t len = 0;
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
                           modlet_tcp_adu_encode(transaction_id, unit, &view, buf, cap, &len));
@@ -106,9 +106,9 @@ static usize make_tcp_frame(u16 transaction_id, u8 unit, const u8 *pdu, usize pd
 }
 #endif
 
-static usize make_rtu_frame(u8 unit, const u8 *pdu, usize pdu_len, u8 *buf, usize cap) {
+static size_t make_rtu_frame(uint8_t unit, const uint8_t *pdu, size_t pdu_len, uint8_t *buf, size_t cap) {
     const modlet_pdu_t view = {pdu, pdu_len};
-    usize len = 0;
+    size_t len = 0;
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_rtu_adu_encode(unit, &view, buf, cap, &len));
     return len;
@@ -116,15 +116,15 @@ static usize make_rtu_frame(u8 unit, const u8 *pdu, usize pdu_len, u8 *buf, usiz
 
 #if MODLET_ENABLE_TCP
 static void test_tcp_success(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x10, 0x00, 0x01};
-    const u8 response_pdu[] = {0x03, 0x02, 0x12, 0x34};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x10, 0x00, 0x01};
+    const uint8_t response_pdu[] = {0x03, 0x02, 0x12, 0x34};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     modlet_pdu_t response;
     modlet_tcp_adu_t decoded;
     fake_t fake = {0};
-    u8 frame[MODLET_MAX_TCP_ADU];
-    usize frame_len;
+    uint8_t frame[MODLET_MAX_TCP_ADU];
+    size_t frame_len;
 
     frame_len =
         make_tcp_frame(0x1234, 0x11, response_pdu, sizeof(response_pdu), frame, sizeof(frame));
@@ -159,9 +159,9 @@ static void test_tcp_success(void) {
 
 #if MODLET_ENABLE_TCP
 static void test_client_instance_isolation(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 first_response_pdu[] = {0x03, 0x02, 0x11, 0x11};
-    const u8 second_response_pdu[] = {0x03, 0x02, 0x22, 0x22};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t first_response_pdu[] = {0x03, 0x02, 0x11, 0x11};
+    const uint8_t second_response_pdu[] = {0x03, 0x02, 0x22, 0x22};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t first_client;
     modlet_client_t second_client;
@@ -169,8 +169,8 @@ static void test_client_instance_isolation(void) {
     modlet_pdu_t second_response;
     fake_t first_fake = {0};
     fake_t second_fake = {0};
-    u8 frame[MODLET_MAX_TCP_ADU];
-    usize frame_len;
+    uint8_t frame[MODLET_MAX_TCP_ADU];
+    size_t frame_len;
 
     frame_len = make_tcp_frame(0x1111, 0x01, first_response_pdu, sizeof(first_response_pdu), frame,
                                sizeof(frame));
@@ -206,15 +206,15 @@ static void test_client_instance_isolation(void) {
 
 #if MODLET_ENABLE_TCP
 static void test_tcp_wrong_transaction_id_is_discarded(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 wrong_pdu[] = {0x03, 0x02, 0xAA, 0xBB};
-    const u8 response_pdu[] = {0x03, 0x02, 0x11, 0x22};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t wrong_pdu[] = {0x03, 0x02, 0xAA, 0xBB};
+    const uint8_t response_pdu[] = {0x03, 0x02, 0x11, 0x22};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     modlet_pdu_t response;
     fake_t fake = {0};
-    u8 frame[MODLET_MAX_TCP_ADU];
-    usize frame_len;
+    uint8_t frame[MODLET_MAX_TCP_ADU];
+    size_t frame_len;
 
     frame_len = make_tcp_frame(0x2222, 0x11, wrong_pdu, sizeof(wrong_pdu), frame, sizeof(frame));
     fake_append(&fake, frame, frame_len);
@@ -236,15 +236,15 @@ static void test_tcp_wrong_transaction_id_is_discarded(void) {
 
 #if MODLET_ENABLE_TCP
 static void test_tcp_framing_error_resets_parser_for_next_transaction(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 bad_pdu[] = {0x03, 0x02, 0xAA, 0xBB};
-    const u8 response_pdu[] = {0x03, 0x02, 0x11, 0x22};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t bad_pdu[] = {0x03, 0x02, 0xAA, 0xBB};
+    const uint8_t response_pdu[] = {0x03, 0x02, 0x11, 0x22};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     modlet_pdu_t response;
     fake_t fake = {0};
-    u8 frame[MODLET_MAX_TCP_ADU];
-    usize frame_len;
+    uint8_t frame[MODLET_MAX_TCP_ADU];
+    size_t frame_len;
 
     /* Append a bad frame with a non-zero protocol ID. */
     frame_len = make_tcp_frame(0x0001, 0x01, bad_pdu, sizeof(bad_pdu), frame, sizeof(frame));
@@ -284,14 +284,14 @@ static void test_tcp_framing_error_resets_parser_for_next_transaction(void) {
 
 #if MODLET_ENABLE_TCP
 static void test_tcp_exception_response(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 exception_pdu[] = {0x83, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t exception_pdu[] = {0x83, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     modlet_pdu_t response;
     fake_t fake = {0};
-    u8 frame[MODLET_MAX_TCP_ADU];
-    usize frame_len;
+    uint8_t frame[MODLET_MAX_TCP_ADU];
+    size_t frame_len;
 
     frame_len =
         make_tcp_frame(0x0007, 0x01, exception_pdu, sizeof(exception_pdu), frame, sizeof(frame));
@@ -309,7 +309,7 @@ static void test_tcp_exception_response(void) {
 
 #if MODLET_ENABLE_TCP
 static void test_tcp_timeout_and_restart(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     modlet_pdu_t response;
@@ -335,7 +335,7 @@ static void test_tcp_timeout_and_restart(void) {
 
 #if MODLET_ENABLE_TCP
 static void test_timeout_covers_sending_and_wraparound(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     fake_t fake = {0};
@@ -357,13 +357,13 @@ static void test_timeout_covers_sending_and_wraparound(void) {
 }
 
 static void test_zero_timeout_disables_deadline(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 response_pdu[] = {0x03, 0x02, 0x12, 0x34};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t response_pdu[] = {0x03, 0x02, 0x12, 0x34};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     fake_t fake = {0};
-    u8 frame[MODLET_MAX_TCP_ADU];
-    usize frame_len;
+    uint8_t frame[MODLET_MAX_TCP_ADU];
+    size_t frame_len;
 
     init_client(&client, &fake, MODLET_CLIENT_TCP, 0x01, 0u);
     TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x0001, &request));
@@ -380,12 +380,12 @@ static void test_zero_timeout_disables_deadline(void) {
 }
 
 static void test_cancel_sending_and_waiting_transactions(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     modlet_pdu_t response;
     fake_t fake = {0};
-    usize sent;
+    size_t sent;
 
     init_client(&client, &fake, MODLET_CLIENT_TCP, 0x01, 100u);
     fake.write_limit = 1u;
@@ -411,15 +411,15 @@ static void test_cancel_sending_and_waiting_transactions(void) {
 
 #if MODLET_ENABLE_TCP
 static void test_tcp_late_response_is_discarded_after_restart(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 late_pdu[] = {0x03, 0x02, 0xAA, 0xBB};
-    const u8 response_pdu[] = {0x03, 0x02, 0x11, 0x22};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t late_pdu[] = {0x03, 0x02, 0xAA, 0xBB};
+    const uint8_t response_pdu[] = {0x03, 0x02, 0x11, 0x22};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     modlet_pdu_t response;
     fake_t fake = {0};
-    u8 frame[MODLET_MAX_TCP_ADU];
-    usize frame_len;
+    uint8_t frame[MODLET_MAX_TCP_ADU];
+    size_t frame_len;
 
     init_client(&client, &fake, MODLET_CLIENT_TCP, 0x01, 10u);
     TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x0001, &request));
@@ -441,14 +441,14 @@ static void test_tcp_late_response_is_discarded_after_restart(void) {
 #endif
 
 static void test_rtu_late_matching_response_can_complete_restart(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 late_pdu[] = {0x03, 0x02, 0xAA, 0xBB};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t late_pdu[] = {0x03, 0x02, 0xAA, 0xBB};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     modlet_pdu_t response;
     fake_t fake = {0};
-    u8 frame[MODLET_MAX_RTU_ADU];
-    usize frame_len;
+    uint8_t frame[MODLET_MAX_RTU_ADU];
+    size_t frame_len;
 
     init_client(&client, &fake, MODLET_CLIENT_RTU, 0x11, 10u);
     TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 0x0001, &request));
@@ -467,13 +467,13 @@ static void test_rtu_late_matching_response_can_complete_restart(void) {
 
 #if MODLET_ENABLE_TCP
 static void test_tcp_bad_protocol_id_fails(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 response_pdu[] = {0x03, 0x02, 0x12, 0x34};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t response_pdu[] = {0x03, 0x02, 0x12, 0x34};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     fake_t fake = {0};
-    u8 frame[MODLET_MAX_TCP_ADU];
-    usize frame_len;
+    uint8_t frame[MODLET_MAX_TCP_ADU];
+    size_t frame_len;
 
     frame_len =
         make_tcp_frame(0x0001, 0x01, response_pdu, sizeof(response_pdu), frame, sizeof(frame));
@@ -491,15 +491,15 @@ static void test_tcp_bad_protocol_id_fails(void) {
 #endif
 
 static void test_rtu_success(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 response_pdu[] = {0x03, 0x02, 0xAB, 0xCD};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t response_pdu[] = {0x03, 0x02, 0xAB, 0xCD};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     modlet_pdu_t response;
     modlet_rtu_adu_t decoded;
     fake_t fake = {0};
-    u8 frame[MODLET_MAX_RTU_ADU];
-    usize frame_len;
+    uint8_t frame[MODLET_MAX_RTU_ADU];
+    size_t frame_len;
 
     frame_len = make_rtu_frame(0x11, response_pdu, sizeof(response_pdu), frame, sizeof(frame));
     fake_append(&fake, frame, frame_len);
@@ -520,16 +520,16 @@ static void test_rtu_success(void) {
 }
 
 static void test_rtu_wrong_unit_is_ignored(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 response_pdu[] = {0x03, 0x02, 0x55, 0x66};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t response_pdu[] = {0x03, 0x02, 0x55, 0x66};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     modlet_pdu_t response;
     fake_t fake = {0};
-    u8 wrong[MODLET_MAX_RTU_ADU];
-    u8 right[MODLET_MAX_RTU_ADU];
-    usize wrong_len;
-    usize right_len;
+    uint8_t wrong[MODLET_MAX_RTU_ADU];
+    uint8_t right[MODLET_MAX_RTU_ADU];
+    size_t wrong_len;
+    size_t right_len;
 
     wrong_len = make_rtu_frame(0x22, response_pdu, sizeof(response_pdu), wrong, sizeof(wrong));
     right_len = make_rtu_frame(0x11, response_pdu, sizeof(response_pdu), right, sizeof(right));
@@ -550,13 +550,13 @@ static void test_rtu_wrong_unit_is_ignored(void) {
 }
 
 static void test_rtu_bad_crc_fails(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 response_pdu[] = {0x03, 0x02, 0xAB, 0xCD};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t response_pdu[] = {0x03, 0x02, 0xAB, 0xCD};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     fake_t fake = {0};
-    u8 frame[MODLET_MAX_RTU_ADU];
-    usize frame_len;
+    uint8_t frame[MODLET_MAX_RTU_ADU];
+    size_t frame_len;
 
     frame_len = make_rtu_frame(0x11, response_pdu, sizeof(response_pdu), frame, sizeof(frame));
     frame[frame_len - 1u] ^= 0xFFu;
@@ -570,17 +570,17 @@ static void test_rtu_bad_crc_fails(void) {
 
 #if MODLET_ENABLE_TCP
 static void test_tcp_wrong_unit_and_function_are_discarded(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 wrong_unit_pdu[] = {0x03, 0x02, 0xAA, 0xBB};
-    const u8 wrong_func_pdu[] = {0x04, 0x02, 0xCC, 0xDD};
-    const u8 wrong_exc_pdu[] = {0x84, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
-    const u8 response_pdu[] = {0x03, 0x02, 0x11, 0x22};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t wrong_unit_pdu[] = {0x03, 0x02, 0xAA, 0xBB};
+    const uint8_t wrong_func_pdu[] = {0x04, 0x02, 0xCC, 0xDD};
+    const uint8_t wrong_exc_pdu[] = {0x84, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    const uint8_t response_pdu[] = {0x03, 0x02, 0x11, 0x22};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     modlet_pdu_t response;
     fake_t fake = {0};
-    u8 frame[MODLET_MAX_TCP_ADU];
-    usize frame_len;
+    uint8_t frame[MODLET_MAX_TCP_ADU];
+    size_t frame_len;
 
     frame_len =
         make_tcp_frame(0x1111, 0x22, wrong_unit_pdu, sizeof(wrong_unit_pdu), frame, sizeof(frame));
@@ -607,15 +607,15 @@ static void test_tcp_wrong_unit_and_function_are_discarded(void) {
 
 #if MODLET_ENABLE_TCP
 static void test_tcp_continuous_non_matching_traffic_hits_read_bound(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 response_pdu[] = {0x03, 0x02, 0x11, 0x22};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t response_pdu[] = {0x03, 0x02, 0x11, 0x22};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     modlet_pdu_t response;
     fake_t fake = {0};
-    u8 frame[MODLET_MAX_TCP_ADU];
-    usize frame_len;
-    usize i;
+    uint8_t frame[MODLET_MAX_TCP_ADU];
+    size_t frame_len;
+    size_t i;
 
     /* Build a valid frame whose transaction ID never matches the client's, so
        every parsed ADU is discarded and poll_tcp keeps reading until the read
@@ -640,17 +640,17 @@ static void test_tcp_continuous_non_matching_traffic_hits_read_bound(void) {
 #endif
 
 static void test_rtu_wrong_function_is_ignored(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 wrong_pdu[] = {0x04, 0x02, 0xAA, 0xBB};
-    const u8 response_pdu[] = {0x03, 0x02, 0x55, 0x66};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t wrong_pdu[] = {0x04, 0x02, 0xAA, 0xBB};
+    const uint8_t response_pdu[] = {0x03, 0x02, 0x55, 0x66};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     modlet_pdu_t response;
     fake_t fake = {0};
-    u8 wrong[MODLET_MAX_RTU_ADU];
-    u8 right[MODLET_MAX_RTU_ADU];
-    usize wrong_len;
-    usize right_len;
+    uint8_t wrong[MODLET_MAX_RTU_ADU];
+    uint8_t right[MODLET_MAX_RTU_ADU];
+    size_t wrong_len;
+    size_t right_len;
 
     wrong_len = make_rtu_frame(0x11, wrong_pdu, sizeof(wrong_pdu), wrong, sizeof(wrong));
     right_len = make_rtu_frame(0x11, response_pdu, sizeof(response_pdu), right, sizeof(right));
@@ -671,7 +671,7 @@ static void test_rtu_wrong_function_is_ignored(void) {
 }
 
 static void test_rtu_broadcast_completes_after_send(void) {
-    const u8 request_pdu[] = {0x06, 0x00, 0x01, 0x12, 0x34};
+    const uint8_t request_pdu[] = {0x06, 0x00, 0x01, 0x12, 0x34};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     modlet_pdu_t response;
@@ -699,7 +699,7 @@ static void test_rtu_broadcast_completes_after_send(void) {
 }
 
 static void test_rtu_broadcast_read_rejected(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_client_t client;
     fake_t fake = {0};
@@ -714,11 +714,11 @@ static void test_rtu_broadcast_read_rejected(void) {
 #if MODLET_ENABLE_TCP && MODLET_ENABLE_RTU
 #if MODLET_ENABLE_CLIENT
 static void test_typed_read_holding_registers_build_and_validate(void) {
-    u8 req_buf[8];
-    usize req_len = 0;
-    u8 resp_pdu[] = {0x03, 0x04, 0x12, 0x34, 0xAB, 0xCD};
+    uint8_t req_buf[8];
+    size_t req_len = 0;
+    uint8_t resp_pdu[] = {0x03, 0x04, 0x12, 0x34, 0xAB, 0xCD};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
-    u16 registers[4];
+    uint16_t registers[4];
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
                           modlet_client_read_holding_registers_build(0x0010u, 2u,
@@ -738,9 +738,9 @@ static void test_typed_read_holding_registers_build_and_validate(void) {
 }
 
 static void test_typed_read_holding_registers_wrong_quantity(void) {
-    u8 resp_pdu[] = {0x03, 0x02, 0x12, 0x34};
+    uint8_t resp_pdu[] = {0x03, 0x02, 0x12, 0x34};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
-    u16 registers[4];
+    uint16_t registers[4];
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
                           modlet_client_read_holding_registers_validate(&response, 3u,
@@ -748,9 +748,9 @@ static void test_typed_read_holding_registers_wrong_quantity(void) {
 }
 
 static void test_typed_read_holding_registers_exception(void) {
-    u8 resp_pdu[] = {0x83, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    uint8_t resp_pdu[] = {0x83, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
-    u16 registers[4];
+    uint16_t registers[4];
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_EXCEPTION,
                           modlet_client_read_holding_registers_validate(&response, 1u,
@@ -758,11 +758,11 @@ static void test_typed_read_holding_registers_exception(void) {
 }
 
 static void test_typed_read_coils_build_and_validate(void) {
-    u8 req_buf[8];
-    usize req_len = 0;
-    u8 resp_pdu[] = {0x01, 0x01, 0x05};
+    uint8_t req_buf[8];
+    size_t req_len = 0;
+    uint8_t resp_pdu[] = {0x01, 0x01, 0x05};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
-    u8 bits[8];
+    uint8_t bits[8];
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
                           modlet_client_read_coils_build(0x0000u, 8u,
@@ -780,9 +780,9 @@ static void test_typed_read_coils_build_and_validate(void) {
 }
 
 static void test_typed_read_coils_wrong_quantity(void) {
-    u8 resp_pdu[] = {0x01, 0x01, 0x05};
+    uint8_t resp_pdu[] = {0x01, 0x01, 0x05};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
-    u8 bits[8];
+    uint8_t bits[8];
 
     /* Response has byte_count=1 (fits up to 8 coils); expecting 16 needs 2 bytes. */
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_MALFORMED,
@@ -790,18 +790,18 @@ static void test_typed_read_coils_wrong_quantity(void) {
 }
 
 static void test_typed_read_coils_exception(void) {
-    u8 resp_pdu[] = {0x81, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    uint8_t resp_pdu[] = {0x81, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
-    u8 bits[8];
+    uint8_t bits[8];
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_EXCEPTION,
                           modlet_client_read_coils_validate(&response, 8u, bits, 8u));
 }
 
 static void test_typed_write_single_register_build_and_validate(void) {
-    u8 req_buf[8];
-    usize req_len = 0;
-    u8 resp_pdu[] = {0x06, 0x00, 0x20, 0x12, 0x34};
+    uint8_t req_buf[8];
+    size_t req_len = 0;
+    uint8_t resp_pdu[] = {0x06, 0x00, 0x20, 0x12, 0x34};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
@@ -819,7 +819,7 @@ static void test_typed_write_single_register_build_and_validate(void) {
 }
 
 static void test_typed_write_single_register_wrong_address(void) {
-    u8 resp_pdu[] = {0x06, 0x00, 0x20, 0x12, 0x34};
+    uint8_t resp_pdu[] = {0x06, 0x00, 0x20, 0x12, 0x34};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
@@ -827,7 +827,7 @@ static void test_typed_write_single_register_wrong_address(void) {
 }
 
 static void test_typed_write_single_register_wrong_value(void) {
-    u8 resp_pdu[] = {0x06, 0x00, 0x20, 0x12, 0x34};
+    uint8_t resp_pdu[] = {0x06, 0x00, 0x20, 0x12, 0x34};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
@@ -835,7 +835,7 @@ static void test_typed_write_single_register_wrong_value(void) {
 }
 
 static void test_typed_write_single_register_exception(void) {
-    u8 resp_pdu[] = {0x86, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    uint8_t resp_pdu[] = {0x86, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_EXCEPTION,
@@ -843,10 +843,10 @@ static void test_typed_write_single_register_exception(void) {
 }
 
 static void test_typed_write_multiple_registers_build_and_validate(void) {
-    static const u16 values[3] = {0x1111u, 0x2222u, 0x3333u};
-    u8 req_buf[MODLET_MAX_PDU];
-    usize req_len = 0;
-    u8 resp_pdu[] = {0x10, 0x00, 0x02, 0x00, 0x03};
+    static const uint16_t values[3] = {0x1111u, 0x2222u, 0x3333u};
+    uint8_t req_buf[MODLET_MAX_PDU];
+    size_t req_len = 0;
+    uint8_t resp_pdu[] = {0x10, 0x00, 0x02, 0x00, 0x03};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
@@ -864,7 +864,7 @@ static void test_typed_write_multiple_registers_build_and_validate(void) {
 }
 
 static void test_typed_write_multiple_registers_wrong_start(void) {
-    u8 resp_pdu[] = {0x10, 0x00, 0x02, 0x00, 0x03};
+    uint8_t resp_pdu[] = {0x10, 0x00, 0x02, 0x00, 0x03};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
@@ -872,7 +872,7 @@ static void test_typed_write_multiple_registers_wrong_start(void) {
 }
 
 static void test_typed_write_multiple_registers_exception(void) {
-    u8 resp_pdu[] = {0x90, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    uint8_t resp_pdu[] = {0x90, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_EXCEPTION,
@@ -880,9 +880,9 @@ static void test_typed_write_multiple_registers_exception(void) {
 }
 
 static void test_typed_mask_write_register_build_and_validate(void) {
-    u8 req_buf[8];
-    usize req_len = 0;
-    u8 resp_pdu[] = {0x16, 0x00, 0x0A, 0xFF, 0x00, 0x00, 0x56};
+    uint8_t req_buf[8];
+    size_t req_len = 0;
+    uint8_t resp_pdu[] = {0x16, 0x00, 0x0A, 0xFF, 0x00, 0x00, 0x56};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
@@ -902,7 +902,7 @@ static void test_typed_mask_write_register_build_and_validate(void) {
 }
 
 static void test_typed_mask_write_register_wrong_and_mask(void) {
-    u8 resp_pdu[] = {0x16, 0x00, 0x0A, 0xFF, 0x00, 0x00, 0x56};
+    uint8_t resp_pdu[] = {0x16, 0x00, 0x0A, 0xFF, 0x00, 0x00, 0x56};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
@@ -910,7 +910,7 @@ static void test_typed_mask_write_register_wrong_and_mask(void) {
 }
 
 static void test_typed_mask_write_register_exception(void) {
-    u8 resp_pdu[] = {0x96, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    uint8_t resp_pdu[] = {0x96, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_EXCEPTION,
@@ -918,12 +918,12 @@ static void test_typed_mask_write_register_exception(void) {
 }
 
 static void test_typed_read_write_registers_build_and_validate(void) {
-    static const u16 values[2] = {0xAAAAu, 0xBBBBu};
-    u8 req_buf[MODLET_MAX_PDU];
-    usize req_len = 0;
-    u8 resp_pdu[] = {0x17, 0x08, 0x11, 0x11, 0x22, 0x22, 0x33, 0x33, 0x44, 0x44};
+    static const uint16_t values[2] = {0xAAAAu, 0xBBBBu};
+    uint8_t req_buf[MODLET_MAX_PDU];
+    size_t req_len = 0;
+    uint8_t resp_pdu[] = {0x17, 0x08, 0x11, 0x11, 0x22, 0x22, 0x33, 0x33, 0x44, 0x44};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
-    u16 registers[4];
+    uint16_t registers[4];
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
                           modlet_client_read_write_registers_build(0x0000u, 4u, 0x0002u, 2u, values,
@@ -946,29 +946,29 @@ static void test_typed_read_write_registers_build_and_validate(void) {
 }
 
 static void test_typed_read_write_registers_wrong_quantity(void) {
-    u8 resp_pdu[] = {0x17, 0x02, 0x11, 0x11};
+    uint8_t resp_pdu[] = {0x17, 0x02, 0x11, 0x11};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
-    u16 registers[4];
+    uint16_t registers[4];
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT,
                           modlet_client_read_write_registers_validate(&response, 4u, registers, 4u));
 }
 
 static void test_typed_read_write_registers_exception(void) {
-    u8 resp_pdu[] = {0x97, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
+    uint8_t resp_pdu[] = {0x97, MODLET_EXC_ILLEGAL_DATA_ADDRESS};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
-    u16 registers[4];
+    uint16_t registers[4];
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_EXCEPTION,
                           modlet_client_read_write_registers_validate(&response, 4u, registers, 4u));
 }
 
 static void test_typed_null_pointer_guards(void) {
-    u8 buf[8];
-    usize len = 0;
-    u8 resp_pdu[] = {0x03, 0x02, 0x12, 0x34};
+    uint8_t buf[8];
+    size_t len = 0;
+    uint8_t resp_pdu[] = {0x03, 0x02, 0x12, 0x34};
     const modlet_pdu_t response = {resp_pdu, sizeof(resp_pdu)};
-    u16 registers[4];
+    uint16_t registers[4];
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
                           modlet_client_read_holding_registers_build(0u, 1u, NULL, 8u, &len));
@@ -1006,7 +1006,7 @@ static void test_client_deadline_ms(void) {
     TEST_ASSERT_EQUAL_INT(0u, modlet_client_deadline_ms(&client, 0u));
 
     /* Start a transaction. */
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_client_start(&client, 1u, &request));
 
@@ -1047,13 +1047,13 @@ static void test_client_zero_timeout_no_deadline(void) {
 #endif
 
 static void test_guards(void) {
-    const u8 request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     modlet_pdu_t response;
     modlet_client_t client;
     modlet_client_config_t config;
     fake_t fake = {0};
-    u8 oversized[MODLET_MAX_PDU + 1u] = {0};
+    uint8_t oversized[MODLET_MAX_PDU + 1u] = {0};
 
     config.transport.ctx = &fake;
     config.transport.write = fake_write;

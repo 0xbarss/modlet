@@ -21,12 +21,12 @@ static void sleep_ms(long ms) {
     nanosleep(&ts, NULL);
 }
 
-static usize read_until(modlet_transport_t *transport, u8 *buf, usize want) {
-    usize total = 0;
+static size_t read_until(modlet_transport_t *transport, uint8_t *buf, size_t want) {
+    size_t total = 0;
     int attempt;
 
     for (attempt = 0; attempt < 200 && total < want; attempt++) {
-        usize received = 0;
+        size_t received = 0;
 
         TEST_ASSERT_EQUAL_INT(
             MODLET_OK, transport->read(transport->ctx, buf + total, want - total, &received));
@@ -38,12 +38,12 @@ static usize read_until(modlet_transport_t *transport, u8 *buf, usize want) {
     return total;
 }
 
-static usize write_all(modlet_transport_t *transport, const u8 *data, usize len) {
-    usize total = 0;
+static size_t write_all(modlet_transport_t *transport, const uint8_t *data, size_t len) {
+    size_t total = 0;
     int attempt;
 
     for (attempt = 0; attempt < 200 && total < len; attempt++) {
-        usize written = 0;
+        size_t written = 0;
 
         TEST_ASSERT_EQUAL_INT(
             MODLET_OK, transport->write(transport->ctx, data + total, len - total, &written));
@@ -56,10 +56,10 @@ static usize write_all(modlet_transport_t *transport, const u8 *data, usize len)
 }
 
 static void test_clock_is_monotonic(void) {
-    u32 first = modlet_posix_clock(NULL);
-    u32 second = modlet_posix_clock(NULL);
+    uint32_t first = modlet_posix_clock(NULL);
+    uint32_t second = modlet_posix_clock(NULL);
 
-    TEST_ASSERT_TRUE((u32)(second - first) < 1000u);
+    TEST_ASSERT_TRUE((uint32_t)(second - first) < 1000u);
 }
 
 static void test_tcp_transport(void) {
@@ -68,10 +68,10 @@ static void test_tcp_transport(void) {
     modlet_posix_socket_t client = {0};
     modlet_transport_t server_transport;
     modlet_transport_t client_transport;
-    const u8 request[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 response[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x05, 0x01, 0x03, 0x02, 0x12, 0x34};
-    u8 buffer[32];
-    u16 port = 0;
+    const uint8_t request[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t response[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x05, 0x01, 0x03, 0x02, 0x12, 0x34};
+    uint8_t buffer[32];
+    uint16_t port = 0;
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
     TEST_ASSERT_TRUE(port != 0u);
@@ -105,17 +105,17 @@ static void test_tcp_client_transaction(void) {
     modlet_transport_t server_transport;
     modlet_client_config_t config;
     modlet_client_t client;
-    const u8 request_pdu[] = {0x03, 0x00, 0x10, 0x00, 0x01};
-    const u8 response_pdu[] = {0x03, 0x02, 0x12, 0x34};
+    const uint8_t request_pdu[] = {0x03, 0x00, 0x10, 0x00, 0x01};
+    const uint8_t response_pdu[] = {0x03, 0x02, 0x12, 0x34};
     const modlet_pdu_t request = {request_pdu, sizeof(request_pdu)};
     const modlet_pdu_t response_view = {response_pdu, sizeof(response_pdu)};
     modlet_pdu_t response;
     modlet_tcp_adu_t request_adu;
-    u8 request_frame[MODLET_MAX_TCP_ADU];
-    u8 response_frame[MODLET_MAX_TCP_ADU];
-    usize request_len;
-    usize response_len;
-    u16 port = 0;
+    uint8_t request_frame[MODLET_MAX_TCP_ADU];
+    uint8_t response_frame[MODLET_MAX_TCP_ADU];
+    size_t request_len;
+    size_t response_len;
+    uint16_t port = 0;
     int attempt;
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
@@ -167,14 +167,14 @@ static void test_tcp_client_transaction(void) {
 static void test_serial_transport(void) {
     modlet_posix_serial_t serial = {0};
     modlet_transport_t transport;
-    const u8 incoming[] = {0x11, 0x03, 0x02, 0xAB, 0xCD, 0x00, 0x00};
-    u8 buffer[32];
+    const uint8_t incoming[] = {0x11, 0x03, 0x02, 0xAB, 0xCD, 0x00, 0x00};
+    uint8_t buffer[32];
     char *slave_path;
     int master;
     int flags;
     int attempt;
-    usize received;
-    usize total;
+    size_t received;
+    size_t total;
 
     master = posix_openpt(O_RDWR | O_NOCTTY);
     TEST_ASSERT_TRUE(master >= 0);
@@ -217,7 +217,7 @@ static void test_serial_transport(void) {
         ssize_t count = read(master, buffer + total, sizeof(incoming) - total);
 
         if (count > 0) {
-            total += (usize)count;
+            total += (size_t)count;
         } else {
             sleep_ms(1);
         }
@@ -232,17 +232,17 @@ static void test_serial_transport(void) {
 static void test_serial_oversized_frame_is_discarded(void) {
     modlet_posix_serial_t serial = {0};
     modlet_transport_t transport;
-    u8 oversized[300];
-    const u8 valid[] = {0x11, 0x03, 0x02, 0x12, 0x34, 0x00, 0x00};
-    u8 buffer[MODLET_MAX_RTU_ADU];
+    uint8_t oversized[300];
+    const uint8_t valid[] = {0x11, 0x03, 0x02, 0x12, 0x34, 0x00, 0x00};
+    uint8_t buffer[MODLET_MAX_RTU_ADU];
     char *slave_path;
     int master;
     int flags;
-    usize received;
-    usize i;
+    size_t received;
+    size_t i;
 
     for (i = 0; i < sizeof(oversized); i++) {
-        oversized[i] = (u8)(i & 0xFFu);
+        oversized[i] = (uint8_t)(i & 0xFFu);
     }
 
     master = posix_openpt(O_RDWR | O_NOCTTY);
@@ -367,7 +367,7 @@ static void test_serial_parity_and_stop_bits_config(void) {
 static void test_guards(void) {
     modlet_posix_serial_t serial = {0};
     modlet_posix_socket_t socket = {0};
-    u16 port = 0;
+    uint16_t port = 0;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
                           modlet_posix_tcp_listen(NULL, "127.0.0.1", 0u, &port));
@@ -425,8 +425,8 @@ static void test_serial_rs485_manual_direction_toggle(void) {
     int master;
     int rts_enable = -1;
     modlet_transport_t transport;
-    u8 buf[] = {0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
-    usize written = 0;
+    uint8_t buf[] = {0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    size_t written = 0;
 
     master = posix_openpt(O_RDWR | O_NOCTTY);
     TEST_ASSERT_TRUE(master >= 0);
@@ -516,10 +516,10 @@ static void test_posix_socket_fd(void) {
     modlet_posix_socket_t connection = {0};
     modlet_transport_t server_transport;
     modlet_transport_t client_transport;
-    const u8 request[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
-    u8 buffer[32];
-    u16 port = 0;
-    usize total;
+    const uint8_t request[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    uint8_t buffer[32];
+    uint16_t port = 0;
+    size_t total;
 
     TEST_ASSERT_EQUAL_INT(-1, modlet_posix_socket_fd(NULL));
 
@@ -566,7 +566,7 @@ static void test_tcp_connect_timeout(void) {
 static void test_tcp_connect_success_with_timeout(void) {
     modlet_posix_socket_t listener = {0};
     modlet_posix_socket_t client = {0};
-    u16 port = 0;
+    uint16_t port = 0;
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
                           modlet_posix_tcp_listen(&listener, "127.0.0.1", 0u, &port));
@@ -583,7 +583,7 @@ static void test_tcp_connect_success_with_timeout(void) {
 static void test_tcp_connect_default_timeout_still_works(void) {
     modlet_posix_socket_t listener = {0};
     modlet_posix_socket_t client = {0};
-    u16 port = 0;
+    uint16_t port = 0;
 
     /* Zero connect_timeout_ms means blocking connect (existing behavior). */
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
@@ -600,7 +600,7 @@ static void test_tcp_connect_default_timeout_still_works(void) {
 static void test_tcp_connect_hostname(void) {
     modlet_posix_socket_t listener = {0};
     modlet_posix_socket_t client = {0};
-    u16 port = 0;
+    uint16_t port = 0;
 
     /* Connect using the hostname "localhost" instead of a numeric address. */
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
@@ -628,7 +628,7 @@ static void test_tcp_connect_hostname_failure(void) {
 static void test_tcp_listen_ipv6(void) {
     modlet_posix_socket_t listener = {0};
     modlet_posix_socket_t connection = {0};
-    u16 port = 0;
+    uint16_t port = 0;
 
     /* Request IPv6-only listening. */
     listener.address_family = AF_INET6;
@@ -646,7 +646,7 @@ static void test_tcp_listen_ipv6(void) {
 static void test_tcp_connect_ipv6_loopback(void) {
     modlet_posix_socket_t listener = {0};
     modlet_posix_socket_t client = {0};
-    u16 port = 0;
+    uint16_t port = 0;
 
     /* Dual-stack listen (AF_UNSPEC default) on IPv6 loopback. */
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
@@ -663,7 +663,7 @@ static void test_tcp_connect_ipv6_loopback(void) {
 static void test_tcp_connect_ipv4_still_works(void) {
     modlet_posix_socket_t listener = {0};
     modlet_posix_socket_t client = {0};
-    u16 port = 0;
+    uint16_t port = 0;
 
     /* Explicit IPv4-only listen. */
     listener.address_family = AF_INET;

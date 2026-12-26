@@ -17,12 +17,12 @@ static modlet_err_t drain(modlet_tcp_parser_t *parser) {
     return err;
 }
 
-static void pump(modlet_tcp_parser_t *parser, const uint8_t *data, usize size, usize chunk) {
-    usize offset = 0;
+static void pump(modlet_tcp_parser_t *parser, const uint8_t *data, size_t size, size_t chunk) {
+    size_t offset = 0;
 
     while (offset < size) {
-        usize len = size - offset;
-        usize consumed = 0;
+        size_t len = size - offset;
+        size_t consumed = 0;
         modlet_err_t err;
 
         if (len > chunk) {
@@ -53,16 +53,16 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     }
 
     modlet_tcp_parser_init(&parser);
-    pump(&parser, data, (usize)size, (usize)size);
+    pump(&parser, data, (size_t)size, (size_t)size);
 
     modlet_tcp_parser_init(&parser);
-    pump(&parser, data, (usize)size, 1u);
+    pump(&parser, data, (size_t)size, 1u);
 
     modlet_tcp_parser_init(&parser);
-    pump(&parser, data, (usize)size, 7u);
+    pump(&parser, data, (size_t)size, 7u);
 
     if (size <= MODLET_MAX_TCP_ADU) {
-        (void)modlet_tcp_adu_decode(data, (usize)size, &adu);
+        (void)modlet_tcp_adu_decode(data, (size_t)size, &adu);
     }
     return 0;
 }

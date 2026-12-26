@@ -13,33 +13,33 @@
    MODLET_ERR_NULL_POINTER for a null source. */
 
 typedef struct modlet_reader {
-    const u8 *data;
-    usize len;
-    usize pos;
+    const uint8_t *data;
+    size_t len;
+    size_t pos;
     modlet_err_t err;
 } modlet_reader_t;
 
 typedef struct modlet_writer {
-    u8 *data;
-    usize cap;
-    usize pos;
+    uint8_t *data;
+    size_t cap;
+    size_t pos;
     modlet_err_t err;
 } modlet_writer_t;
 
-void modlet_reader_init(modlet_reader_t *r, const u8 *data, usize len);
+void modlet_reader_init(modlet_reader_t *r, const uint8_t *data, size_t len);
 modlet_err_t modlet_reader_status(const modlet_reader_t *r);
-usize modlet_reader_remaining(const modlet_reader_t *r);
+size_t modlet_reader_remaining(const modlet_reader_t *r);
 void modlet_reader_fail(modlet_reader_t *r, modlet_err_t err);
-u8 modlet_reader_get_u8(modlet_reader_t *r);
-u16 modlet_reader_get_u16(modlet_reader_t *r);
-const u8 *modlet_reader_take(modlet_reader_t *r, usize n);
+uint8_t modlet_reader_get_u8(modlet_reader_t *r);
+uint16_t modlet_reader_get_u16(modlet_reader_t *r);
+const uint8_t *modlet_reader_take(modlet_reader_t *r, size_t n);
 
-void modlet_writer_init(modlet_writer_t *w, u8 *data, usize cap);
+void modlet_writer_init(modlet_writer_t *w, uint8_t *data, size_t cap);
 modlet_err_t modlet_writer_status(const modlet_writer_t *w);
-usize modlet_writer_size(const modlet_writer_t *w);
+size_t modlet_writer_size(const modlet_writer_t *w);
 void modlet_writer_fail(modlet_writer_t *w, modlet_err_t err);
-void modlet_writer_put_u8(modlet_writer_t *w, u8 value);
-void modlet_writer_put_u16(modlet_writer_t *w, u16 value);
-void modlet_writer_put(modlet_writer_t *w, const u8 *data, usize n);
+void modlet_writer_put_u8(modlet_writer_t *w, uint8_t value);
+void modlet_writer_put_u16(modlet_writer_t *w, uint16_t value);
+void modlet_writer_put(modlet_writer_t *w, const uint8_t *data, size_t n);
 
 #endif /* MODLET_CURSOR_H */

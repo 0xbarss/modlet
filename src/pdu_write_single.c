@@ -3,19 +3,19 @@
 #include "cursor.h"
 #include "modlet/modlet.h"
 
-static int is_write_single_function(u8 function) {
+static int is_write_single_function(uint8_t function) {
     return function == MODLET_FC_WRITE_SINGLE_COIL || function == MODLET_FC_WRITE_SINGLE_REGISTER;
 }
 
-static int is_valid_value(u8 function, u16 value) {
+static int is_valid_value(uint8_t function, uint16_t value) {
     if (function == MODLET_FC_WRITE_SINGLE_REGISTER) {
         return 1;
     }
     return value == MODLET_COIL_OFF || value == MODLET_COIL_ON;
 }
 
-static modlet_err_t encode_fields(u8 function, u16 address, u16 value, u8 *buf, usize cap,
-                                  usize *len) {
+static modlet_err_t encode_fields(uint8_t function, uint16_t address, uint16_t value, uint8_t *buf, size_t cap,
+                                  size_t *len) {
     modlet_writer_t writer;
 
     if (buf == NULL || len == NULL) {
@@ -43,12 +43,12 @@ static modlet_err_t encode_fields(u8 function, u16 address, u16 value, u8 *buf, 
     return MODLET_OK;
 }
 
-static modlet_err_t decode_fields(const u8 *buf, usize len, u8 *function, u16 *address,
-                                  u16 *value) {
+static modlet_err_t decode_fields(const uint8_t *buf, size_t len, uint8_t *function, uint16_t *address,
+                                  uint16_t *value) {
     modlet_reader_t reader;
-    u8 decoded_function;
-    u16 decoded_address;
-    u16 decoded_value;
+    uint8_t decoded_function;
+    uint16_t decoded_address;
+    uint16_t decoded_value;
 
     modlet_reader_init(&reader, buf, len);
     decoded_function = modlet_reader_get_u8(&reader);
@@ -74,14 +74,14 @@ static modlet_err_t decode_fields(const u8 *buf, usize len, u8 *function, u16 *a
 }
 
 modlet_err_t modlet_write_single_request_encode(const modlet_write_single_request_t *request,
-                                                u8 *buf, usize cap, usize *len) {
+                                                uint8_t *buf, size_t cap, size_t *len) {
     if (request == NULL) {
         return MODLET_ERR_NULL_POINTER;
     }
     return encode_fields(request->function, request->address, request->value, buf, cap, len);
 }
 
-modlet_err_t modlet_write_single_request_decode(const u8 *buf, usize len,
+modlet_err_t modlet_write_single_request_decode(const uint8_t *buf, size_t len,
                                                 modlet_write_single_request_t *request) {
     if (request == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -90,14 +90,14 @@ modlet_err_t modlet_write_single_request_decode(const u8 *buf, usize len,
 }
 
 modlet_err_t modlet_write_single_response_encode(const modlet_write_single_response_t *response,
-                                                 u8 *buf, usize cap, usize *len) {
+                                                 uint8_t *buf, size_t cap, size_t *len) {
     if (response == NULL) {
         return MODLET_ERR_NULL_POINTER;
     }
     return encode_fields(response->function, response->address, response->value, buf, cap, len);
 }
 
-modlet_err_t modlet_write_single_response_decode(const u8 *buf, usize len,
+modlet_err_t modlet_write_single_response_decode(const uint8_t *buf, size_t len,
                                                  modlet_write_single_response_t *response) {
     if (response == NULL) {
         return MODLET_ERR_NULL_POINTER;

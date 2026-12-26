@@ -41,14 +41,14 @@
 #endif
 
 #if defined(__unix__) && (MODLET_ENABLE_CLIENT || (MODLET_ENABLE_SERVER && (MODLET_ENABLE_RTU || MODLET_ENABLE_TCP)))
-u32 modlet_posix_clock(void *ctx) {
+uint32_t modlet_posix_clock(void *ctx) {
     struct timespec ts;
 
     (void)ctx;
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
         return 0u;
     }
-    return (u32)((unsigned long)ts.tv_sec * 1000u) + (u32)((unsigned long)ts.tv_nsec / 1000000u);
+    return (uint32_t)((unsigned long)ts.tv_sec * 1000u) + (uint32_t)((unsigned long)ts.tv_nsec / 1000000u);
 }
 #endif
 
@@ -56,13 +56,13 @@ u32 modlet_posix_clock(void *ctx) {
 /* 3.5 characters at 11 bits per character, rounded up. */
 #define MODLET_POSIX_RTU_BITS 38500u
 
-static u32 rtu_gap_ms(u32 baud) {
-    u32 gap = (MODLET_POSIX_RTU_BITS + baud - 1u) / baud;
+static uint32_t rtu_gap_ms(uint32_t baud) {
+    uint32_t gap = (MODLET_POSIX_RTU_BITS + baud - 1u) / baud;
 
     return gap < 2u ? 2u : gap;
 }
 
-static speed_t serial_speed(u32 baud, int *valid) {
+static speed_t serial_speed(uint32_t baud, int *valid) {
     *valid = 1;
     switch (baud) {
     case 1200u:
@@ -101,7 +101,7 @@ modlet_err_t modlet_posix_serial_open(modlet_posix_serial_t *port, const char *p
     speed_t speed;
     int valid;
     int fd;
-    u32 baud;
+    uint32_t baud;
     modlet_serial_parity_t parity;
     modlet_serial_stop_bits_t stop_bits;
 
@@ -206,7 +206,7 @@ void modlet_posix_serial_close(modlet_posix_serial_t *port) {
     port->len = 0;
 }
 
-static modlet_err_t serial_write(void *ctx, const u8 *data, usize len, usize *written) {
+static modlet_err_t serial_write(void *ctx, const uint8_t *data, size_t len, size_t *written) {
     modlet_posix_serial_t *port = (modlet_posix_serial_t *)ctx;
     ssize_t count;
 
@@ -239,7 +239,7 @@ static modlet_err_t serial_write(void *ctx, const u8 *data, usize len, usize *wr
         }
         return MODLET_ERR_TRANSPORT;
     }
-    *written = (usize)count;
+    *written = (size_t)count;
 
     /* Wait for all bits to be transmitted before returning to receive mode. */
     if (tcdrain(port->fd) != 0) {
@@ -256,8 +256,8 @@ static modlet_err_t serial_write(void *ctx, const u8 *data, usize len, usize *wr
     return MODLET_OK;
 }
 
-static modlet_err_t drain_serial(modlet_posix_serial_t *port, u32 now) {
-    u8 discard[MODLET_MAX_RTU_ADU];
+static modlet_err_t drain_serial(modlet_posix_serial_t *port, uint32_t now) {
+    uint8_t discard[MODLET_MAX_RTU_ADU];
     ssize_t count;
 
     for (;;) {
@@ -278,10 +278,10 @@ static modlet_err_t drain_serial(modlet_posix_serial_t *port, u32 now) {
     }
 }
 
-static modlet_err_t serial_read(void *ctx, u8 *data, usize cap, usize *received) {
+static modlet_err_t serial_read(void *ctx, uint8_t *data, size_t cap, size_t *received) {
     modlet_posix_serial_t *port = (modlet_posix_serial_t *)ctx;
-    u32 now;
-    usize space;
+    uint32_t now;
+    size_t space;
     ssize_t count;
 
     if (port == NULL || data == NULL || received == NULL) {
@@ -294,11 +294,11 @@ static modlet_err_t serial_read(void *ctx, u8 *data, usize cap, usize *received)
 
     now = modlet_posix_clock(NULL);
     if (port->overflow) {
-        if ((u32)(now - port->last_ms) >= port->gap_ms) {
+        if ((uint32_t)(now - port->last_ms) >= port->gap_ms) {
             port->overflow = 0;
             port->len = 0;
         }
-    } else if (port->len > 0u && (u32)(now - port->last_ms) >= port->gap_ms) {
+    } else if (port->len > 0u && (uint32_t)(now - port->last_ms) >= port->gap_ms) {
         if (port->len > cap) {
             return MODLET_ERR_BUFFER_TOO_SMALL;
         }
@@ -315,7 +315,7 @@ static modlet_err_t serial_read(void *ctx, u8 *data, usize cap, usize *received)
             return status;
         }
         now = modlet_posix_clock(NULL);
-        if ((u32)(now - port->last_ms) >= port->gap_ms) {
+        if ((uint32_t)(now - port->last_ms) >= port->gap_ms) {
             port->overflow = 0;
             port->len = 0;
         }
@@ -330,13 +330,13 @@ static modlet_err_t serial_read(void *ctx, u8 *data, usize cap, usize *received)
                 return MODLET_ERR_TRANSPORT;
             }
         } else if (count > 0) {
-            port->len += (usize)count;
+            port->len += (size_t)count;
             port->last_ms = now;
         }
     }
 
     if (port->len == sizeof(port->buffer)) {
-        u8 extra;
+        uint8_t extra;
 
         count = read(port->fd, &extra, 1u);
         if (count < 0) {
@@ -352,7 +352,7 @@ static modlet_err_t serial_read(void *ctx, u8 *data, usize cap, usize *received)
     }
 
     now = modlet_posix_clock(NULL);
-    if (port->len > 0u && (u32)(now - port->last_ms) >= port->gap_ms) {
+    if (port->len > 0u && (uint32_t)(now - port->last_ms) >= port->gap_ms) {
         if (port->len > cap) {
             return MODLET_ERR_BUFFER_TOO_SMALL;
         }
@@ -402,8 +402,8 @@ static modlet_err_t set_tcp_nodelay(int fd) {
     return MODLET_OK;
 }
 
-modlet_err_t modlet_posix_tcp_listen(modlet_posix_socket_t *listener, const char *host, u16 port,
-                                     u16 *bound_port) {
+modlet_err_t modlet_posix_tcp_listen(modlet_posix_socket_t *listener, const char *host, uint16_t port,
+                                     uint16_t *bound_port) {
     struct addrinfo hints;
     struct addrinfo *res = NULL;
     struct addrinfo *rp;
@@ -514,7 +514,7 @@ modlet_err_t modlet_posix_tcp_accept(modlet_posix_socket_t *listener,
 }
 
 modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *connection, const char *host,
-                                      u16 port) {
+                                      uint16_t port) {
     struct addrinfo hints;
     struct addrinfo *res = NULL;
     struct addrinfo *rp;
@@ -565,8 +565,8 @@ modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *connection, const c
             if (result != 0) {
                 /* Connection in progress; wait for it to complete. */
                 struct pollfd pfd;
-                u32 deadline;
-                u32 now;
+                uint32_t deadline;
+                uint32_t now;
                 int err;
                 socklen_t errlen = sizeof(err);
 
@@ -578,7 +578,7 @@ modlet_err_t modlet_posix_tcp_connect(modlet_posix_socket_t *connection, const c
 
                 for (;;) {
                     now = modlet_posix_clock(NULL);
-                    if ((u32)(deadline - now) == 0u) {
+                    if ((uint32_t)(deadline - now) == 0u) {
                         close(fd);
                         fd = -1;
                         break;
@@ -665,7 +665,7 @@ void modlet_posix_socket_close(modlet_posix_socket_t *socket) {
     socket->open = 0;
 }
 
-static modlet_err_t socket_write(void *ctx, const u8 *data, usize len, usize *written) {
+static modlet_err_t socket_write(void *ctx, const uint8_t *data, size_t len, size_t *written) {
     modlet_posix_socket_t *socket = (modlet_posix_socket_t *)ctx;
     ssize_t count;
 
@@ -691,11 +691,11 @@ static modlet_err_t socket_write(void *ctx, const u8 *data, usize len, usize *wr
         }
         return MODLET_ERR_TRANSPORT;
     }
-    *written = (usize)count;
+    *written = (size_t)count;
     return MODLET_OK;
 }
 
-static modlet_err_t socket_read(void *ctx, u8 *data, usize cap, usize *received) {
+static modlet_err_t socket_read(void *ctx, uint8_t *data, size_t cap, size_t *received) {
     modlet_posix_socket_t *socket = (modlet_posix_socket_t *)ctx;
     ssize_t count;
 
@@ -720,7 +720,7 @@ static modlet_err_t socket_read(void *ctx, u8 *data, usize cap, usize *received)
     if (count == 0) {
         return MODLET_ERR_TRANSPORT;
     }
-    *received = (usize)count;
+    *received = (size_t)count;
     return MODLET_OK;
 }
 

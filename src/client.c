@@ -38,22 +38,22 @@ static modlet_err_t complete(modlet_client_t *client, const modlet_pdu_t *pdu) {
     return MODLET_OK;
 }
 
-static int response_matches_function(u8 expected, const modlet_pdu_t *pdu) {
-    u8 actual;
+static int response_matches_function(uint8_t expected, const modlet_pdu_t *pdu) {
+    uint8_t actual;
 
     if (pdu->len == 0u) {
         return 0;
     }
     actual = pdu->data[0];
-    return actual == expected || actual == (u8)(expected | MODLET_EXCEPTION_FLAG);
+    return actual == expected || actual == (uint8_t)(expected | MODLET_EXCEPTION_FLAG);
 }
 
 #if MODLET_ENABLE_TCP
 static modlet_err_t poll_tcp(modlet_client_t *client) {
-    usize received;
-    usize free;
-    usize i;
-    usize bytes_read;        /* total bytes read in this poll_tcp invocation */
+    size_t received;
+    size_t free;
+    size_t i;
+    size_t bytes_read;        /* total bytes read in this poll_tcp invocation */
     modlet_tcp_adu_t adu;
     modlet_err_t status;
 
@@ -63,7 +63,7 @@ static modlet_err_t poll_tcp(modlet_client_t *client) {
         /* Compact unconsumed bytes to the front of the parser buffer so the
            next read can use the full contiguous space at the end. */
         if (client->rx.tcp.start > 0u) {
-            usize remaining = client->rx.tcp.end - client->rx.tcp.start;
+            size_t remaining = client->rx.tcp.end - client->rx.tcp.start;
 
             for (i = 0; i < remaining; i++) {
                 client->rx.tcp.buffer[i] = client->rx.tcp.buffer[client->rx.tcp.start + i];
@@ -128,7 +128,7 @@ static modlet_err_t poll_tcp(modlet_client_t *client) {
 #endif
 
 #if MODLET_ENABLE_RTU
-static int rtu_function_is_broadcast_write(u8 function) {
+static int rtu_function_is_broadcast_write(uint8_t function) {
     switch (function) {
         case MODLET_FC_WRITE_SINGLE_COIL:          /* 0x05 */
         case MODLET_FC_WRITE_SINGLE_REGISTER:      /* 0x06 */
@@ -145,8 +145,8 @@ static int rtu_function_is_broadcast_write(u8 function) {
 
 static modlet_err_t poll_rtu(modlet_client_t *client) {
     modlet_rtu_adu_t adu;
-    usize available = CLIENT_RTU_RX_SIZE(client) - client->rx_len;
-    usize received = 0;
+    size_t available = CLIENT_RTU_RX_SIZE(client) - client->rx_len;
+    size_t received = 0;
     modlet_err_t status;
 
     if (available == 0u) {
@@ -231,7 +231,7 @@ modlet_err_t modlet_client_init(modlet_client_t *client, const modlet_client_con
     return MODLET_OK;
 }
 
-modlet_err_t modlet_client_start(modlet_client_t *client, u16 transaction_id,
+modlet_err_t modlet_client_start(modlet_client_t *client, uint16_t transaction_id,
                                  const modlet_pdu_t *request) {
     modlet_err_t status;
 
@@ -318,8 +318,8 @@ modlet_err_t modlet_client_cancel(modlet_client_t *client) {
 }
 
 modlet_err_t modlet_client_poll(modlet_client_t *client) {
-    usize written;
-    usize remaining;
+    size_t written;
+    size_t remaining;
     modlet_err_t status;
 
     if (client == NULL) {
@@ -330,8 +330,8 @@ modlet_err_t modlet_client_poll(modlet_client_t *client) {
     }
 
     if (client->timeout_ms != 0u) {
-        u32 now = client->clock(client->clock_ctx);
-        if ((u32)(now - client->started_ms) >= client->timeout_ms) {
+        uint32_t now = client->clock(client->clock_ctx);
+        if ((uint32_t)(now - client->started_ms) >= client->timeout_ms) {
             return fail(client, MODLET_ERR_TIMEOUT);
         }
     }
@@ -393,23 +393,23 @@ modlet_err_t modlet_client_response(const modlet_client_t *client, modlet_pdu_t 
     return MODLET_OK;
 }
 
-u32 modlet_client_deadline_ms(const modlet_client_t *client, u32 now) {
+uint32_t modlet_client_deadline_ms(const modlet_client_t *client, uint32_t now) {
     if (client == NULL || client->timeout_ms == 0u ||
         client->state == MODLET_CLIENT_IDLE) {
         return 0u;
     }
-    if ((u32)(now - client->started_ms) >= client->timeout_ms) {
+    if ((uint32_t)(now - client->started_ms) >= client->timeout_ms) {
         return 0u;
     }
-    return client->timeout_ms - (u32)(now - client->started_ms);
+    return client->timeout_ms - (uint32_t)(now - client->started_ms);
 }
 
 #if MODLET_ENABLE_CLIENT
 /* --- Typed client request helpers -------------------------------------- */
 
 /* FC 03: Read Holding Registers */
-modlet_err_t modlet_client_read_holding_registers_build(u16 start, u16 quantity,
-                                                        u8 *buf, usize cap, usize *len) {
+modlet_err_t modlet_client_read_holding_registers_build(uint16_t start, uint16_t quantity,
+                                                        uint8_t *buf, size_t cap, size_t *len) {
     modlet_read_registers_request_t request = {MODLET_FC_READ_HOLDING_REGISTERS, start, quantity};
 
     if (buf == NULL || len == NULL) {
@@ -419,8 +419,8 @@ modlet_err_t modlet_client_read_holding_registers_build(u16 start, u16 quantity,
 }
 
 modlet_err_t modlet_client_read_holding_registers_validate(
-    const modlet_pdu_t *response, u16 expected_quantity,
-    u16 *registers, usize cap) {
+    const modlet_pdu_t *response, uint16_t expected_quantity,
+    uint16_t *registers, size_t cap) {
     modlet_read_registers_response_t decoded;
 
     if (response == NULL || registers == NULL) {
@@ -446,8 +446,8 @@ modlet_err_t modlet_client_read_holding_registers_validate(
 }
 
 /* FC 04: Read Input Registers */
-modlet_err_t modlet_client_read_input_registers_build(u16 start, u16 quantity,
-                                                      u8 *buf, usize cap, usize *len) {
+modlet_err_t modlet_client_read_input_registers_build(uint16_t start, uint16_t quantity,
+                                                      uint8_t *buf, size_t cap, size_t *len) {
     modlet_read_registers_request_t request = {MODLET_FC_READ_INPUT_REGISTERS, start, quantity};
 
     if (buf == NULL || len == NULL) {
@@ -457,8 +457,8 @@ modlet_err_t modlet_client_read_input_registers_build(u16 start, u16 quantity,
 }
 
 modlet_err_t modlet_client_read_input_registers_validate(
-    const modlet_pdu_t *response, u16 expected_quantity,
-    u16 *registers, usize cap) {
+    const modlet_pdu_t *response, uint16_t expected_quantity,
+    uint16_t *registers, size_t cap) {
     modlet_read_registers_response_t decoded;
 
     if (response == NULL || registers == NULL) {
@@ -484,8 +484,8 @@ modlet_err_t modlet_client_read_input_registers_validate(
 }
 
 /* FC 01: Read Coils */
-modlet_err_t modlet_client_read_coils_build(u16 start, u16 quantity,
-                                            u8 *buf, usize cap, usize *len) {
+modlet_err_t modlet_client_read_coils_build(uint16_t start, uint16_t quantity,
+                                            uint8_t *buf, size_t cap, size_t *len) {
     modlet_read_bits_request_t request = {MODLET_FC_READ_COILS, start, quantity};
 
     if (buf == NULL || len == NULL) {
@@ -495,8 +495,8 @@ modlet_err_t modlet_client_read_coils_build(u16 start, u16 quantity,
 }
 
 modlet_err_t modlet_client_read_coils_validate(const modlet_pdu_t *response,
-                                                u16 expected_quantity,
-                                                u8 *bits, usize cap) {
+                                                uint16_t expected_quantity,
+                                                uint8_t *bits, size_t cap) {
     modlet_read_bits_response_t decoded;
 
     if (response == NULL || bits == NULL) {
@@ -522,8 +522,8 @@ modlet_err_t modlet_client_read_coils_validate(const modlet_pdu_t *response,
 }
 
 /* FC 02: Read Discrete Inputs */
-modlet_err_t modlet_client_read_discrete_inputs_build(u16 start, u16 quantity,
-                                                       u8 *buf, usize cap, usize *len) {
+modlet_err_t modlet_client_read_discrete_inputs_build(uint16_t start, uint16_t quantity,
+                                                       uint8_t *buf, size_t cap, size_t *len) {
     modlet_read_bits_request_t request = {MODLET_FC_READ_DISCRETE_INPUTS, start, quantity};
 
     if (buf == NULL || len == NULL) {
@@ -533,8 +533,8 @@ modlet_err_t modlet_client_read_discrete_inputs_build(u16 start, u16 quantity,
 }
 
 modlet_err_t modlet_client_read_discrete_inputs_validate(const modlet_pdu_t *response,
-                                                          u16 expected_quantity,
-                                                          u8 *bits, usize cap) {
+                                                          uint16_t expected_quantity,
+                                                          uint8_t *bits, size_t cap) {
     modlet_read_bits_response_t decoded;
 
     if (response == NULL || bits == NULL) {
@@ -560,8 +560,8 @@ modlet_err_t modlet_client_read_discrete_inputs_validate(const modlet_pdu_t *res
 }
 
 /* FC 05: Write Single Coil */
-modlet_err_t modlet_client_write_single_coil_build(u16 address, u16 value,
-                                                    u8 *buf, usize cap, usize *len) {
+modlet_err_t modlet_client_write_single_coil_build(uint16_t address, uint16_t value,
+                                                    uint8_t *buf, size_t cap, size_t *len) {
     modlet_write_single_request_t request = {MODLET_FC_WRITE_SINGLE_COIL, address, value};
 
     if (buf == NULL || len == NULL) {
@@ -571,7 +571,7 @@ modlet_err_t modlet_client_write_single_coil_build(u16 address, u16 value,
 }
 
 modlet_err_t modlet_client_write_single_coil_validate(const modlet_pdu_t *response,
-                                                        u16 expected_address, u16 expected_value) {
+                                                        uint16_t expected_address, uint16_t expected_value) {
     modlet_write_single_response_t decoded;
 
     if (response == NULL) {
@@ -597,8 +597,8 @@ modlet_err_t modlet_client_write_single_coil_validate(const modlet_pdu_t *respon
 }
 
 /* FC 06: Write Single Register */
-modlet_err_t modlet_client_write_single_register_build(u16 address, u16 value,
-                                                        u8 *buf, usize cap, usize *len) {
+modlet_err_t modlet_client_write_single_register_build(uint16_t address, uint16_t value,
+                                                        uint8_t *buf, size_t cap, size_t *len) {
     modlet_write_single_request_t request = {MODLET_FC_WRITE_SINGLE_REGISTER, address, value};
 
     if (buf == NULL || len == NULL) {
@@ -608,7 +608,7 @@ modlet_err_t modlet_client_write_single_register_build(u16 address, u16 value,
 }
 
 modlet_err_t modlet_client_write_single_register_validate(const modlet_pdu_t *response,
-                                                            u16 expected_address, u16 expected_value) {
+                                                            uint16_t expected_address, uint16_t expected_value) {
     modlet_write_single_response_t decoded;
 
     if (response == NULL) {
@@ -634,9 +634,9 @@ modlet_err_t modlet_client_write_single_register_validate(const modlet_pdu_t *re
 }
 
 /* FC 0F: Write Multiple Coils */
-modlet_err_t modlet_client_write_multiple_coils_build(u16 start, u16 quantity,
-                                                       const u8 *values,
-                                                       u8 *buf, usize cap, usize *len) {
+modlet_err_t modlet_client_write_multiple_coils_build(uint16_t start, uint16_t quantity,
+                                                       const uint8_t *values,
+                                                       uint8_t *buf, size_t cap, size_t *len) {
     modlet_write_multiple_coils_request_t request = {
         MODLET_FC_WRITE_MULTIPLE_COILS, start, quantity, values};
 
@@ -647,7 +647,7 @@ modlet_err_t modlet_client_write_multiple_coils_build(u16 start, u16 quantity,
 }
 
 modlet_err_t modlet_client_write_multiple_coils_validate(const modlet_pdu_t *response,
-                                                          u16 expected_start, u16 expected_quantity) {
+                                                          uint16_t expected_start, uint16_t expected_quantity) {
     modlet_write_multiple_response_t decoded;
 
     if (response == NULL) {
@@ -673,9 +673,9 @@ modlet_err_t modlet_client_write_multiple_coils_validate(const modlet_pdu_t *res
 }
 
 /* FC 10: Write Multiple Registers */
-modlet_err_t modlet_client_write_multiple_registers_build(u16 start, u16 quantity,
-                                                           const u16 *values,
-                                                           u8 *buf, usize cap, usize *len) {
+modlet_err_t modlet_client_write_multiple_registers_build(uint16_t start, uint16_t quantity,
+                                                           const uint16_t *values,
+                                                           uint8_t *buf, size_t cap, size_t *len) {
     modlet_write_multiple_registers_request_t request = {
         MODLET_FC_WRITE_MULTIPLE_REGISTERS, start, quantity, values};
 
@@ -686,7 +686,7 @@ modlet_err_t modlet_client_write_multiple_registers_build(u16 start, u16 quantit
 }
 
 modlet_err_t modlet_client_write_multiple_registers_validate(const modlet_pdu_t *response,
-                                                              u16 expected_start, u16 expected_quantity) {
+                                                              uint16_t expected_start, uint16_t expected_quantity) {
     modlet_write_multiple_response_t decoded;
 
     if (response == NULL) {
@@ -712,8 +712,8 @@ modlet_err_t modlet_client_write_multiple_registers_validate(const modlet_pdu_t 
 }
 
 /* FC 16: Mask Write Register */
-modlet_err_t modlet_client_mask_write_register_build(u16 address, u16 and_mask, u16 or_mask,
-                                                      u8 *buf, usize cap, usize *len) {
+modlet_err_t modlet_client_mask_write_register_build(uint16_t address, uint16_t and_mask, uint16_t or_mask,
+                                                      uint8_t *buf, size_t cap, size_t *len) {
     modlet_mask_write_register_request_t request = {MODLET_FC_MASK_WRITE_REGISTER, address,
                                                     and_mask, or_mask};
 
@@ -724,8 +724,8 @@ modlet_err_t modlet_client_mask_write_register_build(u16 address, u16 and_mask, 
 }
 
 modlet_err_t modlet_client_mask_write_register_validate(const modlet_pdu_t *response,
-                                                         u16 expected_address, u16 expected_and_mask,
-                                                         u16 expected_or_mask) {
+                                                         uint16_t expected_address, uint16_t expected_and_mask,
+                                                         uint16_t expected_or_mask) {
     modlet_mask_write_register_response_t decoded;
 
     if (response == NULL) {
@@ -752,10 +752,10 @@ modlet_err_t modlet_client_mask_write_register_validate(const modlet_pdu_t *resp
 }
 
 /* FC 17: Read/Write Multiple Registers */
-modlet_err_t modlet_client_read_write_registers_build(u16 read_start, u16 read_quantity,
-                                                       u16 write_start, u16 write_quantity,
-                                                       const u16 *values,
-                                                       u8 *buf, usize cap, usize *len) {
+modlet_err_t modlet_client_read_write_registers_build(uint16_t read_start, uint16_t read_quantity,
+                                                       uint16_t write_start, uint16_t write_quantity,
+                                                       const uint16_t *values,
+                                                       uint8_t *buf, size_t cap, size_t *len) {
     modlet_read_write_registers_request_t request = {
         MODLET_FC_READ_WRITE_MULTIPLE_REGISTERS, read_start, read_quantity,
         write_start, write_quantity, values};
@@ -767,8 +767,8 @@ modlet_err_t modlet_client_read_write_registers_build(u16 read_start, u16 read_q
 }
 
 modlet_err_t modlet_client_read_write_registers_validate(const modlet_pdu_t *response,
-                                                          u16 expected_read_quantity,
-                                                          u16 *registers, usize cap) {
+                                                          uint16_t expected_read_quantity,
+                                                          uint16_t *registers, size_t cap) {
     modlet_read_write_registers_response_t decoded;
 
     if (response == NULL || registers == NULL) {

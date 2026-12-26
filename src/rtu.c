@@ -3,10 +3,10 @@
 #include "cursor.h"
 #include "modlet/modlet.h"
 
-modlet_err_t modlet_rtu_adu_encode(u8 unit, const modlet_pdu_t *pdu, u8 *buf, usize cap,
-                                   usize *len) {
+modlet_err_t modlet_rtu_adu_encode(uint8_t unit, const modlet_pdu_t *pdu, uint8_t *buf, size_t cap,
+                                   size_t *len) {
     modlet_writer_t writer;
-    u16 crc;
+    uint16_t crc;
 
     if (pdu == NULL || buf == NULL || len == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -35,8 +35,8 @@ modlet_err_t modlet_rtu_adu_encode(u8 unit, const modlet_pdu_t *pdu, u8 *buf, us
     }
 
     crc = modlet_crc16(buf, modlet_writer_size(&writer));
-    modlet_writer_put_u8(&writer, (u8)(crc & 0xFFu));
-    modlet_writer_put_u8(&writer, (u8)(crc >> 8));
+    modlet_writer_put_u8(&writer, (uint8_t)(crc & 0xFFu));
+    modlet_writer_put_u8(&writer, (uint8_t)(crc >> 8));
     if (modlet_writer_status(&writer) != MODLET_OK) {
         return modlet_writer_status(&writer);
     }
@@ -45,9 +45,9 @@ modlet_err_t modlet_rtu_adu_encode(u8 unit, const modlet_pdu_t *pdu, u8 *buf, us
     return MODLET_OK;
 }
 
-modlet_err_t modlet_rtu_adu_decode(const u8 *buf, usize len, modlet_rtu_adu_t *adu) {
-    u16 expected;
-    u16 found;
+modlet_err_t modlet_rtu_adu_decode(const uint8_t *buf, size_t len, modlet_rtu_adu_t *adu) {
+    uint16_t expected;
+    uint16_t found;
 
     if (buf == NULL || adu == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -59,7 +59,7 @@ modlet_err_t modlet_rtu_adu_decode(const u8 *buf, usize len, modlet_rtu_adu_t *a
         return MODLET_ERR_MALFORMED;
     }
 
-    found = (u16)((u16)buf[len - 2u] | ((u16)buf[len - 1u] << 8));
+    found = (uint16_t)((uint16_t)buf[len - 2u] | ((uint16_t)buf[len - 1u] << 8));
     expected = modlet_crc16(buf, len - 2u);
     if (found != expected) {
         return MODLET_ERR_CRC;

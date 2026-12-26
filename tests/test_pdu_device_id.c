@@ -4,9 +4,9 @@
 void setUp(void) {}
 void tearDown(void) {}
 
-static const u8 vendor[] = {'m', 'o', 'd'};
-static const u8 product[] = {'i', 'o'};
-static const u8 revision[] = {'1', '.', '0'};
+static const uint8_t vendor[] = {'m', 'o', 'd'};
+static const uint8_t product[] = {'i', 'o'};
+static const uint8_t revision[] = {'1', '.', '0'};
 static const modlet_device_id_object_t basic_objects[] = {
     {MODLET_DEVID_VENDOR_NAME, 3u, vendor},
     {MODLET_DEVID_PRODUCT_CODE, 2u, product},
@@ -17,9 +17,9 @@ static void test_encode_request(void) {
     const modlet_read_device_id_request_t request = {MODLET_FC_READ_DEVICE_IDENTIFICATION,
                                                      MODLET_MEI_READ_DEVICE_IDENTIFICATION,
                                                      MODLET_DEVID_EXTENDED, 0u};
-    const u8 expected[] = {0x2B, 0x0E, 0x03, 0x00};
-    u8 buf[4];
-    usize len = 0;
+    const uint8_t expected[] = {0x2B, 0x0E, 0x03, 0x00};
+    uint8_t buf[4];
+    size_t len = 0;
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
                           modlet_read_device_id_request_encode(&request, buf, sizeof(buf), &len));
@@ -28,7 +28,7 @@ static void test_encode_request(void) {
 }
 
 static void test_decode_request(void) {
-    const u8 pdu[] = {0x2B, 0x0E, 0x04, 0x80};
+    const uint8_t pdu[] = {0x2B, 0x0E, 0x04, 0x80};
     modlet_read_device_id_request_t request;
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
@@ -43,11 +43,11 @@ static void test_request_rejects_invalid_read_code(void) {
     modlet_read_device_id_request_t request = {MODLET_FC_READ_DEVICE_IDENTIFICATION,
                                                MODLET_MEI_READ_DEVICE_IDENTIFICATION,
                                                MODLET_DEVID_SPECIFIC + 1u, 0u};
-    const u8 none[] = {0x2B, 0x0E, 0x00, 0x00};
-    const u8 too_high[] = {0x2B, 0x0E, 0x05, 0x00};
+    const uint8_t none[] = {0x2B, 0x0E, 0x00, 0x00};
+    const uint8_t too_high[] = {0x2B, 0x0E, 0x05, 0x00};
     modlet_read_device_id_request_t decoded;
-    u8 buf[4];
-    usize len;
+    uint8_t buf[4];
+    size_t len;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_VALUE,
                           modlet_read_device_id_request_encode(&request, buf, sizeof(buf), &len));
@@ -61,9 +61,9 @@ static void test_request_accepts_each_read_code(void) {
     modlet_read_device_id_request_t request = {MODLET_FC_READ_DEVICE_IDENTIFICATION,
                                                MODLET_MEI_READ_DEVICE_IDENTIFICATION, 0u, 0u};
     modlet_read_device_id_request_t decoded;
-    u8 pdu[4];
-    usize len = 0;
-    u8 read_code;
+    uint8_t pdu[4];
+    size_t len = 0;
+    uint8_t read_code;
 
     for (read_code = MODLET_DEVID_BASIC; read_code <= MODLET_DEVID_SPECIFIC; read_code++) {
         request.read_code = read_code;
@@ -84,11 +84,11 @@ static void test_request_rejects_unsupported_function_or_mei(void) {
     modlet_read_device_id_request_t request = {MODLET_FC_READ_HOLDING_REGISTERS,
                                                MODLET_MEI_READ_DEVICE_IDENTIFICATION,
                                                MODLET_DEVID_BASIC, 0u};
-    const u8 wrong_function[] = {0x03, 0x0E, 0x01, 0x00};
-    const u8 wrong_mei[] = {0x2B, 0x0D, 0x01, 0x00};
+    const uint8_t wrong_function[] = {0x03, 0x0E, 0x01, 0x00};
+    const uint8_t wrong_mei[] = {0x2B, 0x0D, 0x01, 0x00};
     modlet_read_device_id_request_t decoded;
-    u8 buf[4];
-    usize len;
+    uint8_t buf[4];
+    size_t len;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_UNSUPPORTED_FUNCTION,
                           modlet_read_device_id_request_encode(&request, buf, sizeof(buf), &len));
@@ -105,8 +105,8 @@ static void test_request_rejects_unsupported_function_or_mei(void) {
 }
 
 static void test_request_rejects_short_or_long_pdu(void) {
-    const u8 short_pdu[] = {0x2B, 0x0E, 0x01};
-    const u8 long_pdu[] = {0x2B, 0x0E, 0x01, 0x00, 0xAA};
+    const uint8_t short_pdu[] = {0x2B, 0x0E, 0x01};
+    const uint8_t long_pdu[] = {0x2B, 0x0E, 0x01, 0x00, 0xAA};
     modlet_read_device_id_request_t decoded;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRUNCATED, modlet_read_device_id_request_decode(
@@ -116,9 +116,9 @@ static void test_request_rejects_short_or_long_pdu(void) {
 }
 
 static void test_request_rejects_each_truncated_prefix(void) {
-    const u8 pdu[] = {0x2B, 0x0E, 0x04, 0xFF};
+    const uint8_t pdu[] = {0x2B, 0x0E, 0x04, 0xFF};
     modlet_read_device_id_request_t decoded;
-    usize len;
+    size_t len;
 
     for (len = 0u; len < sizeof(pdu); len++) {
         TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRUNCATED,
@@ -130,8 +130,8 @@ static void test_request_encode_rejects_small_buffer(void) {
     const modlet_read_device_id_request_t request = {MODLET_FC_READ_DEVICE_IDENTIFICATION,
                                                      MODLET_MEI_READ_DEVICE_IDENTIFICATION,
                                                      MODLET_DEVID_BASIC, 0u};
-    u8 buf[4] = {0xEE, 0xEE, 0xEE, 0xEE};
-    usize len = 99;
+    uint8_t buf[4] = {0xEE, 0xEE, 0xEE, 0xEE};
+    size_t len = 99;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_BUFFER_TOO_SMALL,
                           modlet_read_device_id_request_encode(&request, buf, 3u, &len));
@@ -143,10 +143,10 @@ static void test_request_rejects_null_arguments(void) {
     const modlet_read_device_id_request_t request = {MODLET_FC_READ_DEVICE_IDENTIFICATION,
                                                      MODLET_MEI_READ_DEVICE_IDENTIFICATION,
                                                      MODLET_DEVID_BASIC, 0u};
-    const u8 pdu[] = {0x2B, 0x0E, 0x01, 0x00};
+    const uint8_t pdu[] = {0x2B, 0x0E, 0x01, 0x00};
     modlet_read_device_id_request_t decoded;
-    u8 buf[4];
-    usize len;
+    uint8_t buf[4];
+    size_t len;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
                           modlet_read_device_id_request_encode(NULL, buf, sizeof(buf), &len));
@@ -165,15 +165,15 @@ static void test_encode_response(void) {
         MODLET_FC_READ_DEVICE_IDENTIFICATION,
         MODLET_MEI_READ_DEVICE_IDENTIFICATION,
         MODLET_DEVID_BASIC,
-        (u8)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
+        (uint8_t)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
         0u,
         0u,
         3u,
         basic_objects};
-    const u8 expected[] = {0x2B, 0x0E, 0x01, 0x81, 0x00, 0x00, 0x03, 0x00, 0x03, 'm', 'o',
+    const uint8_t expected[] = {0x2B, 0x0E, 0x01, 0x81, 0x00, 0x00, 0x03, 0x00, 0x03, 'm', 'o',
                            'd',  0x01, 0x02, 'i',  'o',  0x02, 0x03, '1',  '.',  '0'};
-    u8 buf[32];
-    usize len = 0;
+    uint8_t buf[32];
+    size_t len = 0;
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
                           modlet_read_device_id_response_encode(&response, buf, sizeof(buf), &len));
@@ -182,7 +182,7 @@ static void test_encode_response(void) {
 }
 
 static void test_decode_response(void) {
-    const u8 pdu[] = {0x2B, 0x0E, 0x03, 0x83, 0x00, 0x00, 0x03, 0x00, 0x03, 'm',
+    const uint8_t pdu[] = {0x2B, 0x0E, 0x03, 0x83, 0x00, 0x00, 0x03, 0x00, 0x03, 'm',
                       'o',  'd',  0x01, 0x02, 'i',  'o',  0x80, 0x02, 0xAA, 0xBB};
     modlet_read_device_id_response_t response;
     modlet_device_id_object_t objects[3];
@@ -211,26 +211,26 @@ static void test_decode_response(void) {
 }
 
 static void test_response_maximum_object(void) {
-    u8 value[MODLET_MAX_DEVICE_ID_OBJECT_LENGTH];
+    uint8_t value[MODLET_MAX_DEVICE_ID_OBJECT_LENGTH];
     const modlet_device_id_object_t object = {MODLET_DEVID_VENDOR_NAME,
                                               MODLET_MAX_DEVICE_ID_OBJECT_LENGTH, value};
     const modlet_read_device_id_response_t response = {
         MODLET_FC_READ_DEVICE_IDENTIFICATION,
         MODLET_MEI_READ_DEVICE_IDENTIFICATION,
         MODLET_DEVID_BASIC,
-        (u8)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
+        (uint8_t)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
         0u,
         0u,
         1u,
         &object};
     modlet_read_device_id_response_t decoded;
     modlet_device_id_object_t decoded_objects[1];
-    u8 pdu[MODLET_MAX_PDU];
-    usize len = 0;
-    usize i;
+    uint8_t pdu[MODLET_MAX_PDU];
+    size_t len = 0;
+    size_t i;
 
     for (i = 0; i < MODLET_MAX_DEVICE_ID_OBJECT_LENGTH; i++) {
-        value[i] = (u8)i;
+        value[i] = (uint8_t)i;
     }
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
                           modlet_read_device_id_response_encode(&response, pdu, sizeof(pdu), &len));
@@ -249,14 +249,14 @@ static void test_response_more_follows(void) {
         MODLET_FC_READ_DEVICE_IDENTIFICATION,
         MODLET_MEI_READ_DEVICE_IDENTIFICATION,
         MODLET_DEVID_BASIC,
-        (u8)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
+        (uint8_t)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
         0xFFu,
         MODLET_DEVID_PRODUCT_CODE,
         1u,
         basic_objects};
-    const u8 expected[] = {0x2B, 0x0E, 0x01, 0x81, 0xFF, 0x01, 0x01, 0x00, 0x03, 'm', 'o', 'd'};
-    u8 buf[16];
-    usize len = 0;
+    const uint8_t expected[] = {0x2B, 0x0E, 0x01, 0x81, 0xFF, 0x01, 0x01, 0x00, 0x03, 'm', 'o', 'd'};
+    uint8_t buf[16];
+    size_t len = 0;
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
                           modlet_read_device_id_response_encode(&response, buf, sizeof(buf), &len));
@@ -265,21 +265,21 @@ static void test_response_more_follows(void) {
 }
 
 static void test_specific_response_accepts_private_id_maximum(void) {
-    const u8 value[] = {'x'};
+    const uint8_t value[] = {'x'};
     const modlet_device_id_object_t object = {0xFFu, 1u, value};
     const modlet_read_device_id_response_t response = {
         MODLET_FC_READ_DEVICE_IDENTIFICATION,
         MODLET_MEI_READ_DEVICE_IDENTIFICATION,
         MODLET_DEVID_SPECIFIC,
-        (u8)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_EXTENDED),
+        (uint8_t)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_EXTENDED),
         0u,
         0u,
         1u,
         &object};
     modlet_read_device_id_response_t decoded;
     modlet_device_id_object_t decoded_objects[1];
-    u8 pdu[10];
-    usize len = 0;
+    uint8_t pdu[10];
+    size_t len = 0;
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
                           modlet_read_device_id_response_encode(&response, pdu, sizeof(pdu), &len));
@@ -292,7 +292,7 @@ static void test_specific_response_accepts_private_id_maximum(void) {
 }
 
 static void test_response_accepts_each_conformity_level_boundary(void) {
-    const u8 value[] = {'x'};
+    const uint8_t value[] = {'x'};
     modlet_device_id_object_t object = {MODLET_DEVID_MAJOR_MINOR_REVISION, 1u, value};
     modlet_read_device_id_response_t response = {MODLET_FC_READ_DEVICE_IDENTIFICATION,
                                                  MODLET_MEI_READ_DEVICE_IDENTIFICATION,
@@ -304,12 +304,12 @@ static void test_response_accepts_each_conformity_level_boundary(void) {
                                                  &object};
     modlet_read_device_id_response_t decoded;
     modlet_device_id_object_t decoded_objects[1];
-    u8 pdu[10];
-    usize len = 0;
-    u8 level;
+    uint8_t pdu[10];
+    size_t len = 0;
+    uint8_t level;
 
     for (level = MODLET_DEVID_BASIC; level <= MODLET_DEVID_EXTENDED; level++) {
-        response.conformity = (u8)(MODLET_DEVID_INDIVIDUAL_ACCESS | level);
+        response.conformity = (uint8_t)(MODLET_DEVID_INDIVIDUAL_ACCESS | level);
         object.id =
             level == MODLET_DEVID_BASIC
                 ? MODLET_DEVID_MAJOR_MINOR_REVISION
@@ -328,20 +328,20 @@ static void test_response_rejects_invalid_continuation(void) {
         MODLET_FC_READ_DEVICE_IDENTIFICATION,
         MODLET_MEI_READ_DEVICE_IDENTIFICATION,
         MODLET_DEVID_BASIC,
-        (u8)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
+        (uint8_t)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
         0xFFu,
         MODLET_DEVID_MAJOR_MINOR_REVISION,
         3u,
         basic_objects};
-    const u8 same_id[] = {0x2B, 0x0E, 0x01, 0x81, 0xFF, 0x02, 0x03, 0x00,
+    const uint8_t same_id[] = {0x2B, 0x0E, 0x01, 0x81, 0xFF, 0x02, 0x03, 0x00,
                           0x01, 'a',  0x01, 0x01, 'b',  0x02, 0x01, 'c'};
-    const u8 reserved_id[] = {0x2B, 0x0E, 0x03, 0x83, 0xFF, 0x07, 0x01, 0x00, 0x01, 'a'};
-    const u8 above_conformity[] = {0x2B, 0x0E, 0x02, 0x81, 0xFF, 0x03, 0x01, 0x00, 0x01, 'a'};
-    const u8 specific_more[] = {0x2B, 0x0E, 0x04, 0x83, 0xFF, 0x80, 0x01, 0x04, 0x01, 'a'};
+    const uint8_t reserved_id[] = {0x2B, 0x0E, 0x03, 0x83, 0xFF, 0x07, 0x01, 0x00, 0x01, 'a'};
+    const uint8_t above_conformity[] = {0x2B, 0x0E, 0x02, 0x81, 0xFF, 0x03, 0x01, 0x00, 0x01, 'a'};
+    const uint8_t specific_more[] = {0x2B, 0x0E, 0x04, 0x83, 0xFF, 0x80, 0x01, 0x04, 0x01, 'a'};
     modlet_read_device_id_response_t decoded;
     modlet_device_id_object_t objects[3];
-    u8 buf[32];
-    usize len = 0;
+    uint8_t buf[32];
+    size_t len = 0;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_VALUE,
                           modlet_read_device_id_response_encode(&response, buf, sizeof(buf), &len));
@@ -370,7 +370,7 @@ static void test_response_rejects_invalid_continuation(void) {
 }
 
 static void test_response_rejects_objects_above_conformity(void) {
-    const u8 regular_object_value[] = {'u'};
+    const uint8_t regular_object_value[] = {'u'};
     const modlet_device_id_object_t regular_object = {MODLET_DEVID_VENDOR_URL, 1u,
                                                       regular_object_value};
     modlet_read_device_id_response_t response = {MODLET_FC_READ_DEVICE_IDENTIFICATION,
@@ -381,11 +381,11 @@ static void test_response_rejects_objects_above_conformity(void) {
                                                  0u,
                                                  1u,
                                                  &regular_object};
-    const u8 pdu[] = {0x2B, 0x0E, 0x02, 0x81, 0x00, 0x00, 0x01, 0x03, 0x01, 'u'};
+    const uint8_t pdu[] = {0x2B, 0x0E, 0x02, 0x81, 0x00, 0x00, 0x01, 0x03, 0x01, 'u'};
     modlet_read_device_id_response_t decoded;
     modlet_device_id_object_t objects[1];
-    u8 buf[16];
-    usize len = 0;
+    uint8_t buf[16];
+    size_t len = 0;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_VALUE,
                           modlet_read_device_id_response_encode(&response, buf, sizeof(buf), &len));
@@ -398,13 +398,13 @@ static void test_response_requires_valid_header_fields(void) {
         MODLET_FC_READ_DEVICE_IDENTIFICATION,
         MODLET_MEI_READ_DEVICE_IDENTIFICATION,
         MODLET_DEVID_BASIC,
-        (u8)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
+        (uint8_t)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
         0u,
         0u,
         3u,
         basic_objects};
-    u8 buf[32];
-    usize len;
+    uint8_t buf[32];
+    size_t len;
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
                           modlet_read_device_id_response_encode(&response, buf, sizeof(buf), &len));
@@ -459,13 +459,13 @@ static void test_response_rejects_invalid_objects(void) {
         MODLET_FC_READ_DEVICE_IDENTIFICATION,
         MODLET_MEI_READ_DEVICE_IDENTIFICATION,
         MODLET_DEVID_BASIC,
-        (u8)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
+        (uint8_t)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
         0u,
         0u,
         1u,
         &zero_length};
-    u8 buf[32];
-    usize len;
+    uint8_t buf[32];
+    size_t len;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_VALUE,
                           modlet_read_device_id_response_encode(&response, buf, sizeof(buf), &len));
@@ -500,7 +500,7 @@ static void test_response_rejects_invalid_objects(void) {
 }
 
 static void test_response_rejects_pdu_overflow(void) {
-    u8 value[MODLET_MAX_DEVICE_ID_OBJECT_LENGTH] = {0};
+    uint8_t value[MODLET_MAX_DEVICE_ID_OBJECT_LENGTH] = {0};
     const modlet_device_id_object_t objects[2] = {
         {0x00u, MODLET_MAX_DEVICE_ID_OBJECT_LENGTH, value},
         {0x80u, MODLET_MAX_DEVICE_ID_OBJECT_LENGTH, value}};
@@ -508,13 +508,13 @@ static void test_response_rejects_pdu_overflow(void) {
         MODLET_FC_READ_DEVICE_IDENTIFICATION,
         MODLET_MEI_READ_DEVICE_IDENTIFICATION,
         MODLET_DEVID_EXTENDED,
-        (u8)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_EXTENDED),
+        (uint8_t)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_EXTENDED),
         0u,
         0u,
         2u,
         objects};
-    u8 buf[MODLET_MAX_PDU];
-    usize len;
+    uint8_t buf[MODLET_MAX_PDU];
+    size_t len;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_MALFORMED,
                           modlet_read_device_id_response_encode(&response, buf, sizeof(buf), &len));
@@ -525,13 +525,13 @@ static void test_response_encode_rejects_small_buffer(void) {
         MODLET_FC_READ_DEVICE_IDENTIFICATION,
         MODLET_MEI_READ_DEVICE_IDENTIFICATION,
         MODLET_DEVID_BASIC,
-        (u8)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
+        (uint8_t)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
         0u,
         0u,
         3u,
         basic_objects};
-    u8 buf[21] = {0};
-    usize len = 99;
+    uint8_t buf[21] = {0};
+    size_t len = 99;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_BUFFER_TOO_SMALL,
                           modlet_read_device_id_response_encode(&response, buf, 20u, &len));
@@ -540,12 +540,12 @@ static void test_response_encode_rejects_small_buffer(void) {
 }
 
 static void test_response_decode_rejects_header_errors(void) {
-    const u8 no_objects[] = {0x2B, 0x0E, 0x01, 0x81, 0x00, 0x00, 0x00};
-    const u8 bad_read_code[] = {0x2B, 0x0E, 0x05, 0x83, 0x00, 0x00, 0x01, 0x00, 0x01, 'x'};
-    const u8 bad_conformity[] = {0x2B, 0x0E, 0x01, 0x80, 0x00, 0x00, 0x01, 0x00, 0x01, 'x'};
-    const u8 bad_more[] = {0x2B, 0x0E, 0x01, 0x83, 0x01, 0x01, 0x01, 0x00, 0x01, 'x'};
-    const u8 bad_next[] = {0x2B, 0x0E, 0x01, 0x83, 0x00, 0x01, 0x01, 0x00, 0x01, 'x'};
-    const u8 specific_two[] = {0x2B, 0x0E, 0x04, 0x83, 0x00, 0x00, 0x02,
+    const uint8_t no_objects[] = {0x2B, 0x0E, 0x01, 0x81, 0x00, 0x00, 0x00};
+    const uint8_t bad_read_code[] = {0x2B, 0x0E, 0x05, 0x83, 0x00, 0x00, 0x01, 0x00, 0x01, 'x'};
+    const uint8_t bad_conformity[] = {0x2B, 0x0E, 0x01, 0x80, 0x00, 0x00, 0x01, 0x00, 0x01, 'x'};
+    const uint8_t bad_more[] = {0x2B, 0x0E, 0x01, 0x83, 0x01, 0x01, 0x01, 0x00, 0x01, 'x'};
+    const uint8_t bad_next[] = {0x2B, 0x0E, 0x01, 0x83, 0x00, 0x01, 0x01, 0x00, 0x01, 'x'};
+    const uint8_t specific_two[] = {0x2B, 0x0E, 0x04, 0x83, 0x00, 0x00, 0x02,
                                0x00, 0x01, 'x',  0x01, 0x01, 'y'};
     modlet_read_device_id_response_t response;
     modlet_device_id_object_t objects[3];
@@ -571,16 +571,16 @@ static void test_response_decode_rejects_header_errors(void) {
 }
 
 static void test_response_decode_rejects_object_errors(void) {
-    const u8 zero_length[] = {0x2B, 0x0E, 0x01, 0x83, 0x00, 0x00, 0x01, 0x00, 0x00};
-    const u8 oversized_length[] = {
+    const uint8_t zero_length[] = {0x2B, 0x0E, 0x01, 0x83, 0x00, 0x00, 0x01, 0x00, 0x00};
+    const uint8_t oversized_length[] = {
         0x2B, 0x0E, 0x01, 0x83, 0x00, 0x00, 0x01, 0x00, MODLET_MAX_DEVICE_ID_OBJECT_LENGTH + 1u};
-    const u8 short_value[] = {0x2B, 0x0E, 0x01, 0x83, 0x00, 0x00, 0x01, 0x00, 0x02, 'x'};
-    const u8 trailing[] = {0x2B, 0x0E, 0x01, 0x83, 0x00, 0x00, 0x01, 0x00, 0x01, 'x', 0xAA};
-    const u8 out_of_range[] = {0x2B, 0x0E, 0x01, 0x83, 0x00, 0x00, 0x01, 0x03, 0x01, 'x'};
-    const u8 reserved[] = {0x2B, 0x0E, 0x03, 0x83, 0x00, 0x00, 0x01, 0x07, 0x01, 'x'};
-    const u8 unsorted[] = {0x2B, 0x0E, 0x02, 0x83, 0x00, 0x00, 0x02,
+    const uint8_t short_value[] = {0x2B, 0x0E, 0x01, 0x83, 0x00, 0x00, 0x01, 0x00, 0x02, 'x'};
+    const uint8_t trailing[] = {0x2B, 0x0E, 0x01, 0x83, 0x00, 0x00, 0x01, 0x00, 0x01, 'x', 0xAA};
+    const uint8_t out_of_range[] = {0x2B, 0x0E, 0x01, 0x83, 0x00, 0x00, 0x01, 0x03, 0x01, 'x'};
+    const uint8_t reserved[] = {0x2B, 0x0E, 0x03, 0x83, 0x00, 0x00, 0x01, 0x07, 0x01, 'x'};
+    const uint8_t unsorted[] = {0x2B, 0x0E, 0x02, 0x83, 0x00, 0x00, 0x02,
                            0x01, 0x01, 'x',  0x00, 0x01, 'y'};
-    const u8 duplicate[] = {0x2B, 0x0E, 0x02, 0x83, 0x00, 0x00, 0x02,
+    const uint8_t duplicate[] = {0x2B, 0x0E, 0x02, 0x83, 0x00, 0x00, 0x02,
                             0x01, 0x01, 'x',  0x01, 0x01, 'y'};
     modlet_read_device_id_response_t response;
     modlet_device_id_object_t objects[3];
@@ -612,10 +612,10 @@ static void test_response_decode_rejects_object_errors(void) {
 }
 
 static void test_response_rejects_each_truncated_prefix(void) {
-    const u8 pdu[] = {0x2B, 0x0E, 0x01, 0x81, 0x00, 0x00, 0x01, 0x00, 0x02, 'x', 'y'};
+    const uint8_t pdu[] = {0x2B, 0x0E, 0x01, 0x81, 0x00, 0x00, 0x01, 0x00, 0x02, 'x', 'y'};
     modlet_read_device_id_response_t response;
     modlet_device_id_object_t objects[1];
-    usize len;
+    size_t len;
 
     for (len = 0u; len < sizeof(pdu); len++) {
         TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRUNCATED, modlet_read_device_id_response_decode(
@@ -624,9 +624,9 @@ static void test_response_rejects_each_truncated_prefix(void) {
 }
 
 static void test_response_decode_rejects_small_output_or_input(void) {
-    const u8 pdu[] = {0x2B, 0x0E, 0x01, 0x83, 0x00, 0x00, 0x03, 0x00,
+    const uint8_t pdu[] = {0x2B, 0x0E, 0x01, 0x83, 0x00, 0x00, 0x03, 0x00,
                       0x01, 'a',  0x01, 0x01, 'b',  0x02, 0x01, 'c'};
-    const u8 oversized[MODLET_MAX_PDU + 1u] = {0};
+    const uint8_t oversized[MODLET_MAX_PDU + 1u] = {0};
     modlet_read_device_id_response_t response;
     modlet_device_id_object_t objects[3] = {
         {0xEEu, 0xEEu, NULL}, {0xEEu, 0xEEu, NULL}, {0xEEu, 0xEEu, NULL}};
@@ -645,16 +645,16 @@ static void test_response_rejects_null_arguments(void) {
         MODLET_FC_READ_DEVICE_IDENTIFICATION,
         MODLET_MEI_READ_DEVICE_IDENTIFICATION,
         MODLET_DEVID_BASIC,
-        (u8)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
+        (uint8_t)(MODLET_DEVID_INDIVIDUAL_ACCESS | MODLET_DEVID_BASIC),
         0u,
         0u,
         3u,
         basic_objects};
-    const u8 pdu[] = {0x2B, 0x0E, 0x01, 0x81, 0x00, 0x00, 0x01, 0x00, 0x01, 'x'};
+    const uint8_t pdu[] = {0x2B, 0x0E, 0x01, 0x81, 0x00, 0x00, 0x01, 0x00, 0x01, 'x'};
     modlet_read_device_id_response_t decoded;
-    u8 buf[32];
+    uint8_t buf[32];
     modlet_device_id_object_t objects[1];
-    usize len;
+    size_t len;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_NULL_POINTER,
                           modlet_read_device_id_response_encode(NULL, buf, sizeof(buf), &len));
@@ -671,8 +671,8 @@ static void test_response_rejects_null_arguments(void) {
 }
 
 static void test_response_decode_rejects_unsupported_function(void) {
-    const u8 wrong_function[] = {0x03, 0x0E, 0x01, 0x81, 0x00, 0x00, 0x01, 0x00, 0x01, 'x'};
-    const u8 wrong_mei[] = {0x2B, 0x0D, 0x01, 0x81, 0x00, 0x00, 0x01, 0x00, 0x01, 'x'};
+    const uint8_t wrong_function[] = {0x03, 0x0E, 0x01, 0x81, 0x00, 0x00, 0x01, 0x00, 0x01, 'x'};
+    const uint8_t wrong_mei[] = {0x2B, 0x0D, 0x01, 0x81, 0x00, 0x00, 0x01, 0x00, 0x01, 'x'};
     modlet_read_device_id_response_t response;
     modlet_device_id_object_t objects[1];
 

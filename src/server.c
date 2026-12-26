@@ -5,7 +5,7 @@
 #include "modlet/modlet.h"
 #include "validate.h"
 
-static u8 request_exception_code(modlet_err_t status) {
+static uint8_t request_exception_code(modlet_err_t status) {
     switch (status) {
     case MODLET_ERR_UNSUPPORTED_FUNCTION:
         return MODLET_EXC_ILLEGAL_FUNCTION;
@@ -21,7 +21,7 @@ static u8 request_exception_code(modlet_err_t status) {
     }
 }
 
-static u8 callback_exception_code(modlet_err_t status) {
+static uint8_t callback_exception_code(modlet_err_t status) {
     if (status == MODLET_ERR_ADDRESS) {
         return MODLET_EXC_ILLEGAL_DATA_ADDRESS;
     }
@@ -31,7 +31,7 @@ static u8 callback_exception_code(modlet_err_t status) {
     return MODLET_EXC_SERVER_DEVICE_FAILURE;
 }
 
-static modlet_err_t respond_exception(u8 function, u8 code, u8 *buf, usize cap, usize *len) {
+static modlet_err_t respond_exception(uint8_t function, uint8_t code, uint8_t *buf, size_t cap, size_t *len) {
     modlet_exception_response_t response;
 
     response.function = function;
@@ -39,9 +39,9 @@ static modlet_err_t respond_exception(u8 function, u8 code, u8 *buf, usize cap, 
     return modlet_exception_response_encode(&response, buf, cap, len);
 }
 
-static modlet_err_t respond_request_error(u8 function, modlet_err_t status, u8 *buf, usize cap,
-                                          usize *len) {
-    u8 code = request_exception_code(status);
+static modlet_err_t respond_request_error(uint8_t function, modlet_err_t status, uint8_t *buf, size_t cap,
+                                          size_t *len) {
+    uint8_t code = request_exception_code(status);
 
     if (code == 0u) {
         return status;
@@ -49,12 +49,12 @@ static modlet_err_t respond_request_error(u8 function, modlet_err_t status, u8 *
     return respond_exception(function, code, buf, cap, len);
 }
 
-static modlet_err_t respond_callback_error(u8 function, modlet_err_t status, u8 *buf, usize cap,
-                                           usize *len) {
+static modlet_err_t respond_callback_error(uint8_t function, modlet_err_t status, uint8_t *buf, size_t cap,
+                                           size_t *len) {
     return respond_exception(function, callback_exception_code(status), buf, cap, len);
 }
 
-static modlet_server_read_bits_fn select_read_bits(const modlet_server_t *server, u8 function) {
+static modlet_server_read_bits_fn select_read_bits(const modlet_server_t *server, uint8_t function) {
     if (function == MODLET_FC_READ_COILS) {
         return server->callbacks.read_coils;
     }
@@ -62,19 +62,19 @@ static modlet_server_read_bits_fn select_read_bits(const modlet_server_t *server
 }
 
 static modlet_server_read_registers_fn select_read_registers(const modlet_server_t *server,
-                                                             u8 function) {
+                                                             uint8_t function) {
     if (function == MODLET_FC_READ_HOLDING_REGISTERS) {
         return server->callbacks.read_holding_registers;
     }
     return server->callbacks.read_input_registers;
 }
 
-static modlet_err_t process_read_bits(modlet_server_t *server, u8 function,
-                                      const modlet_pdu_t *request, u8 *buf, usize cap, usize *len) {
+static modlet_err_t process_read_bits(modlet_server_t *server, uint8_t function,
+                                      const modlet_pdu_t *request, uint8_t *buf, size_t cap, size_t *len) {
     modlet_read_bits_request_t decoded;
     modlet_read_bits_response_t response;
     modlet_server_read_bits_fn callback;
-    usize required;
+    size_t required;
     modlet_err_t status;
 
     status = modlet_read_bits_request_decode(request->data, request->len, &decoded);
@@ -102,13 +102,13 @@ static modlet_err_t process_read_bits(modlet_server_t *server, u8 function,
     return modlet_read_bits_response_encode(&response, buf, cap, len);
 }
 
-static modlet_err_t process_read_registers(modlet_server_t *server, u8 function,
-                                           const modlet_pdu_t *request, u8 *buf, usize cap,
-                                           usize *len) {
+static modlet_err_t process_read_registers(modlet_server_t *server, uint8_t function,
+                                           const modlet_pdu_t *request, uint8_t *buf, size_t cap,
+                                           size_t *len) {
     modlet_read_registers_request_t decoded;
     modlet_read_registers_response_t response;
     modlet_server_read_registers_fn callback;
-    usize required;
+    size_t required;
     modlet_err_t status;
 
     status = modlet_read_registers_request_decode(request->data, request->len, &decoded);
@@ -120,7 +120,7 @@ static modlet_err_t process_read_registers(modlet_server_t *server, u8 function,
     if (callback == NULL) {
         return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
     }
-    required = 2u + (usize)decoded.quantity * 2u;
+    required = 2u + (size_t)decoded.quantity * 2u;
     if (cap < required) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
     }
@@ -137,9 +137,9 @@ static modlet_err_t process_read_registers(modlet_server_t *server, u8 function,
     return modlet_read_registers_response_encode(&response, buf, cap, len);
 }
 
-static modlet_err_t process_write_single(modlet_server_t *server, u8 function,
-                                         const modlet_pdu_t *request, u8 *buf, usize cap,
-                                         usize *len) {
+static modlet_err_t process_write_single(modlet_server_t *server, uint8_t function,
+                                         const modlet_pdu_t *request, uint8_t *buf, size_t cap,
+                                         size_t *len) {
     modlet_write_single_request_t decoded;
     modlet_write_single_response_t response;
     modlet_server_write_single_fn callback;
@@ -170,12 +170,12 @@ static modlet_err_t process_write_single(modlet_server_t *server, u8 function,
     return modlet_write_single_response_encode(&response, buf, cap, len);
 }
 
-static modlet_err_t process_mask_write_register(modlet_server_t *server, u8 function,
-                                                const modlet_pdu_t *request, u8 *buf, usize cap,
-                                                usize *len) {
+static modlet_err_t process_mask_write_register(modlet_server_t *server, uint8_t function,
+                                                const modlet_pdu_t *request, uint8_t *buf, size_t cap,
+                                                size_t *len) {
     modlet_mask_write_register_request_t decoded;
     modlet_mask_write_register_response_t response;
-    u16 value;
+    uint16_t value;
     modlet_err_t status;
 
     status = modlet_mask_write_register_request_decode(request->data, request->len, &decoded);
@@ -196,8 +196,8 @@ static modlet_err_t process_mask_write_register(modlet_server_t *server, u8 func
         return respond_callback_error(function, status, buf, cap, len);
     }
 
-    value = (u16)((server->scratch.registers[0] & decoded.and_mask) |
-                  (decoded.or_mask & (u16)~decoded.and_mask));
+    value = (uint16_t)((server->scratch.registers[0] & decoded.and_mask) |
+                  (decoded.or_mask & (uint16_t)~decoded.and_mask));
     status = server->callbacks.write_single_register(server->callbacks.ctx, decoded.address, value);
     if (status != MODLET_OK) {
         return respond_callback_error(function, status, buf, cap, len);
@@ -210,9 +210,9 @@ static modlet_err_t process_mask_write_register(modlet_server_t *server, u8 func
     return modlet_mask_write_register_response_encode(&response, buf, cap, len);
 }
 
-static modlet_err_t process_write_multiple_coils(modlet_server_t *server, u8 function,
-                                                 const modlet_pdu_t *request, u8 *buf, usize cap,
-                                                 usize *len) {
+static modlet_err_t process_write_multiple_coils(modlet_server_t *server, uint8_t function,
+                                                 const modlet_pdu_t *request, uint8_t *buf, size_t cap,
+                                                 size_t *len) {
     modlet_write_multiple_coils_request_t decoded;
     modlet_write_multiple_response_t response;
     modlet_err_t status;
@@ -241,9 +241,9 @@ static modlet_err_t process_write_multiple_coils(modlet_server_t *server, u8 fun
     return modlet_write_multiple_response_encode(&response, buf, cap, len);
 }
 
-static modlet_err_t process_write_multiple_registers(modlet_server_t *server, u8 function,
-                                                     const modlet_pdu_t *request, u8 *buf,
-                                                     usize cap, usize *len) {
+static modlet_err_t process_write_multiple_registers(modlet_server_t *server, uint8_t function,
+                                                     const modlet_pdu_t *request, uint8_t *buf,
+                                                     size_t cap, size_t *len) {
     modlet_write_multiple_registers_request_t decoded;
     modlet_write_multiple_response_t response;
     modlet_err_t status;
@@ -273,14 +273,14 @@ static modlet_err_t process_write_multiple_registers(modlet_server_t *server, u8
     return modlet_write_multiple_response_encode(&response, buf, cap, len);
 }
 
-static modlet_err_t process_read_write_registers(modlet_server_t *server, u8 function,
-                                                 const modlet_pdu_t *request, u8 *buf, usize cap,
-                                                 usize *len) {
+static modlet_err_t process_read_write_registers(modlet_server_t *server, uint8_t function,
+                                                 const modlet_pdu_t *request, uint8_t *buf, size_t cap,
+                                                 size_t *len) {
     modlet_read_write_registers_request_t decoded;
     modlet_read_write_registers_response_t response;
     modlet_server_read_registers_fn read_callback;
     modlet_server_write_multiple_registers_fn write_callback;
-    usize required;
+    size_t required;
     modlet_err_t status;
 
     status = modlet_read_write_registers_request_decode(
@@ -298,7 +298,7 @@ static modlet_err_t process_read_write_registers(modlet_server_t *server, u8 fun
 
     /* Pre-validate the read response size so a short buffer cannot apply the
        write and then fail to answer. */
-    required = 2u + (usize)decoded.read_quantity * 2u;
+    required = 2u + (size_t)decoded.read_quantity * 2u;
     if (cap < required) {
         return MODLET_ERR_BUFFER_TOO_SMALL;
     }
@@ -321,14 +321,14 @@ static modlet_err_t process_read_write_registers(modlet_server_t *server, u8 fun
 }
 
 #if MODLET_ENABLE_FILE_RECORDS
-static modlet_err_t process_read_file_record(modlet_server_t *server, u8 function,
-                                             const modlet_pdu_t *request, u8 *buf, usize cap,
-                                             usize *len) {
+static modlet_err_t process_read_file_record(modlet_server_t *server, uint8_t function,
+                                             const modlet_pdu_t *request, uint8_t *buf, size_t cap,
+                                             size_t *len) {
     modlet_read_file_record_request_t decoded;
     modlet_read_file_record_subrequest_t subrequests[MODLET_MAX_FC14_SUBREQUESTS];
     modlet_writer_t writer;
-    usize required = 2u;
-    u8 i;
+    size_t required = 2u;
+    uint8_t i;
     modlet_err_t status;
 
     status = modlet_read_file_record_request_decode(request->data, request->len, &decoded,
@@ -337,7 +337,7 @@ static modlet_err_t process_read_file_record(modlet_server_t *server, u8 functio
         return respond_request_error(function, status, buf, cap, len);
     }
     for (i = 0u; i < decoded.count; i++) {
-        required += 2u + (usize)decoded.subrequests[i].record_length * 2u;
+        required += 2u + (size_t)decoded.subrequests[i].record_length * 2u;
     }
     if (required > MODLET_MAX_PDU) {
         return respond_request_error(function, MODLET_ERR_MALFORMED, buf, cap, len);
@@ -351,10 +351,10 @@ static modlet_err_t process_read_file_record(modlet_server_t *server, u8 functio
 
     modlet_writer_init(&writer, buf, cap);
     modlet_writer_put_u8(&writer, function);
-    modlet_writer_put_u8(&writer, (u8)(required - 2u));
+    modlet_writer_put_u8(&writer, (uint8_t)(required - 2u));
     for (i = 0u; i < decoded.count; i++) {
         const modlet_read_file_record_subrequest_t *subrequest = &decoded.subrequests[i];
-        u16 j;
+        uint16_t j;
 
         status = server->callbacks.read_file_record(
             server->callbacks.ctx, subrequest->file_number, subrequest->record_number,
@@ -362,7 +362,7 @@ static modlet_err_t process_read_file_record(modlet_server_t *server, u8 functio
         if (status != MODLET_OK) {
             return respond_callback_error(function, status, buf, cap, len);
         }
-        modlet_writer_put_u8(&writer, (u8)(1u + 2u * subrequest->record_length));
+        modlet_writer_put_u8(&writer, (uint8_t)(1u + 2u * subrequest->record_length));
         modlet_writer_put_u8(&writer, MODLET_FILE_RECORD_REFERENCE_TYPE);
         for (j = 0u; j < subrequest->record_length; j++) {
             modlet_writer_put_u16(&writer, server->scratch.registers[j]);
@@ -377,16 +377,16 @@ static modlet_err_t process_read_file_record(modlet_server_t *server, u8 functio
 #endif
 
 #if MODLET_ENABLE_FILE_RECORDS
-static modlet_err_t process_write_file_record(modlet_server_t *server, u8 function,
-                                              const modlet_pdu_t *request, u8 *buf, usize cap,
-                                              usize *len) {
+static modlet_err_t process_write_file_record(modlet_server_t *server, uint8_t function,
+                                              const modlet_pdu_t *request, uint8_t *buf, size_t cap,
+                                              size_t *len) {
     modlet_writer_t writer;
-    usize required;
-    usize offset = 0u;
-    usize reg_offset = 0u;
-    usize count = 0u;
-    usize total_registers = 0u;
-    u8 i;
+    size_t required;
+    size_t offset = 0u;
+    size_t reg_offset = 0u;
+    size_t count = 0u;
+    size_t total_registers = 0u;
+    uint8_t i;
     modlet_err_t status;
 
     status = modlet_write_file_record_request_validate(
@@ -409,19 +409,19 @@ static modlet_err_t process_write_file_record(modlet_server_t *server, u8 functi
 
     modlet_writer_init(&writer, buf, cap);
     modlet_writer_put_u8(&writer, function);
-    modlet_writer_put_u8(&writer, (u8)(required - 2u));
+    modlet_writer_put_u8(&writer, (uint8_t)(required - 2u));
     for (i = 0u; i < count; i++) {
-        const u8 *subrequest = request->data + 2u + offset;
-        u16 record_number = modlet_be16_get(subrequest + 3u);
-        u16 record_length = modlet_be16_get(subrequest + 5u);
-        u16 j;
+        const uint8_t *subrequest = request->data + 2u + offset;
+        uint16_t record_number = modlet_be16_get(subrequest + 3u);
+        uint16_t record_length = modlet_be16_get(subrequest + 5u);
+        uint16_t j;
 
         if (subrequest[0] != MODLET_FILE_RECORD_REFERENCE_TYPE) {
             return respond_request_error(function, MODLET_ERR_VALUE, buf, cap, len);
         }
         for (j = 0u; j < record_length; j++) {
             server->scratch.write_registers[reg_offset + j] =
-                modlet_be16_get(subrequest + 7u + (usize)j * 2u);
+                modlet_be16_get(subrequest + 7u + (size_t)j * 2u);
         }
 
         status = server->callbacks.write_file_record(
@@ -439,7 +439,7 @@ static modlet_err_t process_write_file_record(modlet_server_t *server, u8 functi
         }
 
         reg_offset += record_length;
-        offset += 7u + (usize)record_length * 2u;
+        offset += 7u + (size_t)record_length * 2u;
     }
     if (modlet_writer_status(&writer) != MODLET_OK) {
         return modlet_writer_status(&writer);
@@ -451,8 +451,8 @@ static modlet_err_t process_write_file_record(modlet_server_t *server, u8 functi
 
 #if MODLET_ENABLE_DEVICE_ID
 static int device_id_table_valid(const modlet_device_id_t *device_id) {
-    u8 previous_id = 0u;
-    u8 i;
+    uint8_t previous_id = 0u;
+    uint8_t i;
 
     if (device_id->conformity < MODLET_DEVID_BASIC ||
         device_id->conformity > MODLET_DEVID_EXTENDED) {
@@ -478,21 +478,21 @@ static int device_id_table_valid(const modlet_device_id_t *device_id) {
 #endif
 
 #if MODLET_ENABLE_DEVICE_ID
-static modlet_err_t process_read_device_id(modlet_server_t *server, u8 function,
-                                           const modlet_pdu_t *request, u8 *buf, usize cap,
-                                           usize *len) {
+static modlet_err_t process_read_device_id(modlet_server_t *server, uint8_t function,
+                                           const modlet_pdu_t *request, uint8_t *buf, size_t cap,
+                                           size_t *len) {
     modlet_read_device_id_request_t decoded;
     modlet_read_device_id_response_t response;
     const modlet_device_id_t *device_id;
     const modlet_device_id_object_t *objects;
-    usize used;
-    u8 start = 0u;
-    u8 sent = 0u;
-    u8 more_follows = 0u;
-    u8 next_object_id = 0u;
-    u8 level;
-    u8 i;
-    u8 j;
+    size_t used;
+    uint8_t start = 0u;
+    uint8_t sent = 0u;
+    uint8_t more_follows = 0u;
+    uint8_t next_object_id = 0u;
+    uint8_t level;
+    uint8_t i;
+    uint8_t j;
     modlet_err_t status;
 
     status = modlet_read_device_id_request_decode(request->data, request->len, &decoded);
@@ -554,12 +554,12 @@ static modlet_err_t process_read_device_id(modlet_server_t *server, u8 function,
             object->value == NULL) {
             return respond_exception(function, MODLET_EXC_SERVER_DEVICE_FAILURE, buf, cap, len);
         }
-        if (2u + (usize)object->length > MODLET_MAX_PDU - used) {
+        if (2u + (size_t)object->length > MODLET_MAX_PDU - used) {
             more_follows = 0xFFu;
             next_object_id = object->id;
             break;
         }
-        if (2u + (usize)object->length > cap - used) {
+        if (2u + (size_t)object->length > cap - used) {
             if (sent == 0u) {
                 return MODLET_ERR_BUFFER_TOO_SMALL;
             }
@@ -567,7 +567,7 @@ static modlet_err_t process_read_device_id(modlet_server_t *server, u8 function,
             next_object_id = object->id;
             break;
         }
-        used += 2u + (usize)object->length;
+        used += 2u + (size_t)object->length;
         sent++;
         if (decoded.read_code == MODLET_DEVID_SPECIFIC) {
             break;
@@ -580,7 +580,7 @@ static modlet_err_t process_read_device_id(modlet_server_t *server, u8 function,
     response.function = function;
     response.mei = MODLET_MEI_READ_DEVICE_IDENTIFICATION;
     response.read_code = decoded.read_code;
-    response.conformity = (u8)(MODLET_DEVID_INDIVIDUAL_ACCESS | level);
+    response.conformity = (uint8_t)(MODLET_DEVID_INDIVIDUAL_ACCESS | level);
     response.more_follows = more_follows;
     response.next_object_id = next_object_id;
     response.count = sent;
@@ -599,9 +599,9 @@ modlet_err_t modlet_server_init(modlet_server_t *server,
     return MODLET_OK;
 }
 
-modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *request, u8 *buf,
-                                   usize cap, usize *len) {
-    u8 function;
+modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *request, uint8_t *buf,
+                                   size_t cap, size_t *len) {
+    uint8_t function;
 
     if (server == NULL || request == NULL || buf == NULL || len == NULL) {
         return MODLET_ERR_NULL_POINTER;
@@ -655,7 +655,7 @@ modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *
 }
 
 #if MODLET_ENABLE_RTU
-static int modlet_is_broadcast_write(u8 function) {
+static int modlet_is_broadcast_write(uint8_t function) {
     return function == MODLET_FC_WRITE_SINGLE_COIL ||
            function == MODLET_FC_WRITE_SINGLE_REGISTER ||
            function == MODLET_FC_WRITE_MULTIPLE_COILS ||
@@ -671,11 +671,11 @@ static int modlet_is_broadcast_write(u8 function) {
    or a negative error code when processing or encoding failed. Allocation-free;
    no I/O; all buffers caller-provided. */
 modlet_err_t modlet_server_process_rtu_adu(
-    modlet_server_t *server, u8 server_unit, const modlet_rtu_adu_t *adu,
-    u8 *frame, usize cap, usize *frame_len) {
-    u8 pdu[MODLET_MAX_PDU];
+    modlet_server_t *server, uint8_t server_unit, const modlet_rtu_adu_t *adu,
+    uint8_t *frame, size_t cap, size_t *frame_len) {
+    uint8_t pdu[MODLET_MAX_PDU];
     modlet_pdu_t response = {0};
-    usize response_len = 0u;
+    size_t response_len = 0u;
     modlet_err_t err;
 
     if (server == NULL || adu == NULL || frame == NULL || frame_len == NULL) {
@@ -685,7 +685,7 @@ modlet_err_t modlet_server_process_rtu_adu(
 
     if (adu->unit == 0u) {
         /* Broadcast: only write function codes are accepted; reads are rejected. */
-        u8 function = adu->pdu.len > 0u && adu->pdu.data != NULL ? adu->pdu.data[0] : 0u;
+        uint8_t function = adu->pdu.len > 0u && adu->pdu.data != NULL ? adu->pdu.data[0] : 0u;
         if (!modlet_is_broadcast_write(function)) {
             return MODLET_ERR_INVALID_ARGUMENT;
         }
@@ -719,11 +719,11 @@ modlet_err_t modlet_server_process_rtu_adu(
    or a negative error code when processing or encoding failed. Allocation-free;
    no I/O; all buffers caller-provided. */
 modlet_err_t modlet_server_process_tcp_adu(
-    modlet_server_t *server, u8 server_unit, const modlet_tcp_adu_t *adu,
-    u8 *frame, usize cap, usize *frame_len) {
-    u8 pdu[MODLET_MAX_PDU];
+    modlet_server_t *server, uint8_t server_unit, const modlet_tcp_adu_t *adu,
+    uint8_t *frame, size_t cap, size_t *frame_len) {
+    uint8_t pdu[MODLET_MAX_PDU];
     modlet_pdu_t response = {0};
-    usize response_len = 0u;
+    size_t response_len = 0u;
     modlet_err_t err;
 
     if (server == NULL || adu == NULL || frame == NULL || frame_len == NULL) {

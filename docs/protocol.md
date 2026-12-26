@@ -107,7 +107,7 @@ All multi-byte integers in PDUs and MBAP headers are **big-endian** (network byt
 
 - **Request (5 bytes)**: `[fc (1)] [address (2)] [value (2)]`
   - For FC `05`, `value` must be `0x0000` or `0xFF00` (otherwise `MODLET_ERR_VALUE`).
-  - For FC `06`, any `u16` value is valid.
+  - For FC `06`, any `uint16_t` value is valid.
 - **Response (5 bytes)**: Exact echo of the 5-byte request.
 
 ### FC `0F` (Write Multiple Coils)
@@ -128,7 +128,7 @@ All multi-byte integers in PDUs and MBAP headers are **big-endian** (network byt
   `[0x14 (1)] [byte_count (1)] [subrequest ...]`
   - Each subrequest is `[reference_type = 0x06 (1)] [file_number (2)] [record_number (2)] [record_length (2)]`.
   - `byte_count` is a non-zero multiple of `7`, at most `245`; a request may contain `1..35` subrequests.
-  - `record_number` is `0..9999`; `record_length` is `1..125` registers. File numbers use the full `u16` range.
+  - `record_number` is `0..9999`; `record_length` is `1..125` registers. File numbers use the full `uint16_t` range.
 - **Response (`2 + byte_count` bytes)**:
   `[0x14 (1)] [byte_count (1)] [subresponse ...]`
   - Each subresponse is `[length (1)] [reference_type = 0x06 (1)] [registers (2 * quantity)]`.

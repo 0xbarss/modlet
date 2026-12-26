@@ -77,10 +77,10 @@
  *             unsigned arithmetic in the caller.
  */
 typedef struct bare_metal_uart {
-    void (*init)(u32 baud_rate);
-    void (*write_byte)(u8 byte);
-    int  (*read_byte)(u8 *byte); /* 1 = a byte was read, 0 = none available */
-    u32  (*now_ms)(void);        /* monotonic millisecond clock */
+    void (*init)(uint32_t baud_rate);
+    void (*write_byte)(uint8_t byte);
+    int  (*read_byte)(uint8_t *byte); /* 1 = a byte was read, 0 = none available */
+    uint32_t  (*now_ms)(void);        /* monotonic millisecond clock */
 } bare_metal_uart_t;
 
 /*
@@ -88,20 +88,20 @@ typedef struct bare_metal_uart {
  * Each stub returns a neutral value so the example compiles and links on a
  * host but performs no real I/O. Replace with real hardware accessors.
  */
-static void stub_uart_init(u32 baud_rate) {
+static void stub_uart_init(uint32_t baud_rate) {
     (void)baud_rate; /* no hardware to configure in the stub */
 }
 
-static void stub_uart_write_byte(u8 byte) {
+static void stub_uart_write_byte(uint8_t byte) {
     (void)byte; /* no UART transmitter in the stub */
 }
 
-static int stub_uart_read_byte(u8 *byte) {
+static int stub_uart_read_byte(uint8_t *byte) {
     (void)byte; /* no UART receiver in the stub */
     return 0;
 }
 
-static u32 stub_uart_now_ms(void) {
+static uint32_t stub_uart_now_ms(void) {
     return 0u; /* stub clock always returns 0; real MCUs must provide monotonic time */
 }
 
@@ -132,9 +132,9 @@ static const bare_metal_uart_t stub_uart = {
  */
 #define BARE_METAL_RX_RING_SIZE 256u
 
-static volatile u8  rx_ring[BARE_METAL_RX_RING_SIZE];
-static volatile u16 rx_head; /* ISR writes here */
-static volatile u16 rx_tail; /* main loop reads here */
+static volatile uint8_t  rx_ring[BARE_METAL_RX_RING_SIZE];
+static volatile uint16_t rx_head; /* ISR writes here */
+static volatile uint16_t rx_tail; /* main loop reads here */
 static volatile int rx_overflow; /* set if ring buffer overflowed */
 
 static void rx_ring_init(void) {
@@ -152,8 +152,8 @@ static void rx_ring_init(void) {
  * which the main loop never writes, so no atomic section is needed for the
  * push itself. rx_overflow is also ISR-only write / main-loop-only read.
  */
-static void rx_ring_push(u8 byte) {
-    u16 next = (u16)((rx_head + 1u) % BARE_METAL_RX_RING_SIZE);
+static void rx_ring_push(uint8_t byte) {
+    uint16_t next = (uint16_t)((rx_head + 1u) % BARE_METAL_RX_RING_SIZE);
 
     if (next != rx_tail) {
         rx_ring[rx_head] = byte;
@@ -171,17 +171,17 @@ static void rx_ring_push(u8 byte) {
  * rx_ring[rx_tail], which the ISR never writes, so no atomic section is
  * needed for the pop itself.
  */
-static int rx_ring_pop(u8 *byte) {
+static int rx_ring_pop(uint8_t *byte) {
     if (rx_tail == rx_head) {
         return 0;
     }
     *byte = rx_ring[rx_tail];
-    rx_tail = (u16)((rx_tail + 1u) % BARE_METAL_RX_RING_SIZE);
+    rx_tail = (uint16_t)((rx_tail + 1u) % BARE_METAL_RX_RING_SIZE);
     return 1;
 }
 
-static u16 rx_ring_count(void) {
-    return (u16)((rx_head + BARE_METAL_RX_RING_SIZE - rx_tail) %
+static uint16_t rx_ring_count(void) {
+    return (uint16_t)((rx_head + BARE_METAL_RX_RING_SIZE - rx_tail) %
                  BARE_METAL_RX_RING_SIZE);
 }
 
@@ -204,8 +204,8 @@ static u16 rx_ring_count(void) {
  */
 #define BARE_METAL_RTU_BITS 38500u
 
-static u32 bare_metal_rtu_gap_ms(u32 baud) {
-    u32 gap = (BARE_METAL_RTU_BITS + baud - 1u) / baud;
+static uint32_t bare_metal_rtu_gap_ms(uint32_t baud) {
+    uint32_t gap = (BARE_METAL_RTU_BITS + baud - 1u) / baud;
 
     return gap < 2u ? 2u : gap;
 }
@@ -220,16 +220,16 @@ static u32 bare_metal_rtu_gap_ms(u32 baud) {
  */
 #define BARE_METAL_DEMO_POINTS 16u
 
-static u16 demo_holding[BARE_METAL_DEMO_POINTS];
-static u16 demo_input[BARE_METAL_DEMO_POINTS];
+static uint16_t demo_holding[BARE_METAL_DEMO_POINTS];
+static uint16_t demo_input[BARE_METAL_DEMO_POINTS];
 
 /*
  * Copies a range of 16-bit registers from a source table into an output
  * array. Returns MODLET_ERR_ADDRESS if start or quantity is out of range.
  */
-static modlet_err_t copy_u16_array(const u16 *source, u16 start, u16 quantity,
-                                   u16 *registers) {
-    u16 i;
+static modlet_err_t copy_u16_array(const uint16_t *source, uint16_t start, uint16_t quantity,
+                                   uint16_t *registers) {
+    uint16_t i;
 
     if (start > BARE_METAL_DEMO_POINTS ||
         quantity > BARE_METAL_DEMO_POINTS - start) {
@@ -251,7 +251,7 @@ static modlet_err_t copy_u16_array(const u16 *source, u16 start, u16 quantity,
  * The (void) casts silence -Werror=unused-parameter for parameters that the
  * stub does not yet use; real implementations will reference them.
  */
-static modlet_err_t read_coils_cb(void *ctx, u16 start, u16 quantity, u8 *bits) {
+static modlet_err_t read_coils_cb(void *ctx, uint16_t start, uint16_t quantity, uint8_t *bits) {
     (void)ctx;            /* application context, not used by stub */
     (void)start;          /* starting coil address */
     (void)quantity;       /* number of coils to read */
@@ -259,8 +259,8 @@ static modlet_err_t read_coils_cb(void *ctx, u16 start, u16 quantity, u8 *bits) 
     return MODLET_OK;     /* implementer fills bits[0..quantity-1] */
 }
 
-static modlet_err_t read_discrete_inputs_cb(void *ctx, u16 start, u16 quantity,
-                                            u8 *bits) {
+static modlet_err_t read_discrete_inputs_cb(void *ctx, uint16_t start, uint16_t quantity,
+                                            uint8_t *bits) {
     (void)ctx;
     (void)start;
     (void)quantity;
@@ -268,34 +268,34 @@ static modlet_err_t read_discrete_inputs_cb(void *ctx, u16 start, u16 quantity,
     return MODLET_OK;
 }
 
-static modlet_err_t read_holding_registers_cb(void *ctx, u16 start, u16 quantity,
-                                              u16 *registers) {
+static modlet_err_t read_holding_registers_cb(void *ctx, uint16_t start, uint16_t quantity,
+                                              uint16_t *registers) {
     (void)ctx;
     return copy_u16_array(demo_holding, start, quantity, registers);
 }
 
-static modlet_err_t read_input_registers_cb(void *ctx, u16 start, u16 quantity,
-                                            u16 *registers) {
+static modlet_err_t read_input_registers_cb(void *ctx, uint16_t start, uint16_t quantity,
+                                            uint16_t *registers) {
     (void)ctx;
     return copy_u16_array(demo_input, start, quantity, registers);
 }
 
-static modlet_err_t write_single_coil_cb(void *ctx, u16 address, u16 value) {
+static modlet_err_t write_single_coil_cb(void *ctx, uint16_t address, uint16_t value) {
     (void)ctx;            /* application context, not used by stub */
     (void)address;        /* coil address to write */
     (void)value;          /* MODLET_COIL_OFF or MODLET_COIL_ON */
     return MODLET_OK;
 }
 
-static modlet_err_t write_single_register_cb(void *ctx, u16 address, u16 value) {
+static modlet_err_t write_single_register_cb(void *ctx, uint16_t address, uint16_t value) {
     (void)ctx;
     (void)address;        /* holding register address */
     (void)value;          /* 16-bit value to write */
     return MODLET_OK;
 }
 
-static modlet_err_t write_multiple_coils_cb(void *ctx, u16 start, u16 quantity,
-                                            const u8 *values) {
+static modlet_err_t write_multiple_coils_cb(void *ctx, uint16_t start, uint16_t quantity,
+                                            const uint8_t *values) {
     (void)ctx;
     (void)start;          /* starting coil address */
     (void)quantity;       /* number of coils to write */
@@ -303,8 +303,8 @@ static modlet_err_t write_multiple_coils_cb(void *ctx, u16 start, u16 quantity,
     return MODLET_OK;
 }
 
-static modlet_err_t write_multiple_registers_cb(void *ctx, u16 start,
-                                                u16 quantity, const u16 *values) {
+static modlet_err_t write_multiple_registers_cb(void *ctx, uint16_t start,
+                                                uint16_t quantity, const uint16_t *values) {
     (void)ctx;
     (void)start;          /* starting holding register address */
     (void)quantity;       /* number of registers to write */
@@ -339,15 +339,15 @@ static const modlet_server_callbacks_t demo_callbacks = {
 
 int main(void) {
     modlet_server_t server;
-    u32             baud = 115200u;
-    u32             gap_ms;
-    u8              frame[MODLET_MAX_RTU_ADU];
-    usize           rx_len = 0;
-    u32             frame_start_ms = 0u;
+    uint32_t             baud = 115200u;
+    uint32_t             gap_ms;
+    uint8_t              frame[MODLET_MAX_RTU_ADU];
+    size_t           rx_len = 0;
+    uint32_t             frame_start_ms = 0u;
     int             frame_in_progress = 0;
-    u8              tx_buf[MODLET_MAX_RTU_ADU];
-    usize           tx_len = 0;
-    usize           i;
+    uint8_t              tx_buf[MODLET_MAX_RTU_ADU];
+    size_t           tx_len = 0;
+    size_t           i;
 
     /*
      * Step 1: Initialize the UART driver at the configured baud rate.
@@ -384,11 +384,11 @@ int main(void) {
      *   d) Handle ring buffer overflow by aborting the current frame.
      */
     for (;;) {
-        u32 now;
+        uint32_t now;
 
         /* --- Drain UART into RX ring buffer (from ISR shadow copy) --- */
         {
-            u8 byte;
+            uint8_t byte;
             while (stub_uart.read_byte(&byte)) {
                 rx_ring_push(byte);
             }
@@ -398,7 +398,7 @@ int main(void) {
 
         /* --- Assemble frames from the ring buffer --- */
         while (rx_ring_count() > 0u) {
-            u8 byte;
+            uint8_t byte;
 
             /*
              * Start a new frame when we pop the first byte after an idle
@@ -437,11 +437,11 @@ int main(void) {
          * comparison works correctly across millisecond clock rollover.
          */
         if (frame_in_progress && rx_len > 0u &&
-            (u32)(now - frame_start_ms) >= gap_ms) {
+            (uint32_t)(now - frame_start_ms) >= gap_ms) {
 
             modlet_rtu_adu_t adu;
-            u8               response[MODLET_MAX_RTU_ADU];
-            usize            response_len = 0;
+            uint8_t               response[MODLET_MAX_RTU_ADU];
+            size_t            response_len = 0;
 
             /*
              * Step A: Decode the raw bytes into an RTU ADU. This validates

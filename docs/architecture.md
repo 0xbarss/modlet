@@ -81,7 +81,7 @@ Optional Edge Layer (libmodlet_posix.a):
 - The core library (`libmodlet.a`) never calls `malloc`, `free`, or `stdio`/`unistd` functions, enabling bare-metal embedded targets (verified via `arm-none-eabi-gcc` Cortex-M0+ CI builds).
 
 ### Non-Owning PDU Views (`modlet_pdu_t`)
-- `modlet_pdu_t` holds `{ const u8 *data; usize len; }` and never owns the underlying bytes.
+- `modlet_pdu_t` holds `{ const uint8_t *data; size_t len; }` and never owns the underlying bytes.
 - Decoded RTU/TCP ADU views point directly into the caller's frame buffer or `modlet_tcp_parser_t.buffer` and remain valid only until that buffer is mutated, compacted, or reinitialized.
 - `modlet_client_response` exposes a view into the client's internal `rx` storage, valid until the next `modlet_client_start` or `modlet_client_init`.
 - FC `2B`/`0E` device identification values remain application-owned: the server callbacks table stores only a `const modlet_device_id_t *`, and responses copy bytes directly into the caller's output buffer without allocation or retention.
@@ -111,7 +111,7 @@ COMPLETE, FAILED, CANCELLED --start()--> SENDING
 
 ### Key State Machine Invariants
 
-- **Deadline tracking**: `started_ms` is captured in `modlet_client_start`, so the deadline covers both sending and waiting. If `timeout_ms != 0`, `modlet_client_poll` checks `(u32)(now - started_ms) >= timeout_ms` using unsigned wraparound-safe arithmetic; zero disables the deadline.
+- **Deadline tracking**: `started_ms` is captured in `modlet_client_start`, so the deadline covers both sending and waiting. If `timeout_ms != 0`, `modlet_client_poll` checks `(uint32_t)(now - started_ms) >= timeout_ms` using unsigned wraparound-safe arithmetic; zero disables the deadline.
 - **Cancellation**: `modlet_client_cancel` is accepted only in `SENDING` or `WAITING`, performs no transport I/O, and transitions to `CANCELLED`. It does not retract a partial or complete request or cancel server-side work.
 - **Restart and retry**: `start` is accepted from `IDLE`, `COMPLETE`, `FAILED`, or `CANCELLED`. The client never retries automatically. A timeout or cancellation after transmission begins leaves the outcome of a write unknown; retry policy belongs to the caller.
 - **Late responses**: TCP transaction IDs distinguish old responses only when the caller uses a different ID; avoid reusing an ID while a response from its earlier request may still arrive. RTU has no transaction ID, so a late response with the same unit and function code can complete a later transaction. The caller must drain or quarantine stale input before restarting an RTU transaction when that ambiguity matters.

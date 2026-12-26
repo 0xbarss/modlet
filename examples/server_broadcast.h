@@ -4,7 +4,7 @@
 #include "modlet/modlet.h"
 
 static int modlet_example_is_broadcast_write(const modlet_pdu_t *pdu) {
-    u8 fc;
+    uint8_t fc;
 
     if (pdu == NULL || pdu->len == 0u || pdu->data == NULL) {
         return 0;
@@ -16,9 +16,9 @@ static int modlet_example_is_broadcast_write(const modlet_pdu_t *pdu) {
 }
 
 static modlet_err_t modlet_example_process_serial_adu(modlet_server_t *server,
-                                                      const modlet_rtu_adu_t *adu, u8 *response,
-                                                      usize response_cap, usize *response_len) {
-    usize len;
+                                                      const modlet_rtu_adu_t *adu, uint8_t *response,
+                                                      size_t response_cap, size_t *response_len) {
+    size_t len;
     modlet_err_t err;
 
     if (server == NULL || adu == NULL || response_len == NULL) {

@@ -5,7 +5,7 @@ void setUp(void) {}
 void tearDown(void) {}
 
 static void test_reader_reads_big_endian_fields(void) {
-    const u8 frame[] = {0x12, 0x34, 0x56, 0x78};
+    const uint8_t frame[] = {0x12, 0x34, 0x56, 0x78};
     modlet_reader_t reader;
 
     modlet_reader_init(&reader, frame, sizeof(frame));
@@ -20,9 +20,9 @@ static void test_reader_reads_big_endian_fields(void) {
 }
 
 static void test_reader_takes_bytes_sequentially(void) {
-    const u8 frame[] = {0x01, 0x02, 0x03};
+    const uint8_t frame[] = {0x01, 0x02, 0x03};
     modlet_reader_t reader;
-    const u8 *view;
+    const uint8_t *view;
 
     modlet_reader_init(&reader, frame, sizeof(frame));
 
@@ -36,7 +36,7 @@ static void test_reader_takes_bytes_sequentially(void) {
 }
 
 static void test_reader_rejects_truncated_field(void) {
-    const u8 frame[] = {0x12};
+    const uint8_t frame[] = {0x12};
     modlet_reader_t reader;
 
     modlet_reader_init(&reader, frame, sizeof(frame));
@@ -51,7 +51,7 @@ static void test_reader_rejects_truncated_field(void) {
 }
 
 static void test_reader_rejects_truncated_take(void) {
-    const u8 frame[] = {0x01, 0x02};
+    const uint8_t frame[] = {0x01, 0x02};
     modlet_reader_t reader;
 
     modlet_reader_init(&reader, frame, sizeof(frame));
@@ -85,7 +85,7 @@ static void test_reader_rejects_null_data_with_length(void) {
 }
 
 static void test_reader_fail_keeps_first_error(void) {
-    const u8 frame[] = {0x01};
+    const uint8_t frame[] = {0x01};
     modlet_reader_t reader;
 
     modlet_reader_init(&reader, frame, sizeof(frame));
@@ -100,8 +100,8 @@ static void test_reader_fail_keeps_first_error(void) {
 }
 
 static void test_writer_writes_big_endian_fields(void) {
-    const u8 tail[] = {0xAA, 0xBB};
-    u8 buf[8] = {0};
+    const uint8_t tail[] = {0xAA, 0xBB};
+    uint8_t buf[8] = {0};
     modlet_writer_t writer;
 
     modlet_writer_init(&writer, buf, sizeof(buf));
@@ -122,7 +122,7 @@ static void test_writer_writes_big_endian_fields(void) {
 }
 
 static void test_writer_accepts_exact_capacity(void) {
-    u8 buf[3] = {0};
+    uint8_t buf[3] = {0};
     modlet_writer_t writer;
 
     modlet_writer_init(&writer, buf, sizeof(buf));
@@ -138,7 +138,7 @@ static void test_writer_accepts_exact_capacity(void) {
 }
 
 static void test_writer_overflow_leaves_buffer_untouched(void) {
-    u8 buf[3] = {0xEE, 0xEE, 0xEE};
+    uint8_t buf[3] = {0xEE, 0xEE, 0xEE};
     modlet_writer_t writer;
 
     modlet_writer_init(&writer, buf, sizeof(buf));
@@ -181,7 +181,7 @@ static void test_writer_rejects_null_buffer_with_capacity(void) {
 }
 
 static void test_writer_rejects_null_source(void) {
-    u8 buf[4] = {0};
+    uint8_t buf[4] = {0};
     modlet_writer_t writer;
 
     modlet_writer_init(&writer, buf, sizeof(buf));
@@ -192,7 +192,7 @@ static void test_writer_rejects_null_source(void) {
 }
 
 static void test_writer_fail_keeps_first_error(void) {
-    u8 buf[4] = {0};
+    uint8_t buf[4] = {0};
     modlet_writer_t writer;
 
     modlet_writer_init(&writer, buf, sizeof(buf));

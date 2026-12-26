@@ -4,10 +4,10 @@
 void setUp(void) {}
 void tearDown(void) {}
 
-static usize make_frame(u16 transaction_id, u8 unit, const u8 *pdu, usize pdu_len, u8 *buf,
-                        usize cap) {
+static size_t make_frame(uint16_t transaction_id, uint8_t unit, const uint8_t *pdu, size_t pdu_len, uint8_t *buf,
+                        size_t cap) {
     const modlet_pdu_t view = {pdu, pdu_len};
-    usize len = 0;
+    size_t len = 0;
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK,
                           modlet_tcp_adu_encode(transaction_id, unit, &view, buf, cap, &len));
@@ -15,11 +15,11 @@ static usize make_frame(u16 transaction_id, u8 unit, const u8 *pdu, usize pdu_le
 }
 
 static void test_encode_and_decode_request_frame(void) {
-    const u8 pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 expected[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t expected[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
     modlet_tcp_adu_t adu;
-    u8 buf[MODLET_MAX_TCP_ADU];
-    usize len;
+    uint8_t buf[MODLET_MAX_TCP_ADU];
+    size_t len;
 
     len = make_frame(0x0001, 0x01, pdu, sizeof(pdu), buf, sizeof(buf));
     TEST_ASSERT_EQUAL_INT((int)sizeof(expected), (int)len);
@@ -33,19 +33,19 @@ static void test_encode_and_decode_request_frame(void) {
 }
 
 static void test_boundary_frames(void) {
-    const u8 minimum[] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x03};
+    const uint8_t minimum[] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x03};
     modlet_tcp_adu_t adu;
-    u8 pdu[MODLET_MAX_PDU];
-    u8 buf[MODLET_MAX_TCP_ADU];
-    usize len;
-    usize i;
+    uint8_t pdu[MODLET_MAX_PDU];
+    uint8_t buf[MODLET_MAX_TCP_ADU];
+    size_t len;
+    size_t i;
 
     TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_tcp_adu_decode(minimum, sizeof(minimum), &adu));
     TEST_ASSERT_EQUAL_INT(1, (int)adu.pdu.len);
     TEST_ASSERT_EQUAL_HEX8(0x03, adu.pdu.data[0]);
 
     for (i = 0; i < sizeof(pdu); i++) {
-        pdu[i] = (u8)i;
+        pdu[i] = (uint8_t)i;
     }
     len = make_frame(0xBEEF, 0xF7, pdu, sizeof(pdu), buf, sizeof(buf));
     TEST_ASSERT_EQUAL_INT((int)MODLET_MAX_TCP_ADU, (int)len);
@@ -58,11 +58,11 @@ static void test_boundary_frames(void) {
 }
 
 static void test_adu_rejects_bad_framing(void) {
-    u8 frame[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
-    u8 long_frame[sizeof(frame) + 1u] = {0};
-    u8 oversized[MODLET_MAX_TCP_ADU + 1u] = {0};
+    uint8_t frame[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    uint8_t long_frame[sizeof(frame) + 1u] = {0};
+    uint8_t oversized[MODLET_MAX_TCP_ADU + 1u] = {0};
     modlet_tcp_adu_t adu;
-    usize i;
+    size_t i;
 
     for (i = 0; i < sizeof(frame); i++) {
         TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRUNCATED, modlet_tcp_adu_decode(frame, i, &adu));
@@ -90,14 +90,14 @@ static void test_adu_rejects_bad_framing(void) {
 }
 
 static void test_adu_guards(void) {
-    const u8 pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     const modlet_pdu_t view = {pdu, sizeof(pdu)};
     const modlet_pdu_t empty = {pdu, 0};
     const modlet_pdu_t oversized = {pdu, MODLET_MAX_PDU + 1u};
     const modlet_pdu_t no_data = {NULL, 1};
     modlet_tcp_adu_t adu = {0};
-    u8 buf[MODLET_MAX_TCP_ADU];
-    usize len = 0;
+    uint8_t buf[MODLET_MAX_TCP_ADU];
+    size_t len = 0;
 
     TEST_ASSERT_EQUAL_INT(MODLET_ERR_TRUNCATED,
                           modlet_tcp_adu_encode(0x0001, 0x01, &empty, buf, sizeof(buf), &len));
@@ -119,13 +119,13 @@ static void test_adu_guards(void) {
 }
 
 static void test_parser_feed_one_byte_at_a_time(void) {
-    const u8 pdu[] = {0x04, 0x00, 0x00, 0x00, 0x02};
+    const uint8_t pdu[] = {0x04, 0x00, 0x00, 0x00, 0x02};
     modlet_tcp_parser_t parser;
     modlet_tcp_adu_t adu;
-    u8 frame[MODLET_MAX_TCP_ADU];
-    usize frame_len;
-    usize consumed;
-    usize i;
+    uint8_t frame[MODLET_MAX_TCP_ADU];
+    size_t frame_len;
+    size_t consumed;
+    size_t i;
     modlet_err_t err;
 
     frame_len = make_frame(0x0102, 0x22, pdu, sizeof(pdu), frame, sizeof(frame));
@@ -148,14 +148,14 @@ static void test_parser_feed_one_byte_at_a_time(void) {
 }
 
 static void test_parser_handles_coalesced_frames(void) {
-    const u8 pdu_one[] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    const u8 pdu_two[] = {0x04, 0x00, 0x00, 0x00, 0x02};
+    const uint8_t pdu_one[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t pdu_two[] = {0x04, 0x00, 0x00, 0x00, 0x02};
     modlet_tcp_parser_t parser;
     modlet_tcp_adu_t adu;
-    u8 stream[2u * MODLET_MAX_TCP_ADU];
-    usize first;
-    usize second;
-    usize consumed;
+    uint8_t stream[2u * MODLET_MAX_TCP_ADU];
+    size_t first;
+    size_t second;
+    size_t consumed;
 
     first = make_frame(0x0102, 0x01, pdu_one, sizeof(pdu_one), stream, sizeof(stream));
     second =
@@ -178,16 +178,16 @@ static void test_parser_handles_coalesced_frames(void) {
 }
 
 static void test_parser_handles_input_larger_than_buffer(void) {
-    u8 pdu[MODLET_MAX_PDU];
+    uint8_t pdu[MODLET_MAX_PDU];
     modlet_tcp_parser_t parser;
     modlet_tcp_adu_t adu;
-    u8 chunk[MODLET_MAX_TCP_ADU + 1u];
-    usize len;
-    usize consumed;
-    usize i;
+    uint8_t chunk[MODLET_MAX_TCP_ADU + 1u];
+    size_t len;
+    size_t consumed;
+    size_t i;
 
     for (i = 0; i < sizeof(pdu); i++) {
-        pdu[i] = (u8)i;
+        pdu[i] = (uint8_t)i;
     }
     len = make_frame(0x1111, 0x01, pdu, sizeof(pdu), chunk, sizeof(chunk));
     TEST_ASSERT_EQUAL_INT((int)MODLET_MAX_TCP_ADU, (int)len);
@@ -207,12 +207,12 @@ static void test_parser_handles_input_larger_than_buffer(void) {
 }
 
 static void test_parser_rejects_bad_framing(void) {
-    const u8 pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t pdu[] = {0x03, 0x00, 0x00, 0x00, 0x01};
     modlet_tcp_parser_t parser;
     modlet_tcp_adu_t adu;
-    u8 frame[MODLET_MAX_TCP_ADU];
-    usize frame_len;
-    usize consumed;
+    uint8_t frame[MODLET_MAX_TCP_ADU];
+    size_t frame_len;
+    size_t consumed;
 
     frame_len = make_frame(0x0001, 0x01, pdu, sizeof(pdu), frame, sizeof(frame));
 
@@ -234,12 +234,12 @@ static void test_parser_rejects_bad_framing(void) {
 }
 
 static void test_parser_recovers_after_reinitialization(void) {
-    const u8 pdu[] = {0x03, 0x00, 0x02, 0x00, 0x01};
+    const uint8_t pdu[] = {0x03, 0x00, 0x02, 0x00, 0x01};
     modlet_tcp_parser_t parser;
     modlet_tcp_adu_t adu;
-    u8 frame[MODLET_MAX_TCP_ADU];
-    usize frame_len;
-    usize consumed;
+    uint8_t frame[MODLET_MAX_TCP_ADU];
+    size_t frame_len;
+    size_t consumed;
 
     frame_len = make_frame(0x0001, 0x01, pdu, sizeof(pdu), frame, sizeof(frame));
     frame[3] = 0x01;
@@ -257,10 +257,10 @@ static void test_parser_recovers_after_reinitialization(void) {
 }
 
 static void test_parser_guards(void) {
-    const u8 frame[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
+    const uint8_t frame[] = {0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01};
     modlet_tcp_parser_t parser;
     modlet_tcp_adu_t adu = {0};
-    usize consumed = 99;
+    size_t consumed = 99;
 
     modlet_tcp_parser_init(NULL);
     modlet_tcp_parser_init(&parser);
