@@ -2,6 +2,8 @@
 
 #include "modlet/modlet.h"
 
+#include "example_utils.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -244,7 +246,7 @@ static int serve_tcp(const char *host, const char *port_text) {
     demo_data_t data;
     uint8_t buf[256];
     uint8_t frame[MODLET_MAX_TCP_ADU];
-    uint32_t port = (uint32_t)strtoul(port_text, NULL, 10);
+    uint16_t port;
     uint32_t last;
     unsigned requests = 0;
 
@@ -252,7 +254,10 @@ static int serve_tcp(const char *host, const char *port_text) {
     if (server_init(&server, &data) != MODLET_OK) {
         return fail("initialize server");
     }
-    if (modlet_posix_tcp_listen(&listener, host, (uint16_t)port, NULL) != MODLET_OK) {
+    if (parse_port(port_text, &port) != 0) {
+        return fail("invalid port");
+    }
+    if (modlet_posix_tcp_listen(&listener, host, port, NULL) != MODLET_OK) {
         return fail("listen on TCP socket");
     }
     printf("server: listening on %s:%u\n", host, (unsigned)port);

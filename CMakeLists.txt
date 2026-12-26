@@ -265,7 +265,7 @@ install(FILES
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND MODLET_BUILD_EXAMPLES)
   if(MODLET_ENABLE_SERVER AND (MODLET_ENABLE_RTU OR MODLET_ENABLE_TCP))
-    add_executable(modlet_example_server examples/server.c)
+    add_executable(modlet_example_server examples/server.c examples/example_utils.c)
     target_link_libraries(
       modlet_example_server
       PRIVATE modlet_posix modlet_build_options
@@ -273,7 +273,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND MODLET_BUILD_EXAMPLES)
   endif()
 
   if(MODLET_ENABLE_CLIENT AND (MODLET_ENABLE_RTU OR MODLET_ENABLE_TCP))
-    add_executable(modlet_example_client examples/client.c)
+    add_executable(modlet_example_client examples/client.c examples/example_utils.c)
     target_link_libraries(
       modlet_example_client
       PRIVATE modlet_posix modlet_build_options

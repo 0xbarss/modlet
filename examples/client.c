@@ -2,6 +2,8 @@
 
 #include "modlet/modlet.h"
 
+#include "example_utils.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -489,10 +491,13 @@ static int run_tcp(const char *host, const char *port_text) {
     modlet_posix_socket_t socket = {0};
     modlet_client_config_t config;
     modlet_client_t client;
-    uint32_t port = (uint32_t)strtoul(port_text, NULL, 10);
+    uint16_t port;
     int result;
 
-    if (modlet_posix_tcp_connect(&socket, host, (uint16_t)port) != MODLET_OK) {
+    if (parse_port(port_text, &port) != 0) {
+        return fail("invalid port");
+    }
+    if (modlet_posix_tcp_connect(&socket, host, port) != MODLET_OK) {
         return fail("connect TCP socket");
     }
     config.transport = modlet_posix_socket_transport(&socket);
