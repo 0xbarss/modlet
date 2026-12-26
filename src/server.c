@@ -653,3 +653,96 @@ modlet_err_t modlet_server_process(modlet_server_t *server, const modlet_pdu_t *
         return respond_exception(function, MODLET_EXC_ILLEGAL_FUNCTION, buf, cap, len);
     }
 }
+
+#if MODLET_ENABLE_RTU
+static int modlet_is_broadcast_write(u8 function) {
+    return function == MODLET_FC_WRITE_SINGLE_COIL ||
+           function == MODLET_FC_WRITE_SINGLE_REGISTER ||
+           function == MODLET_FC_WRITE_MULTIPLE_COILS ||
+           function == MODLET_FC_WRITE_MULTIPLE_REGISTERS ||
+           function == MODLET_FC_MASK_WRITE_REGISTER;
+}
+
+/* Process one decoded RTU ADU through the server: filter by unit address,
+   handle broadcast (unit 0 → process write, no reply), encode the reply frame.
+   Returns MODLET_OK with *frame_len set when a reply frame is ready,
+   MODLET_OK with *frame_len == 0 for broadcast (no reply),
+   MODLET_ERR_UNIT_ID when the unit address does not match (skip the frame),
+   or a negative error code when processing or encoding failed. Allocation-free;
+   no I/O; all buffers caller-provided. */
+modlet_err_t modlet_server_process_rtu_adu(
+    modlet_server_t *server, u8 server_unit, const modlet_rtu_adu_t *adu,
+    u8 *frame, usize cap, usize *frame_len) {
+    u8 pdu[MODLET_MAX_PDU];
+    modlet_pdu_t response = {0};
+    usize response_len = 0u;
+    modlet_err_t err;
+
+    if (server == NULL || adu == NULL || frame == NULL || frame_len == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    *frame_len = 0u;
+
+    if (adu->unit == 0u) {
+        /* Broadcast: only write function codes are accepted; reads are rejected. */
+        u8 function = adu->pdu.len > 0u && adu->pdu.data != NULL ? adu->pdu.data[0] : 0u;
+        if (!modlet_is_broadcast_write(function)) {
+            return MODLET_ERR_INVALID_ARGUMENT;
+        }
+        err = modlet_server_process(server, &adu->pdu, pdu, sizeof(pdu), &response_len);
+        if (err != MODLET_OK) {
+            return err;
+        }
+        return MODLET_OK;
+    }
+
+    if (adu->unit != server_unit) {
+        return MODLET_ERR_UNIT_ID;
+    }
+
+    err = modlet_server_process(server, &adu->pdu, pdu, sizeof(pdu), &response_len);
+    if (err != MODLET_OK) {
+        return err;
+    }
+
+    response.data = pdu;
+    response.len = response_len;
+    return modlet_rtu_adu_encode(adu->unit, &response, frame, cap, frame_len);
+}
+#endif
+
+#if MODLET_ENABLE_TCP
+/* Process one decoded TCP ADU through the server: filter by unit address,
+   process the PDU, and encode the reply frame.
+   Returns MODLET_OK with *frame_len set when a reply frame is ready,
+   MODLET_ERR_UNIT_ID when the unit address does not match (skip the frame),
+   or a negative error code when processing or encoding failed. Allocation-free;
+   no I/O; all buffers caller-provided. */
+modlet_err_t modlet_server_process_tcp_adu(
+    modlet_server_t *server, u8 server_unit, const modlet_tcp_adu_t *adu,
+    u8 *frame, usize cap, usize *frame_len) {
+    u8 pdu[MODLET_MAX_PDU];
+    modlet_pdu_t response = {0};
+    usize response_len = 0u;
+    modlet_err_t err;
+
+    if (server == NULL || adu == NULL || frame == NULL || frame_len == NULL) {
+        return MODLET_ERR_NULL_POINTER;
+    }
+    *frame_len = 0u;
+
+    if (adu->unit != server_unit) {
+        return MODLET_ERR_UNIT_ID;
+    }
+
+    err = modlet_server_process(server, &adu->pdu, pdu, sizeof(pdu), &response_len);
+    if (err != MODLET_OK) {
+        return err;
+    }
+
+    response.data = pdu;
+    response.len = response_len;
+    return modlet_tcp_adu_encode(adu->transaction_id, adu->unit, &response, frame, cap,
+                                 frame_len);
+}
+#endif

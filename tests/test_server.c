@@ -1205,6 +1205,166 @@ static void test_read_device_id_small_buffer(void) {
 }
 #endif
 
+#if MODLET_ENABLE_RTU
+static void test_server_process_rtu_adu_normal(void) {
+    app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    modlet_rtu_adu_t adu;
+    const u8 pdu[] = {0x05, 0x00, 0x10, 0xFF, 0x00};
+    u8 frame[MODLET_MAX_RTU_ADU];
+    usize frame_len = 0;
+    modlet_err_t err;
+
+    callbacks.ctx = &app;
+    callbacks.write_single_coil = write_single_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+
+    adu.unit = 1u;
+    adu.pdu.data = pdu;
+    adu.pdu.len = sizeof(pdu);
+
+    err = modlet_server_process_rtu_adu(&server, 1u, &adu, frame, sizeof(frame), &frame_len);
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, err);
+    TEST_ASSERT_GREATER_THAN(0, (int)frame_len);
+    TEST_ASSERT_EQUAL_HEX8(1u, frame[0]);    /* unit */
+    TEST_ASSERT_EQUAL_HEX8(0x05u, frame[1]); /* function */
+    TEST_ASSERT_EQUAL_HEX16(0x0010, app.seen_address);
+    TEST_ASSERT_EQUAL_HEX16(MODLET_COIL_ON, app.seen_value);
+}
+
+static void test_server_process_rtu_adu_wrong_unit(void) {
+    app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    modlet_rtu_adu_t adu;
+    const u8 pdu[] = {0x05, 0x00, 0x10, 0xFF, 0x00};
+    u8 frame[MODLET_MAX_RTU_ADU];
+    usize frame_len = 0;
+    modlet_err_t err;
+
+    callbacks.ctx = &app;
+    callbacks.write_single_coil = write_single_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+
+    adu.unit = 2u;
+    adu.pdu.data = pdu;
+    adu.pdu.len = sizeof(pdu);
+
+    err = modlet_server_process_rtu_adu(&server, 1u, &adu, frame, sizeof(frame), &frame_len);
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_UNIT_ID, err);
+    TEST_ASSERT_EQUAL_INT(0, (int)frame_len);
+    TEST_ASSERT_EQUAL_HEX16(0u, app.seen_address); /* callback not invoked */
+}
+
+static void test_server_process_rtu_adu_broadcast_write(void) {
+    app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    modlet_rtu_adu_t adu;
+    const u8 pdu[] = {0x05, 0x00, 0x10, 0xFF, 0x00};
+    u8 frame[MODLET_MAX_RTU_ADU];
+    usize frame_len = 0;
+    modlet_err_t err;
+
+    callbacks.ctx = &app;
+    callbacks.write_single_coil = write_single_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+
+    adu.unit = 0u;
+    adu.pdu.data = pdu;
+    adu.pdu.len = sizeof(pdu);
+
+    err = modlet_server_process_rtu_adu(&server, 1u, &adu, frame, sizeof(frame), &frame_len);
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, err);
+    TEST_ASSERT_EQUAL_INT(0, (int)frame_len);  /* no reply for broadcast */
+    TEST_ASSERT_EQUAL_HEX16(0x0010, app.seen_address); /* callback was invoked */
+}
+
+static void test_server_process_rtu_adu_broadcast_read_rejected(void) {
+    app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    modlet_rtu_adu_t adu;
+    const u8 pdu[] = {0x03, 0x00, 0x00, 0x00, 0x02}; /* FC 03 read holding registers */
+    u8 frame[MODLET_MAX_RTU_ADU];
+    usize frame_len = 0;
+    modlet_err_t err;
+
+    callbacks.ctx = &app;
+    callbacks.read_holding_registers = read_registers_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+
+    adu.unit = 0u;
+    adu.pdu.data = pdu;
+    adu.pdu.len = sizeof(pdu);
+
+    err = modlet_server_process_rtu_adu(&server, 1u, &adu, frame, sizeof(frame), &frame_len);
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_INVALID_ARGUMENT, err);
+    TEST_ASSERT_EQUAL_INT(0, (int)frame_len);
+}
+#endif
+
+#if MODLET_ENABLE_TCP
+static void test_server_process_tcp_adu_normal(void) {
+    app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    modlet_tcp_adu_t adu;
+    const u8 pdu[] = {0x05, 0x00, 0x10, 0xFF, 0x00};
+    u8 frame[MODLET_MAX_TCP_ADU];
+    usize frame_len = 0;
+    modlet_err_t err;
+
+    callbacks.ctx = &app;
+    callbacks.write_single_coil = write_single_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+
+    adu.transaction_id = 1u;
+    adu.unit = 1u;
+    adu.pdu.data = pdu;
+    adu.pdu.len = sizeof(pdu);
+
+    err = modlet_server_process_tcp_adu(&server, 1u, &adu, frame, sizeof(frame), &frame_len);
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, err);
+    TEST_ASSERT_GREATER_THAN(0, (int)frame_len);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, frame[0]); /* transaction ID hi */
+    TEST_ASSERT_EQUAL_HEX8(0x01u, frame[1]); /* transaction ID lo */
+    TEST_ASSERT_EQUAL_HEX8(0x00u, frame[2]); /* protocol ID hi */
+    TEST_ASSERT_EQUAL_HEX8(0x00u, frame[3]); /* protocol ID lo */
+    TEST_ASSERT_EQUAL_HEX8(0x00u, frame[4]); /* length hi */
+    TEST_ASSERT_EQUAL_HEX8(0x06u, frame[5]); /* length lo = 1 (unit) + 5 (PDU) */
+    TEST_ASSERT_EQUAL_HEX8(1u, frame[6]);    /* unit */
+    TEST_ASSERT_EQUAL_HEX8(0x05u, frame[7]); /* function */
+    TEST_ASSERT_EQUAL_HEX16(0x0010, app.seen_address);
+}
+
+static void test_server_process_tcp_adu_wrong_unit(void) {
+    app_t app = {0};
+    modlet_server_callbacks_t callbacks = {0};
+    modlet_server_t server;
+    modlet_tcp_adu_t adu;
+    const u8 pdu[] = {0x05, 0x00, 0x10, 0xFF, 0x00};
+    u8 frame[MODLET_MAX_TCP_ADU];
+    usize frame_len = 0;
+    modlet_err_t err;
+
+    callbacks.ctx = &app;
+    callbacks.write_single_coil = write_single_cb;
+    TEST_ASSERT_EQUAL_INT(MODLET_OK, modlet_server_init(&server, &callbacks));
+
+    adu.transaction_id = 1u;
+    adu.unit = 2u;
+    adu.pdu.data = pdu;
+    adu.pdu.len = sizeof(pdu);
+
+    err = modlet_server_process_tcp_adu(&server, 1u, &adu, frame, sizeof(frame), &frame_len);
+    TEST_ASSERT_EQUAL_INT(MODLET_ERR_UNIT_ID, err);
+    TEST_ASSERT_EQUAL_INT(0, (int)frame_len);
+    TEST_ASSERT_EQUAL_HEX16(0u, app.seen_address); /* callback not invoked */
+}
+#endif
+
 static void test_guards(void) {
     modlet_server_callbacks_t callbacks = {0};
     modlet_server_t server;
@@ -1291,6 +1451,16 @@ int main(void) {
     RUN_TEST(test_read_device_id_invalid_table);
     RUN_TEST(test_read_device_id_request_errors);
     RUN_TEST(test_read_device_id_small_buffer);
+#endif
+#if MODLET_ENABLE_RTU
+    RUN_TEST(test_server_process_rtu_adu_normal);
+    RUN_TEST(test_server_process_rtu_adu_wrong_unit);
+    RUN_TEST(test_server_process_rtu_adu_broadcast_write);
+    RUN_TEST(test_server_process_rtu_adu_broadcast_read_rejected);
+#endif
+#if MODLET_ENABLE_TCP
+    RUN_TEST(test_server_process_tcp_adu_normal);
+    RUN_TEST(test_server_process_tcp_adu_wrong_unit);
 #endif
     RUN_TEST(test_guards);
     return UNITY_END();

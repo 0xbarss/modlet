@@ -1,10 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "modlet/modlet.h"
-#if MODLET_ENABLE_RTU
-#include "server_broadcast.h"
-#endif
-#include "server_units.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -247,7 +243,6 @@ static int serve_tcp(const char *host, const char *port_text) {
     modlet_server_t server;
     demo_data_t data;
     u8 buf[256];
-    u8 pdu[MODLET_MAX_PDU];
     u8 frame[MODLET_MAX_TCP_ADU];
     u32 port = (u32)strtoul(port_text, NULL, 10);
     u32 last;
@@ -300,8 +295,6 @@ static int serve_tcp(const char *host, const char *port_text) {
             offset += consumed;
             for (;;) {
                 modlet_tcp_adu_t adu;
-                modlet_pdu_t response;
-                usize response_len = 0;
                 usize frame_len = 0;
 
                 err = modlet_tcp_parser_next(&parser, &adu);
@@ -311,19 +304,16 @@ static int serve_tcp(const char *host, const char *port_text) {
                 if (err != MODLET_OK) {
                     return fail("parse TCP frame");
                 }
-                if (!modlet_example_should_process_tcp_unit(adu.unit, DEMO_UNIT)) {
+                err = modlet_server_process_tcp_adu(&server, DEMO_UNIT, &adu, frame,
+                                                    sizeof(frame), &frame_len);
+                if (err == MODLET_ERR_UNIT_ID) {
                     printf("server: ignored frame for unit %u\n", (unsigned)adu.unit);
                     continue;
                 }
-                if (modlet_server_process(&server, &adu.pdu, pdu, sizeof(pdu), &response_len) !=
-                    MODLET_OK) {
+                if (err != MODLET_OK) {
                     continue;
                 }
-                response.data = pdu;
-                response.len = response_len;
-                if (modlet_tcp_adu_encode(adu.transaction_id, adu.unit, &response, frame,
-                                          sizeof(frame), &frame_len) != MODLET_OK ||
-                    write_all(&transport, frame, frame_len) != 0) {
+                if (write_all(&transport, frame, frame_len) != 0) {
                     return fail("write TCP response");
                 }
                 requests++;
@@ -343,7 +333,6 @@ static int serve_serial(const char *path, const char *baud_text) {
     modlet_server_t server;
     demo_data_t data;
     u8 buf[MODLET_MAX_RTU_ADU];
-    u8 pdu[MODLET_MAX_PDU];
     u8 frame[MODLET_MAX_RTU_ADU];
     u32 baud = (u32)strtoul(baud_text, NULL, 10);
     u32 last;
@@ -389,32 +378,27 @@ static int serve_serial(const char *path, const char *baud_text) {
             printf("server: ignored malformed RTU frame\n");
             continue;
         }
-        if (!modlet_example_should_process_serial_unit(adu.unit, DEMO_UNIT)) {
-            printf("server: ignored frame for unit %u\n", (unsigned)adu.unit);
-            continue;
-        }
-        if (adu.unit == 0u && !modlet_example_is_broadcast_write(&adu.pdu)) {
-            printf("server: ignored non-write broadcast frame\n");
-            continue;
-        }
         {
-            modlet_pdu_t response;
-            usize response_len = 0;
             usize frame_len = 0;
 
-            if (modlet_example_process_serial_adu(&server, &adu, pdu, sizeof(pdu), &response_len) !=
-                MODLET_OK) {
+            err = modlet_server_process_rtu_adu(&server, DEMO_UNIT, &adu, frame,
+                                                sizeof(frame), &frame_len);
+            if (err == MODLET_ERR_UNIT_ID) {
+                printf("server: ignored frame for unit %u\n", (unsigned)adu.unit);
                 continue;
             }
-            if (adu.unit == 0u) {
-                requests++;
+            if (err == MODLET_ERR_INVALID_ARGUMENT) {
+                printf("server: ignored non-write broadcast frame\n");
                 continue;
             }
-            response.data = pdu;
-            response.len = response_len;
-            if (modlet_rtu_adu_encode(adu.unit, &response, frame, sizeof(frame), &frame_len) !=
-                    MODLET_OK ||
-                write_all(&transport, frame, frame_len) != 0) {
+            if (err != MODLET_OK) {
+                continue;
+            }
+            if (frame_len == 0u) {
+                requests++; /* broadcast: processed, no reply */
+                continue;
+            }
+            if (write_all(&transport, frame, frame_len) != 0) {
                 return fail("write serial response");
             }
             requests++;

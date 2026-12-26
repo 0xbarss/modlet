@@ -565,6 +565,19 @@ typedef struct modlet_rtu_adu {
 modlet_err_t modlet_rtu_adu_encode(u8 unit, const modlet_pdu_t *pdu, u8 *buf, usize cap,
                                    usize *len);
 modlet_err_t modlet_rtu_adu_decode(const u8 *buf, usize len, modlet_rtu_adu_t *adu);
+
+#if MODLET_ENABLE_SERVER
+/* Process one decoded RTU ADU through the server: filter by unit address,
+   handle broadcast (unit 0 → process write, no reply), encode the reply frame.
+   Returns MODLET_OK with *frame_len set when a reply frame is ready,
+   MODLET_OK with *frame_len == 0 for broadcast (no reply),
+   MODLET_ERR_UNIT_ID when the unit address does not match (skip the frame),
+   or a negative error code when processing or encoding failed. Allocation-free;
+   no I/O; all buffers caller-provided. */
+modlet_err_t modlet_server_process_rtu_adu(
+    modlet_server_t *server, u8 server_unit, const modlet_rtu_adu_t *adu,
+    u8 *frame, usize cap, usize *frame_len);
+#endif
 #endif
 
 #if MODLET_ENABLE_TCP
@@ -584,6 +597,18 @@ typedef struct modlet_tcp_adu {
 modlet_err_t modlet_tcp_adu_encode(u16 transaction_id, u8 unit, const modlet_pdu_t *pdu, u8 *buf,
                                    usize cap, usize *len);
 modlet_err_t modlet_tcp_adu_decode(const u8 *buf, usize len, modlet_tcp_adu_t *adu);
+
+#if MODLET_ENABLE_SERVER
+/* Process one decoded TCP ADU through the server: filter by unit address,
+   process the PDU, and encode the reply frame.
+   Returns MODLET_OK with *frame_len set when a reply frame is ready,
+   MODLET_ERR_UNIT_ID when the unit address does not match (skip the frame),
+   or a negative error code when processing or encoding failed. Allocation-free;
+   no I/O; all buffers caller-provided. */
+modlet_err_t modlet_server_process_tcp_adu(
+    modlet_server_t *server, u8 server_unit, const modlet_tcp_adu_t *adu,
+    u8 *frame, usize cap, usize *frame_len);
+#endif
 
 /* Streaming TCP parser. The caller owns the context, which buffers at most one
    maximum-size ADU. A parser context must not be used concurrently or re-entered.
