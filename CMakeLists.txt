@@ -13,7 +13,7 @@ add_library(modlet_build_options INTERFACE)
 target_compile_options(
   modlet_build_options
   INTERFACE
-    -Wall -Wextra -Wpedantic -Werror
+    -Wall -Wextra -Wpedantic
 )
 
 option(MODLET_ENABLE_CLIENT "Build the non-blocking client" ON)
@@ -33,6 +33,14 @@ option(
   "Build with AddressSanitizer and UndefinedBehaviorSanitizer"
   OFF
 )
+option(
+  MODLET_WERROR
+  "Treat compiler warnings as errors"
+  OFF
+)
+if(MODLET_WERROR)
+  target_compile_options(modlet_build_options INTERFACE -Werror)
+endif()
 if(MODLET_SANITIZE)
   target_compile_options(modlet_build_options INTERFACE
     -fsanitize=address,undefined
